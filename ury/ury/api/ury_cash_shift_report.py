@@ -5,7 +5,7 @@ Entry. Sub POS Closing is a separate doctype and never reaches these hooks, so
 sub-cashier closings never produce a report.
 
 Figures come only from the invoices recorded on the closing entry itself
-(`pos_transactions`), using the same per-payment arithmetic as the closing's
+(`pos_invoices`), using the same per-payment arithmetic as the closing's
 expected amounts: the invoice's change is taken off the payment row booked to
 `account_for_change_amount` (see `refresh_payments` in ERPNext's
 pos_closing_entry.js and `POSClosingDialog.tsx`).
@@ -269,7 +269,7 @@ def get_shift_report_print_format(pos_profile):
 
 
 def _fetch_closing_invoices(closing):
-	invoice_names = [row.pos_invoice for row in closing.get("pos_transactions") or [] if row.pos_invoice]
+	invoice_names = [row.pos_invoice for row in closing.get("pos_invoices") or [] if row.pos_invoice]
 	if not invoice_names:
 		return [], []
 
