@@ -76,15 +76,13 @@
   },
   {
    "fieldname": "font_theme",
-   "fieldtype": "Link",
-   "label": "Font Theme",
-   "options": "URY Menu Theme"
+   "fieldtype": "Data",
+   "label": "Font Theme"
   },
   {
    "fieldname": "color_theme",
-   "fieldtype": "Link",
-   "label": "Color Theme",
-   "options": "URY Menu Theme"
+   "fieldtype": "Data",
+   "label": "Color Theme"
   },
   {
    "fieldname": "column_break_2",
@@ -92,16 +90,14 @@
   },
   {
    "fieldname": "published_font_theme",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Published Font Theme",
-   "options": "URY Menu Theme",
    "read_only": 1
   },
   {
    "fieldname": "published_color_theme",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Published Color Theme",
-   "options": "URY Menu Theme",
    "read_only": 1
   },
   {
