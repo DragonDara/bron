@@ -23,7 +23,28 @@
   "column_break_vo5jt",
   "default_room",
   "order_type_wise_menu",
-  "order_type_menu"
+  "order_type_menu",
+  "public_menu_section",
+  "public_menu_enabled",
+  "public_slug",
+  "active_public_menu",
+  "column_break_public_1",
+  "public_description",
+  "public_banner",
+  "public_contacts_section",
+  "public_phone",
+  "public_whatsapp",
+  "public_website",
+  "column_break_public_2",
+  "public_instagram",
+  "public_facebook",
+  "public_tiktok",
+  "public_twitter",
+  "public_services_section",
+  "service_dine_in",
+  "service_takeout",
+  "service_delivery",
+  "delivery_fee"
  ],
  "fields": [
   {
@@ -122,6 +143,123 @@
    "fieldtype": "Table",
    "label": "Order Type Menu",
    "options": "Order Type Menu"
+  },
+  {
+   "fieldname": "public_menu_section",
+   "fieldtype": "Section Break",
+   "label": "Public QR Menu"
+  },
+  {
+   "default": "0",
+   "fieldname": "public_menu_enabled",
+   "fieldtype": "Check",
+   "label": "Public Menu Enabled"
+  },
+  {
+   "description": "Lowercase letters, digits and hyphens. Served at https://{slug}.qrmenu.bron.cafe",
+   "fieldname": "public_slug",
+   "fieldtype": "Data",
+   "label": "Public Slug",
+   "length": 63,
+   "search_index": 1
+  },
+  {
+   "fieldname": "active_public_menu",
+   "fieldtype": "Link",
+   "label": "Active Public Menu",
+   "options": "URY Public Menu"
+  },
+  {
+   "fieldname": "column_break_public_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "public_description",
+   "fieldtype": "Small Text",
+   "label": "Public Description"
+  },
+  {
+   "fieldname": "public_banner",
+   "fieldtype": "Attach Image",
+   "label": "Public Banner"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "public_contacts_section",
+   "fieldtype": "Section Break",
+   "label": "Public Contacts"
+  },
+  {
+   "description": "Overrides the phone of the linked Address.",
+   "fieldname": "public_phone",
+   "fieldtype": "Data",
+   "label": "Public Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "public_whatsapp",
+   "fieldtype": "Data",
+   "label": "WhatsApp"
+  },
+  {
+   "fieldname": "public_website",
+   "fieldtype": "Data",
+   "label": "Website",
+   "options": "URL"
+  },
+  {
+   "fieldname": "column_break_public_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "public_instagram",
+   "fieldtype": "Data",
+   "label": "Instagram"
+  },
+  {
+   "fieldname": "public_facebook",
+   "fieldtype": "Data",
+   "label": "Facebook"
+  },
+  {
+   "fieldname": "public_tiktok",
+   "fieldtype": "Data",
+   "label": "TikTok"
+  },
+  {
+   "fieldname": "public_twitter",
+   "fieldtype": "Data",
+   "label": "Twitter"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "public_services_section",
+   "fieldtype": "Section Break",
+   "label": "Public Services"
+  },
+  {
+   "default": "0",
+   "fieldname": "service_dine_in",
+   "fieldtype": "Check",
+   "label": "Dine In"
+  },
+  {
+   "default": "0",
+   "fieldname": "service_takeout",
+   "fieldtype": "Check",
+   "label": "Takeout"
+  },
+  {
+   "default": "0",
+   "fieldname": "service_delivery",
+   "fieldtype": "Check",
+   "label": "Delivery"
+  },
+  {
+   "depends_on": "service_delivery",
+   "fieldname": "delivery_fee",
+   "fieldtype": "Currency",
+   "label": "Delivery Fee"
   }
  ],
  "image_field": "image",

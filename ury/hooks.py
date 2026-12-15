@@ -489,6 +489,8 @@ fixtures = [
                     # complete rather than lossy.
                     "BOM-custom_bom_revision",
                     "Item-custom_opportunity_costs",
+                    "Item-custom_allergens",
+                    "Item-custom_ingredients",
                     "POS Invoice-custom_split_from",
                     "POS Invoice-custom_split_group",
                     "Stock Entry-custom_ury_batch_request",
