@@ -6,6 +6,7 @@ import ConfigurePage from './pages/Setup/ConfigurePage';
 import DashboardLayout from './components/layout/DashboardLayout';
 import { DashboardPage } from './pages/Dashboard/DashboardPage';
 import { MenuPage } from './pages/Dashboard/MenuPage';
+import { PublicMenuPage } from './pages/Dashboard/PublicMenuPage';
 import { TablePage } from './pages/Dashboard/TablePage';
 import { RoomPage } from './pages/Dashboard/RoomPage';
 import { PosProfilePage } from './pages/Dashboard/PosProfilePage';
@@ -239,6 +240,7 @@ function AppRoutes() {
         >
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="menu" element={<MenuPage />} />
+          <Route path="public-menu" element={<PublicMenuPage />} />
           <Route path="table" element={<TablePage />} />
           <Route path="room" element={<RoomPage />} />
           <Route path="pos-profile" element={<PosProfilePage />} />
