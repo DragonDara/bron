@@ -43,7 +43,7 @@ def list_public_menus(restaurant):
 
 @frappe.whitelist(methods=["POST"])
 def create_public_menu(restaurant, title):
-	restaurant_doc = _get_restaurant(restaurant, "write")
+	restaurant_doc = _get_restaurant(restaurant, "read")
 	_assert_permission("URY Public Menu", "create")
 	title = _validate_title(title, restaurant_doc.name)
 
@@ -121,7 +121,7 @@ def unpublish_public_menu(name):
 	if restaurant.active_public_menu == menu.name:
 		restaurant.active_public_menu = None
 		restaurant.public_menu_enabled = 0
-		restaurant.save()
+		_save_restaurant_menu_state(restaurant)
 
 	menu.status = "Draft"
 	menu.published_data = None
@@ -141,7 +141,7 @@ def set_active_public_menu(name):
 
 	restaurant.active_public_menu = menu.name
 	restaurant.public_menu_enabled = 1
-	restaurant.save()
+	_save_restaurant_menu_state(restaurant)
 	return {"name": menu.name, "active": True, "enabled": True}
 
 
@@ -150,7 +150,7 @@ def _get_menu(name, permission):
 		frappe.throw(_("Public menu is required."), frappe.ValidationError)
 	menu = frappe.get_doc("URY Public Menu", name)
 	_assert_permission("URY Public Menu", permission, menu)
-	restaurant = _get_restaurant(menu.restaurant, "write")
+	restaurant = _get_restaurant(menu.restaurant, "read")
 	return menu, restaurant
 
 
@@ -165,6 +165,20 @@ def _get_restaurant(name, permission):
 def _assert_permission(doctype, permission, doc=None):
 	if not frappe.has_permission(doctype, permission, doc=doc):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
+def _save_restaurant_menu_state(restaurant):
+	if frappe.has_permission("URY Restaurant", "write", doc=restaurant):
+		restaurant.save()
+		return
+
+	if "URY Public Menu Manager" not in frappe.get_roles():
+		_assert_permission("URY Restaurant", "write", restaurant)
+	_assert_permission("URY Restaurant", "read", restaurant)
+	# This path is limited to the public-menu status fields set by the
+	# publish/unpublish endpoints above; the dedicated role has no general
+	# write permission on URY Restaurant.
+	restaurant.save(ignore_permissions=True)
 
 
 def _validate_title(title, restaurant, exclude_name=None):
