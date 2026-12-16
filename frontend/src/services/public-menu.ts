@@ -55,6 +55,23 @@ export interface PublicMenuProfileUpdate {
   delivery_fee: string;
 }
 
+export type PublicMenuLocale = 'ru' | 'kk' | 'en';
+
+export interface PublicMenuSection {
+  name: string;
+  course: string;
+  cover_image: string | null;
+  sort_order: number;
+  item_count: number;
+  translations: Record<PublicMenuLocale, string>;
+}
+
+export interface PublicMenuSectionUpdate {
+  public_cover_image: string | null;
+  public_sort_order: number;
+  translations: Record<PublicMenuLocale, string>;
+}
+
 export interface PublicMenuRecord {
   name: string;
   title: string;
@@ -161,6 +178,26 @@ export const publicMenuService = {
       { restaurant, profile: JSON.stringify(profile) },
     );
     return unwrap<PublicMenuProfile>(result);
+  },
+
+  async listSections(restaurant: string): Promise<PublicMenuSection[]> {
+    const result = await call.get<PublicMenuSection[]>(
+      'ury.ury.api.public_menu_admin.list_public_menu_sections',
+      { restaurant },
+    );
+    return unwrap<PublicMenuSection[]>(result);
+  },
+
+  async updateSection(
+    restaurant: string,
+    course: string,
+    section: PublicMenuSectionUpdate,
+  ): Promise<PublicMenuSection> {
+    const result = await call.post<PublicMenuSection>(
+      'ury.ury.api.public_menu_admin.update_public_menu_section',
+      { restaurant, course, section: JSON.stringify(section) },
+    );
+    return unwrap<PublicMenuSection>(result);
   },
 
   async createMenu(restaurant: string, title: string): Promise<PublicMenuRecord> {
