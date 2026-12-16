@@ -222,17 +222,21 @@ def _get_menu(name, permission):
 	return menu, restaurant
 
 
-def _get_restaurant(name, permission):
+def get_manageable_restaurant(name, permission):
 	if not name:
 		frappe.throw(_("Restaurant is required."), frappe.ValidationError)
 	restaurant = frappe.get_doc("URY Restaurant", name)
-	_assert_permission("URY Restaurant", permission, restaurant)
+	assert_public_menu_permission("URY Restaurant", permission, restaurant)
 	return restaurant
 
 
-def _assert_permission(doctype, permission, doc=None):
+def assert_public_menu_permission(doctype, permission, doc=None):
 	if not frappe.has_permission(doctype, permission, doc=doc):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
+_get_restaurant = get_manageable_restaurant
+_assert_permission = assert_public_menu_permission
 
 
 def _parse_public_profile(profile: object) -> dict[str, object]:

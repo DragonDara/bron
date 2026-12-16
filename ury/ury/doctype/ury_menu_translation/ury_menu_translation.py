@@ -2,7 +2,10 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from ury.ury.public_menu.sections import assert_user_can_manage_shared_course
+from ury.ury.public_menu.sections import (
+	assert_user_can_manage_shared_course,
+	assert_user_can_manage_shared_item,
+)
 
 PUBLIC_MENU_MANAGER_ROLE = "URY Public Menu Manager"
 PUBLIC_MENU_TRANSLATION_FIELDS = frozenset({"name_text"})
@@ -35,34 +38,32 @@ class URYMenuTranslation(Document):
 			or {"URY Manager", "System Manager"}.intersection(roles)
 		):
 			return
-		if self.reference_doctype != "URY Menu Course":
+		if self.reference_doctype not in {"URY Menu Course", "Item"}:
 			frappe.throw(
-				_("URY Public Menu Manager can only manage menu course translations."),
+				_("URY Public Menu Manager can only manage menu item and section translations."),
 				frappe.PermissionError,
 			)
 
 		before = self.get_doc_before_save()
-		if before is None:
-			if self.description_text:
-				frappe.throw(
-					_("URY Public Menu Manager can only set the translated section name."),
-					frappe.PermissionError,
-				)
-		else:
+		if before is not None:
 			changed_fields = {
 				fieldname
 				for fieldname in (
 					"reference_doctype",
 					"reference_name",
 					"locale",
-					"description_text",
 				)
 				if self.get(fieldname) != before.get(fieldname)
 			}
+			if self.reference_doctype == "URY Menu Course" and self.description_text != before.description_text:
+				changed_fields.add("description_text")
 			if changed_fields:
 				frappe.throw(
-					_("URY Public Menu Manager can only edit translated section names."),
+					_("URY Public Menu Manager cannot change a translation's reference or locale."),
 					frappe.PermissionError,
 				)
 
-		assert_user_can_manage_shared_course(self.reference_name)
+		if self.reference_doctype == "URY Menu Course":
+			assert_user_can_manage_shared_course(self.reference_name)
+		else:
+			assert_user_can_manage_shared_item(self.reference_name)

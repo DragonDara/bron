@@ -28,6 +28,9 @@ def on_course_change(doc, method=None):
 
 
 def on_translation_change(doc, method=None):
+	if getattr(frappe.flags, "skip_public_menu_translation_cache_hook", False):
+		return
+
 	if doc.reference_doctype == "URY Restaurant":
 		restaurants = [doc.reference_name]
 	elif doc.reference_doctype == "URY Menu Course":
