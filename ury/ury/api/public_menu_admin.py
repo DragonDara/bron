@@ -7,6 +7,10 @@ from frappe import _
 from frappe.utils import cint, now_datetime
 
 from ury.ury.public_menu.importers.biztro_snapshot import SNAPSHOT_VERSION
+from ury.ury.public_menu.restaurant_profile import (
+	build_restaurant_profile,
+	update_restaurant_profile,
+)
 
 
 @frappe.whitelist()
@@ -24,6 +28,25 @@ def list_manageable_restaurants(branch=None):
 		fields=["name", "branch", "public_slug", "public_menu_enabled", "active_public_menu"],
 		order_by="name asc",
 	)
+
+
+@frappe.whitelist()
+def get_public_profile(restaurant: str) -> dict[str, object]:
+	"""Return public profile data and the linked read-only address/hours."""
+	_assert_permission("URY Public Menu", "read")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	return build_restaurant_profile(restaurant_doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_public_profile(restaurant: str, profile: object) -> dict[str, object]:
+	"""Update the public profile without allowing Address or schedule edits."""
+	_assert_permission("URY Public Menu", "read")
+	restaurant_doc = _get_restaurant(restaurant, "write")
+	profile_values = _parse_public_profile(profile)
+	update_restaurant_profile(restaurant_doc, profile_values)
+	restaurant_doc.save()
+	return build_restaurant_profile(restaurant_doc)
 
 
 @frappe.whitelist()
@@ -121,7 +144,7 @@ def unpublish_public_menu(name):
 	if restaurant.active_public_menu == menu.name:
 		restaurant.active_public_menu = None
 		restaurant.public_menu_enabled = 0
-		_save_restaurant_menu_state(restaurant)
+		restaurant.save()
 
 	menu.status = "Draft"
 	menu.published_data = None
@@ -141,7 +164,7 @@ def set_active_public_menu(name):
 
 	restaurant.active_public_menu = menu.name
 	restaurant.public_menu_enabled = 1
-	_save_restaurant_menu_state(restaurant)
+	restaurant.save()
 	return {"name": menu.name, "active": True, "enabled": True}
 
 
@@ -167,18 +190,20 @@ def _assert_permission(doctype, permission, doc=None):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
-def _save_restaurant_menu_state(restaurant):
-	if frappe.has_permission("URY Restaurant", "write", doc=restaurant):
-		restaurant.save()
-		return
-
-	if "URY Public Menu Manager" not in frappe.get_roles():
-		_assert_permission("URY Restaurant", "write", restaurant)
-	_assert_permission("URY Restaurant", "read", restaurant)
-	# This path is limited to the public-menu status fields set by the
-	# publish/unpublish endpoints above; the dedicated role has no general
-	# write permission on URY Restaurant.
-	restaurant.save(ignore_permissions=True)
+def _parse_public_profile(profile: object) -> dict[str, object]:
+	if isinstance(profile, str):
+		try:
+			profile = json.loads(profile)
+		except (TypeError, ValueError):
+			frappe.throw(_("Public profile must be a JSON object."), frappe.ValidationError)
+	if not isinstance(profile, dict):
+		frappe.throw(_("Public profile must be a JSON object."), frappe.ValidationError)
+	values = {}
+	for fieldname, value in profile.items():
+		if not isinstance(fieldname, str):
+			frappe.throw(_("Public profile must be a JSON object."), frappe.ValidationError)
+		values[fieldname] = value
+	return values
 
 
 def _validate_title(title, restaurant, exclude_name=None):

@@ -104,6 +104,13 @@ class TestPublicMenuAdmin(FrappeTestCase):
 			public_menu_admin.list_manageable_restaurants()
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.list_public_menus(self.restaurant.name)
+		with self.assertRaises(frappe.PermissionError):
+			public_menu_admin.get_public_profile(self.restaurant.name)
+		with self.assertRaises(frappe.PermissionError):
+			public_menu_admin.update_public_profile(
+				self.restaurant.name,
+				{"public_description": "Unauthorized"},
+			)
 
 	def test_public_menu_manager_can_manage_menus_without_pos_profile_access(self):
 		frappe.set_user(self.public_menu_manager.name)
@@ -112,12 +119,54 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		self.assertEqual([row["name"] for row in restaurants], [self.restaurant.name])
 		self.assertTrue(frappe.has_permission("URY Public Menu", "create"))
 		self.assertTrue(frappe.has_permission("URY Restaurant", "read", doc=self.restaurant))
-		self.assertFalse(frappe.has_permission("URY Restaurant", "write", doc=self.restaurant))
+		self.assertTrue(frappe.has_permission("URY Restaurant", "write", doc=self.restaurant))
 		self.assertFalse(frappe.has_permission("POS Profile", "write"))
 		restaurant_doc = frappe.get_doc("URY Restaurant", self.restaurant.name)
 		restaurant_doc.invoice_series_prefix = "UNAUTHORIZED"
 		with self.assertRaises(frappe.PermissionError):
 			restaurant_doc.save()
+
+		restaurant_doc = frappe.get_doc("URY Restaurant", self.restaurant.name)
+		restaurant_doc.public_description = "A public restaurant profile"
+		restaurant_doc.save()
+		self.assertEqual(
+			frappe.db.get_value("URY Restaurant", self.restaurant.name, "public_description"),
+			"A public restaurant profile",
+		)
+
+	def test_public_menu_manager_can_update_public_profile_fields(self):
+		frappe.set_user(self.public_menu_manager.name)
+
+		profile = public_menu_admin.update_public_profile(
+			self.restaurant.name,
+			{
+				"public_slug": "My-QR-Menu",
+				"public_description": "  A welcoming restaurant  ",
+				"public_phone": "+7 700 000 0000",
+				"service_delivery": True,
+				"delivery_fee": "250.50",
+			},
+		)
+
+		self.assertEqual(profile["slug"], "my-qr-menu")
+		self.assertEqual(profile["description"], "A welcoming restaurant")
+		self.assertEqual(profile["phone"], "+7 700 000 0000")
+		self.assertTrue(profile["services"]["delivery"])
+		self.assertEqual(profile["delivery_fee"], 250.5)
+
+	def test_public_profile_rejects_non_profile_fields_and_negative_fees(self):
+		frappe.set_user(self.public_menu_manager.name)
+
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.update_public_profile(
+				self.restaurant.name,
+				{"branch": self.other_branch.name},
+			)
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.update_public_profile(
+				self.restaurant.name,
+				{"delivery_fee": -1},
+			)
 
 		menu = public_menu_admin.create_public_menu(self.restaurant.name, "QR menu")
 		self.assertEqual(menu["status"], "Draft")

@@ -1,7 +1,12 @@
 """Build the public-facing portion of a URY Restaurant profile."""
 
+from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
+
 import frappe
-from frappe.utils import flt
+from frappe import _
+from frappe.model.document import Document
+from frappe.utils import cint, flt
 
 WEEKDAYS = (
 	"monday",
@@ -21,6 +26,26 @@ ADDRESS_FIELDS = (
 	"country",
 	"pincode",
 )
+
+PROFILE_TEXT_LIMITS = {
+	"image": 140,
+	"public_slug": 63,
+	"public_description": 2000,
+	"public_banner": 140,
+	"public_phone": 140,
+	"public_whatsapp": 140,
+	"public_website": 140,
+	"public_instagram": 140,
+	"public_facebook": 140,
+	"public_tiktok": 140,
+	"public_twitter": 140,
+}
+PROFILE_BOOLEAN_FIELDS = (
+	"service_dine_in",
+	"service_takeout",
+	"service_delivery",
+)
+PROFILE_FIELDS = frozenset((*PROFILE_TEXT_LIMITS, *PROFILE_BOOLEAN_FIELDS, "delivery_fee"))
 
 
 def build_restaurant_profile(restaurant):
@@ -55,6 +80,75 @@ def build_restaurant_profile(restaurant):
 		"opening_hours": opening_hours,
 		"currency": currency,
 	}
+
+
+def update_restaurant_profile(restaurant: Document, values: Mapping[str, object]) -> None:
+	"""Apply only editable public-profile fields to an authorized restaurant."""
+	unknown_fields = {
+		fieldname
+		for fieldname in values
+		if not isinstance(fieldname, str) or fieldname not in PROFILE_FIELDS
+	}
+	if unknown_fields:
+		frappe.throw(
+			_("Unsupported public profile fields: {0}").format(
+				", ".join(sorted(str(fieldname) for fieldname in unknown_fields))
+			),
+			frappe.ValidationError,
+		)
+
+	for fieldname, limit in PROFILE_TEXT_LIMITS.items():
+		if fieldname not in values:
+			continue
+		value = values[fieldname]
+		if value is not None and not isinstance(value, str):
+			frappe.throw(_("{0} must be text.").format(fieldname), frappe.ValidationError)
+		text = (value or "").strip() if isinstance(value, str) else ""
+		if len(text) > limit:
+			frappe.throw(
+				_("{0} cannot exceed {1} characters.").format(fieldname, limit),
+				frappe.ValidationError,
+			)
+		if fieldname in ("image", "public_banner"):
+			validate_public_image_url(text or None)
+		setattr(restaurant, fieldname, text or None)
+
+	for fieldname in PROFILE_BOOLEAN_FIELDS:
+		if fieldname not in values:
+			continue
+		value = values[fieldname]
+		if isinstance(value, bool):
+			setattr(restaurant, fieldname, int(value))
+		elif isinstance(value, int) and value in (0, 1):
+			setattr(restaurant, fieldname, value)
+		else:
+			frappe.throw(_("{0} must be enabled or disabled.").format(fieldname), frappe.ValidationError)
+
+	if "delivery_fee" in values:
+		value = values["delivery_fee"]
+		if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
+			frappe.throw(_("Delivery fee must be a non-negative number."), frappe.ValidationError)
+		if isinstance(value, str) and not value.strip():
+			value = "0"
+		try:
+			amount = Decimal(str(value))
+		except InvalidOperation:
+			frappe.throw(_("Delivery fee must be a non-negative number."), frappe.ValidationError)
+		if not amount.is_finite() or amount < 0:
+			frappe.throw(_("Delivery fee must be a non-negative number."), frappe.ValidationError)
+		restaurant.delivery_fee = flt(amount)
+
+
+def validate_public_image_url(file_url: str | None) -> None:
+	"""Require menu logo/banner references to resolve to a public Frappe File."""
+	if not file_url:
+		return
+	if not file_url.startswith("/files/"):
+		frappe.throw(_("Select a public image uploaded to this site."), frappe.ValidationError)
+
+	is_private = frappe.db.get_value("File", {"file_url": file_url}, "is_private")
+	if is_private is None or cint(is_private):
+		frappe.throw(_("Select a public image uploaded to this site."), frappe.ValidationError)
 
 
 def _get_address(address_name):
