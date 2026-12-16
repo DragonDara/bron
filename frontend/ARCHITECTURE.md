@@ -18,6 +18,7 @@ This file documents the React management application served under `/ury`. Reposi
 - The public profile editor changes only public `URY Restaurant` fields; address and opening hours are read-only and sourced from the linked Address and Branch Operating Schedule.
 - The sections editor lists only courses referenced by the restaurant's active menu. Courses remain site-global; it edits public cover/order fields and translations only, never course identity or lifecycle.
 - The translations editor lists only items, variants, and courses referenced by the selected restaurant's active menu; CSV import/export uses those same scoped IDs. Shared item/course translations require access to every active restaurant that uses them.
+- `MenuPage` edits public item description, image, allergens, and manual ingredients; manual ingredients are editable only when there is no active submitted default BOM. The featured flag belongs to the `URY Menu Item` row.
 
 The production build writes to `../ury/public/ury/` and copies its HTML entry to `../ury/www/ury.html`. Never hand-edit those outputs.
 
