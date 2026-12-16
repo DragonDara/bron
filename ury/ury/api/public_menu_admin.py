@@ -7,12 +7,17 @@ from frappe import _
 from frappe.utils import cint, now_datetime
 
 from ury.ury.public_menu.importers.biztro_snapshot import SNAPSHOT_VERSION
+from ury.ury.public_menu.editor import build_public_menu_editor_payload
 from ury.ury.public_menu.restaurant_profile import (
 	build_restaurant_profile,
 	update_restaurant_profile,
 	validate_public_image_url,
 )
 from ury.ury.public_menu.sections import get_public_menu_sections
+from ury.ury.public_menu.themes import (
+	get_public_menu_theme_values,
+	validate_public_menu_theme,
+)
 from ury.ury.public_menu.translations import save_course_name_translations
 
 
@@ -109,6 +114,126 @@ def list_public_menus(restaurant):
 	return [_serialize_menu(menu, active_menu) for menu in menus]
 
 
+@frappe.whitelist()
+def get_editor_payload(name):
+	"""Return the draft layout, public catalog, and theme options for the editor."""
+	menu, restaurant = _get_menu(name, "read")
+	payload = build_public_menu_editor_payload(menu, restaurant)
+	return {
+		"menu": {
+			"name": menu.name,
+			"title": menu.title,
+			"status": menu.status,
+			"snapshot_version": menu.snapshot_version,
+			"font_theme": menu.font_theme,
+			"color_theme": menu.color_theme,
+			"modified": menu.modified,
+		},
+		"payload": payload,
+		"themes": _get_public_menu_themes(restaurant.name),
+		"public_url": _get_public_menu_url(restaurant),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_public_menu_theme(restaurant, theme_name, theme_type, theme_json, name=None):
+	"""Create or update a restaurant-scoped theme without changing global presets."""
+	_assert_permission("URY Public Menu", "write")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	theme_name = _validate_theme_name(theme_name)
+	parsed_theme = validate_public_menu_theme(theme_type, theme_json)
+
+	if name:
+		theme = frappe.get_doc("URY Menu Theme", name)
+		_assert_permission("URY Menu Theme", "write", theme)
+		if theme.restaurant != restaurant_doc.name:
+			frappe.throw(_("This theme cannot be edited for this restaurant."), frappe.PermissionError)
+		if theme.theme_type != theme_type or theme.theme_name != theme_name:
+			frappe.throw(_("Theme name and type cannot be changed."), frappe.ValidationError)
+	else:
+		_assert_permission("URY Menu Theme", "create")
+		if frappe.db.exists(
+			"URY Menu Theme",
+			{
+				"theme_name": theme_name,
+				"theme_type": theme_type,
+				"restaurant": restaurant_doc.name,
+			},
+		):
+			frappe.throw(_("A theme with this name already exists."), frappe.ValidationError)
+		theme = frappe.new_doc("URY Menu Theme")
+		theme.restaurant = restaurant_doc.name
+		theme.theme_name = theme_name
+		theme.theme_type = theme_type
+		theme.scope = "USER"
+
+	theme.theme_json = json.dumps(parsed_theme, ensure_ascii=False, separators=(",", ":"))
+	if name:
+		theme.save()
+	else:
+		theme.insert()
+	return _serialize_public_menu_theme(theme)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_public_menu_theme(restaurant, name):
+	"""Delete an unused restaurant-scoped theme."""
+	_assert_permission("URY Public Menu", "write")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	theme = frappe.get_doc("URY Menu Theme", name)
+	_assert_permission("URY Menu Theme", "delete", theme)
+	if theme.restaurant != restaurant_doc.name:
+		frappe.throw(_("This theme cannot be deleted for this restaurant."), frappe.PermissionError)
+
+	if theme.theme_type == "FONT":
+		draft_field = "font_theme"
+		published_field = "published_font_theme"
+		published_snapshot = "published_font_theme_json"
+	else:
+		draft_field = "color_theme"
+		published_field = "published_color_theme"
+		published_snapshot = "published_color_theme_json"
+
+	if frappe.db.exists(
+		"URY Public Menu",
+		{"restaurant": restaurant_doc.name, draft_field: theme.theme_name},
+	):
+		frappe.throw(
+			_("This theme is used by a public menu draft. Select another theme before deleting it."),
+			frappe.ValidationError,
+		)
+	for empty_snapshot in (["is", "not set"], ""):
+		if frappe.db.exists(
+			"URY Public Menu",
+			{
+				"restaurant": restaurant_doc.name,
+				published_field: theme.theme_name,
+				published_snapshot: empty_snapshot,
+			},
+		):
+			frappe.throw(
+				_("This theme is used by an older public menu. Unpublish it before deleting the theme."),
+				frappe.ValidationError,
+			)
+
+	theme.delete()
+	return {"name": name, "deleted": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_public_menu_draft(name, serial_data, font_theme=None, color_theme=None):
+	"""Save an editor snapshot without changing the published menu."""
+	menu, restaurant = _get_menu(name, "write")
+	if cint(menu.snapshot_version) != SNAPSHOT_VERSION:
+		frappe.throw(_("This public menu snapshot version is not supported."), frappe.ValidationError)
+	layout = _parse_editor_layout(serial_data)
+	menu.serial_data = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
+	menu.font_theme = _validate_theme_selection(font_theme, "FONT", restaurant.name)
+	menu.color_theme = _validate_theme_selection(color_theme, "COLOR", restaurant.name)
+	menu.save()
+	return _serialize_menu(menu, restaurant.active_public_menu)
+
+
 @frappe.whitelist(methods=["POST"])
 def create_public_menu(restaurant, title):
 	restaurant_doc = _get_restaurant(restaurant, "read")
@@ -173,12 +298,17 @@ def publish_public_menu(name):
 	_parse_layout(menu.serial_data)
 	if cint(menu.snapshot_version) != SNAPSHOT_VERSION:
 		frappe.throw(_("This public menu snapshot version is not supported."), frappe.ValidationError)
+	font_theme = _validate_theme_selection(menu.font_theme, "FONT", restaurant.name)
+	color_theme = _validate_theme_selection(menu.color_theme, "COLOR", restaurant.name)
+	themes = get_public_menu_theme_values(font_theme, color_theme, restaurant.name)
 
 	menu.published_data = menu.serial_data
 	menu.status = "Published"
 	menu.published_at = now_datetime()
 	menu.published_font_theme = menu.font_theme
 	menu.published_color_theme = menu.color_theme
+	menu.published_font_theme_json = _serialize_theme_value(themes["font"])
+	menu.published_color_theme_json = _serialize_theme_value(themes["color"])
 	menu.save()
 	return _serialize_menu(menu, restaurant.active_public_menu)
 
@@ -196,6 +326,8 @@ def unpublish_public_menu(name):
 	menu.published_at = None
 	menu.published_font_theme = None
 	menu.published_color_theme = None
+	menu.published_font_theme_json = None
+	menu.published_color_theme_json = None
 	menu.save()
 	return _serialize_menu(menu, restaurant.active_public_menu)
 
@@ -349,6 +481,172 @@ def _parse_layout(value):
 	if not isinstance(layout, dict) or not layout:
 		frappe.throw(_("Draft layout must be a non-empty JSON object."), frappe.ValidationError)
 	return layout
+
+
+def _parse_editor_layout(value):
+	if not isinstance(value, str) or not value:
+		frappe.throw(_("Draft layout must contain valid JSON."), frappe.ValidationError)
+	if len(value.encode("utf-8")) > 2 * 1024 * 1024:
+		frappe.throw(_("Draft layout cannot exceed 2 MiB."), frappe.ValidationError)
+
+	layout = _parse_layout(value)
+	if len(layout) > 500:
+		frappe.throw(_("Draft layout cannot contain more than 500 blocks."), frappe.ValidationError)
+	root = layout.get("ROOT")
+	if not isinstance(root, dict) or _resolved_node_name(root) != "ContainerBlock":
+		frappe.throw(_("Draft layout must have a ContainerBlock root."), frappe.ValidationError)
+
+	allowed_blocks = {
+		"ContainerBlock",
+		"HeaderBlock",
+		"CategoryBlock",
+		"FeaturedBlock",
+		"ItemBlock",
+		"NavigatorBlock",
+		"HeadingElement",
+		"TextElement",
+		"Heading",
+		"Text",
+	}
+	for node_id, node in layout.items():
+		if not isinstance(node_id, str) or not isinstance(node, dict):
+			frappe.throw(_("Draft layout contains an invalid block."), frappe.ValidationError)
+		name = _resolved_node_name(node)
+		if name not in allowed_blocks:
+			frappe.throw(_("Draft layout contains an unsupported block."), frappe.ValidationError)
+		if not isinstance(node.get("props", {}), dict):
+			frappe.throw(_("Draft layout contains invalid block properties."), frappe.ValidationError)
+		children = node.get("nodes", [])
+		linked_nodes = node.get("linkedNodes", {})
+		if not isinstance(children, list) or any(not isinstance(child, str) for child in children):
+			frappe.throw(_("Draft layout contains invalid block references."), frappe.ValidationError)
+		if not isinstance(linked_nodes, dict) or any(
+			not isinstance(child, str) for child in linked_nodes.values()
+		):
+			frappe.throw(_("Draft layout contains invalid block references."), frappe.ValidationError)
+		if any(child not in layout for child in [*children, *linked_nodes.values()]):
+			frappe.throw(_("Draft layout references a missing block."), frappe.ValidationError)
+
+	visiting = set()
+	visited = set()
+
+	def visit(node_id):
+		if node_id in visiting:
+			frappe.throw(_("Draft layout cannot contain block cycles."), frappe.ValidationError)
+		if node_id in visited:
+			return
+		visiting.add(node_id)
+		node = layout[node_id]
+		child_ids = [*node.get("nodes", []), *node.get("linkedNodes", {}).values()]
+		for child_id in child_ids:
+			visit(child_id)
+		visiting.remove(node_id)
+		visited.add(node_id)
+
+	for node_id in layout:
+		visit(node_id)
+
+	return layout
+
+
+def _resolved_node_name(node):
+	node_type = node.get("type")
+	if isinstance(node_type, dict):
+		return node_type.get("resolvedName")
+	return None
+
+
+def _get_public_menu_themes(restaurant_name):
+	fields = ["name", "theme_name", "theme_type", "restaurant", "theme_json"]
+	rows = []
+	for filters in (
+		{"restaurant": restaurant_name},
+		{"restaurant": ["is", "not set"]},
+		{"restaurant": ""},
+	):
+		rows.extend(
+			frappe.get_all(
+				"URY Menu Theme",
+				filters={**filters, "theme_type": ["in", ["FONT", "COLOR"]]},
+				fields=fields,
+				order_by="theme_name asc",
+			)
+		)
+	unique_themes = {}
+	for row in rows:
+		key = (row.theme_type, row.theme_name)
+		current = unique_themes.get(key)
+		if current is None or row.restaurant == restaurant_name:
+			unique_themes[key] = row
+	return [
+		{
+			"id": row.name,
+			"name": row.theme_name,
+			"type": row.theme_type,
+			"editable": row.restaurant == restaurant_name,
+			"value": json.loads(row.theme_json),
+		}
+		for row in sorted(unique_themes.values(), key=lambda theme: theme.theme_name)
+		if row.restaurant in (None, "", restaurant_name)
+	]
+
+
+def _validate_theme_selection(theme_name, theme_type, restaurant_name):
+	if theme_name in (None, ""):
+		return None
+	if not isinstance(theme_name, str):
+		frappe.throw(_("Theme selection is invalid."), frappe.ValidationError)
+
+	themes = frappe.get_all(
+		"URY Menu Theme",
+		filters={"theme_name": theme_name, "theme_type": theme_type},
+		fields=["restaurant"],
+		order_by="modified desc",
+	)
+	if any(theme.restaurant == restaurant_name for theme in themes):
+		return theme_name
+	if any(theme.restaurant in (None, "") for theme in themes):
+		return theme_name
+	frappe.throw(_("Selected theme is not available for this restaurant."), frappe.ValidationError)
+
+
+def _validate_theme_name(theme_name):
+	if not isinstance(theme_name, str):
+		frappe.throw(_("Theme name is required."), frappe.ValidationError)
+	theme_name = theme_name.strip()
+	if not theme_name or len(theme_name) > 140:
+		frappe.throw(_("Theme name must contain 1 to 140 characters."), frappe.ValidationError)
+	return theme_name
+
+
+def _serialize_public_menu_theme(theme):
+	return {
+		"id": theme.name,
+		"name": theme.theme_name,
+		"type": theme.theme_type,
+		"editable": True,
+		"value": json.loads(theme.theme_json),
+	}
+
+
+def _serialize_theme_value(theme):
+	if not theme:
+		return None
+	return json.dumps(theme["value"], ensure_ascii=False, separators=(",", ":"))
+
+
+def _get_public_menu_url(restaurant):
+	if (
+		not restaurant.public_menu_enabled
+		or not restaurant.public_slug
+		or restaurant.active_public_menu is None
+	):
+		return None
+	domain = (
+		frappe.db.get_single_value("URY Public Menu Settings", "public_root_domain")
+		or "qrmenu.bron.cafe"
+	)
+	return f"https://{restaurant.public_slug}.{domain}"
 
 
 def _serialize_menu(menu, active_menu):

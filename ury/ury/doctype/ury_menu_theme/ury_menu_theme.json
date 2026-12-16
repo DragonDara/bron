@@ -80,6 +80,15 @@
    "role": "URY Manager",
    "select": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "URY Public Menu Manager",
+   "select": 1,
+   "write": 1
   }
  ],
  "sort_field": "modified",

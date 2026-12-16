@@ -19,6 +19,8 @@
   "column_break_2",
   "published_font_theme",
   "published_color_theme",
+  "published_font_theme_json",
+  "published_color_theme_json",
   "layout_section",
   "serial_data",
   "published_data"
@@ -98,6 +100,18 @@
    "fieldname": "published_color_theme",
    "fieldtype": "Data",
    "label": "Published Color Theme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_font_theme_json",
+   "fieldtype": "Long Text",
+   "label": "Published Font Theme Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_color_theme_json",
+   "fieldtype": "Long Text",
+   "label": "Published Color Theme Snapshot",
    "read_only": 1
   },
   {

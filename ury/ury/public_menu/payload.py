@@ -8,6 +8,7 @@ from frappe import _
 from ury.ury.public_menu.cache import cache_payload, get_cached_payload
 from ury.ury.public_menu.catalog import build_menu_catalog
 from ury.ury.public_menu.restaurant_profile import build_restaurant_profile
+from ury.ury.public_menu.themes import get_public_menu_theme_values
 from ury.ury.public_menu.translations import get_public_translations
 
 
@@ -62,42 +63,21 @@ def build_public_menu_payload(restaurant_name):
 
 
 def _get_published_themes(public_menu, restaurant_name):
-	selected = {
-		"FONT": public_menu.published_font_theme,
-		"COLOR": public_menu.published_color_theme,
-	}
-	theme_names = list(dict.fromkeys(name for name in selected.values() if name))
-	if not theme_names:
-		return {"font": None, "color": None}
-
-	rows = frappe.get_all(
-		"URY Menu Theme",
-		filters={
-			"theme_name": ["in", theme_names],
-			"theme_type": ["in", list(selected)],
-		},
-		fields=["theme_name", "theme_type", "restaurant", "scope", "theme_json"],
-		order_by="modified desc",
+	font_snapshot = getattr(public_menu, "published_font_theme_json", None)
+	color_snapshot = getattr(public_menu, "published_color_theme_json", None)
+	themes = get_public_menu_theme_values(
+		None if font_snapshot else public_menu.published_font_theme,
+		None if color_snapshot else public_menu.published_color_theme,
+		restaurant_name,
 	)
-	themes = {}
-	for theme_type, theme_name in selected.items():
-		if not theme_name:
-			themes["font" if theme_type == "FONT" else "color"] = None
-			continue
-
-		matches = [
-			row
-			for row in rows
-			if row.theme_type == theme_type
-			and row.theme_name == theme_name
-			and row.restaurant in (restaurant_name, None, "")
-		]
-		theme = next(
-			(row for row in matches if row.restaurant == restaurant_name),
-			None,
-		) or next((row for row in matches if not row.restaurant), None)
-		key = "font" if theme_type == "FONT" else "color"
-		themes[key] = {"name": theme.theme_name, "value": json.loads(theme.theme_json)} if theme else None
+	for key, fieldname, name_field in (
+		("font", "published_font_theme_json", "published_font_theme"),
+		("color", "published_color_theme_json", "published_color_theme"),
+	):
+		snapshot = getattr(public_menu, fieldname, None)
+		name = getattr(public_menu, name_field, None)
+		if snapshot and name:
+			themes[key] = {"name": name, "value": json.loads(snapshot)}
 	return themes
 
 

@@ -498,6 +498,13 @@ huf_tools = "ury.ury.ai_tools.ury_tools_registry.ALL_URY_TOOLS"
 
 fixtures = [
     {
+        "doctype": "URY Menu Theme",
+        "filters": [
+            ["scope", "=", "GLOBAL_PRESET"],
+            ["restaurant", "is", "not set"],
+        ],
+    },
+    {
         "doctype": "Custom Field",
         "filters": [
             [

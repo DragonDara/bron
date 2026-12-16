@@ -5,6 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from ury.ury.api import public_menu_admin
+from ury.ury.public_menu import payload as public_menu_payload
 from ury.ury.tests.factories import make_branch
 
 
@@ -99,11 +100,19 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		self.assertFalse(frappe.db.exists("URY Public Menu", menu.name))
 
 	def test_non_manager_cannot_enumerate_restaurants_or_menus(self):
+		menu = public_menu_admin.create_public_menu(self.restaurant.name, "Private menu")
 		frappe.set_user(self.cashier.name)
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.list_manageable_restaurants()
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.list_public_menus(self.restaurant.name)
+		with self.assertRaises(frappe.PermissionError):
+			public_menu_admin.get_editor_payload(menu["name"])
+		with self.assertRaises(frappe.PermissionError):
+			public_menu_admin.save_public_menu_draft(
+				menu["name"],
+				json.dumps({"ROOT": {"type": {"resolvedName": "ContainerBlock"}}}),
+			)
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.get_public_profile(self.restaurant.name)
 		with self.assertRaises(frappe.PermissionError):
@@ -214,3 +223,234 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		created = public_menu_admin.create_public_menu(self.restaurant.name, "Empty layout")
 		with self.assertRaises(frappe.ValidationError):
 			public_menu_admin.publish_public_menu(created["name"])
+
+	def test_editor_payload_contains_live_catalog_and_draft_layout(self):
+		created = public_menu_admin.create_public_menu(self.restaurant.name, "Editor menu")
+		payload = public_menu_admin.get_editor_payload(created["name"])
+
+		self.assertEqual(payload["menu"]["name"], created["name"])
+		self.assertEqual(payload["payload"]["layout"]["title"], "Editor menu")
+		self.assertEqual(payload["payload"]["layout"]["nodes"], {})
+		self.assertEqual(payload["payload"]["catalog"], {"courses": [], "items": []})
+
+	def test_theme_crud_scopes_themes_to_restaurant_and_preserves_menu_references(self):
+		font = public_menu_admin.save_public_menu_theme(
+			self.restaurant.name,
+			"SERIF",
+			"FONT",
+			{"fontDisplay": "Georgia", "fontText": "Arial"},
+		)
+		self.assertEqual(font["name"], "SERIF")
+		self.assertEqual(font["type"], "FONT")
+		self.assertTrue(font["id"])
+
+		editor_menu = public_menu_admin.create_public_menu(self.restaurant.name, "Theme menu")
+		layout = {
+			"ROOT": {
+				"type": {"resolvedName": "ContainerBlock"},
+				"props": {},
+				"nodes": [],
+				"linkedNodes": {},
+			}
+		}
+		public_menu_admin.save_public_menu_draft(
+			editor_menu["name"],
+			json.dumps(layout),
+			font_theme="SERIF",
+		)
+		payload = public_menu_admin.get_editor_payload(editor_menu["name"])
+		self.assertEqual(payload["menu"]["font_theme"], "SERIF")
+		self.assertEqual(payload["themes"][0]["id"], font["id"])
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.delete_public_menu_theme(self.restaurant.name, font["id"])
+
+		updated = public_menu_admin.save_public_menu_theme(
+			self.restaurant.name,
+			"SERIF",
+			"FONT",
+			{"fontDisplay": "Georgia", "fontText": "Verdana"},
+			name=font["id"],
+		)
+		self.assertEqual(updated["value"]["fontText"], "Verdana")
+
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.save_public_menu_theme(
+				self.restaurant.name,
+				"Unsafe",
+				"FONT",
+				{"fontDisplay": "Georgia; color: red", "fontText": "Arial"},
+			)
+
+		public_menu_admin.save_public_menu_draft(
+			editor_menu["name"],
+			json.dumps(layout),
+			font_theme=None,
+		)
+		deleted = public_menu_admin.delete_public_menu_theme(self.restaurant.name, font["id"])
+		self.assertTrue(deleted["deleted"])
+
+	def test_cashier_cannot_manage_public_menu_themes(self):
+		frappe.set_user(self.cashier.name)
+		with self.assertRaises(frappe.PermissionError):
+			public_menu_admin.save_public_menu_theme(
+				self.restaurant.name,
+				"SERIF",
+				"FONT",
+				{"fontDisplay": "Georgia", "fontText": "Arial"},
+			)
+
+	def test_public_menu_manager_can_only_create_restaurant_scoped_themes(self):
+		frappe.set_user(self.public_menu_manager.name)
+		theme = public_menu_admin.save_public_menu_theme(
+			self.restaurant.name,
+			"LOCAL",
+			"FONT",
+			{"fontDisplay": "Georgia", "fontText": "Arial"},
+		)
+		self.assertTrue(theme["editable"])
+		self.assertEqual(
+			frappe.db.get_value("URY Menu Theme", theme["id"], "scope"),
+			"USER",
+		)
+
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc(
+				{
+					"doctype": "URY Menu Theme",
+					"theme_name": "GLOBAL",
+					"theme_type": "FONT",
+					"theme_json": json.dumps(
+						{"fontDisplay": "Georgia", "fontText": "Arial"}
+					),
+				}
+			).insert()
+
+	def test_publishing_snapshots_theme_values_until_next_publish(self):
+		font = public_menu_admin.save_public_menu_theme(
+			self.restaurant.name,
+			"SERIF",
+			"FONT",
+			{"fontDisplay": "Georgia", "fontText": "Arial"},
+		)
+		menu = public_menu_admin.create_public_menu(self.restaurant.name, "Theme snapshot")
+		layout = {
+			"ROOT": {
+				"type": {"resolvedName": "ContainerBlock"},
+				"props": {},
+				"nodes": [],
+				"linkedNodes": {},
+			}
+		}
+		public_menu_admin.save_public_menu_draft(
+			menu["name"],
+			json.dumps(layout),
+			font_theme="SERIF",
+		)
+		public_menu_admin.publish_public_menu(menu["name"])
+
+		theme_doc = frappe.get_doc("URY Menu Theme", font["id"])
+		theme_doc.theme_json = json.dumps(
+			{"fontDisplay": "Georgia", "fontText": "Verdana"}
+		)
+		theme_doc.save()
+
+		public_menu_admin.save_public_menu_draft(
+			menu["name"],
+			json.dumps(layout),
+			font_theme=None,
+		)
+		public_menu_admin.delete_public_menu_theme(self.restaurant.name, font["id"])
+		published_menu = frappe.get_doc("URY Public Menu", menu["name"])
+		published_themes = public_menu_payload._get_published_themes(
+			published_menu,
+			self.restaurant.name,
+		)
+		self.assertEqual(published_themes["font"]["value"]["fontText"], "Arial")
+		self.assertEqual(
+			json.loads(published_menu.published_font_theme_json)["fontText"],
+			"Arial",
+		)
+
+	def test_saving_draft_does_not_change_published_snapshot(self):
+		created = public_menu_admin.create_public_menu(self.restaurant.name, "Published layout")
+		menu = frappe.get_doc("URY Public Menu", created["name"])
+		published_layout = {
+			"ROOT": {
+				"type": {"resolvedName": "ContainerBlock"},
+				"props": {},
+				"nodes": [],
+				"linkedNodes": {},
+			}
+		}
+		menu.serial_data = json.dumps(published_layout)
+		menu.save()
+		public_menu_admin.publish_public_menu(menu.name)
+		published_data = frappe.db.get_value("URY Public Menu", menu.name, "published_data")
+
+		draft_layout = {
+			"ROOT": {
+				"type": {"resolvedName": "ContainerBlock"},
+				"props": {},
+				"nodes": ["heading"],
+				"linkedNodes": {},
+			},
+			"heading": {
+				"type": {"resolvedName": "HeadingElement"},
+				"props": {"text": "Updated draft"},
+				"nodes": [],
+				"linkedNodes": {},
+			},
+		}
+		saved = public_menu_admin.save_public_menu_draft(
+			menu.name,
+			json.dumps(draft_layout),
+		)
+
+		self.assertEqual(saved["status"], "Published")
+		self.assertEqual(
+			json.loads(frappe.db.get_value("URY Public Menu", menu.name, "serial_data")),
+			draft_layout,
+		)
+		self.assertEqual(
+			frappe.db.get_value("URY Public Menu", menu.name, "published_data"),
+			published_data,
+		)
+
+	def test_saving_rejects_missing_root_and_unsupported_blocks(self):
+		created = public_menu_admin.create_public_menu(self.restaurant.name, "Invalid layout")
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.save_public_menu_draft(created["name"], json.dumps({}))
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.save_public_menu_draft(
+				created["name"],
+				json.dumps(
+					{
+						"ROOT": {
+							"type": {"resolvedName": "UnknownBlock"},
+							"props": {},
+							"nodes": [],
+							"linkedNodes": {},
+						}
+					}
+				),
+			)
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin.save_public_menu_draft(
+				created["name"],
+				json.dumps(
+					{
+						"ROOT": {
+							"type": {"resolvedName": "ContainerBlock"},
+							"props": {},
+							"nodes": ["heading"],
+							"linkedNodes": {},
+						},
+						"heading": {
+							"type": {"resolvedName": "HeadingElement"},
+							"props": {},
+							"nodes": ["ROOT"],
+							"linkedNodes": {},
+						},
+					}
+				),
+			)
