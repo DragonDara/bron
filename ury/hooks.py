@@ -313,6 +313,7 @@ doc_events = {
         "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_course_change",
     },
     "URY Menu Translation": {
+        "after_insert": "ury.ury.hooks.ury_public_menu_cache.on_translation_change",
         "on_update": "ury.ury.hooks.ury_public_menu_cache.on_translation_change",
         "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_translation_change",
     },
