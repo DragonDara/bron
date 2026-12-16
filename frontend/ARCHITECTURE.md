@@ -14,7 +14,8 @@ This file documents the React management application served under `/ury`. Reposi
 - `src/data/forms/` and `src/data/schemas/` are declarative setup/form definitions. Keep schema, form rendering, and backend payload names synchronized.
 - `src/context/BranchContext.tsx` is the authoritative selected-branch context for branch-aware screens.
 - Shared primitives come from `@ury/ui`; shared Frappe/client utilities come from the `@ury/core` barrel.
-- The `/public-menu` route is separately guarded for `URY Manager` and `URY Public Menu Manager`; the dedicated role must not gain access to other management routes.
+- The `/public-menu` routes are separately guarded for `URY Manager` and `URY Public Menu Manager`; the dedicated role must not gain access to other management routes.
+- The public profile editor changes only public `URY Restaurant` fields; address and opening hours are read-only and sourced from the linked Address and Branch Operating Schedule.
 
 The production build writes to `../ury/public/ury/` and copies its HTML entry to `../ury/www/ury.html`. Never hand-edit those outputs.
 
