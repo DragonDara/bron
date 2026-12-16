@@ -41,3 +41,22 @@ class TestConvertSnapshot(unittest.TestCase):
 
 	def test_input_is_not_mutated(self):
 		self.assertIn("data", self.nodes["c1"]["props"])
+
+	def test_external_background_is_replaced_or_dropped(self):
+		nodes = {
+			"ROOT": _node("ContainerBlock", backgroundImage="https://r2media.example/bg?v=1"),
+		}
+		replaced, _ = convert_snapshot(nodes, {}, {}, background_image="/files/bg.jpg")
+		dropped, report = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(replaced["ROOT"]["props"]["backgroundImage"], "/files/bg.jpg")
+		self.assertEqual(dropped["ROOT"]["props"]["backgroundImage"], "none")
+		self.assertEqual(report["backgrounds_dropped"], 1)
+
+	def test_container_without_background_is_untouched(self):
+		nodes = {"ROOT": _node("ContainerBlock", backgroundImage="none", backgroundMode="none")}
+
+		out, report = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(out["ROOT"]["props"]["backgroundImage"], "none")
+		self.assertEqual(report["backgrounds_dropped"], 0)

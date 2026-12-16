@@ -10,10 +10,14 @@ import copy
 SNAPSHOT_VERSION = 2
 
 
-def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id):
-	"""Return (v2 nodes, report). `nodes` is not mutated."""
+def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, background_image=None):
+	"""Return (v2 nodes, report). `nodes` is not mutated.
+
+	`background_image` is the Frappe URL of the migrated menu background. Biztro
+	storage URLs are never kept, since that storage is deleted after cutover.
+	"""
 	nodes = copy.deepcopy(nodes or {})
-	report = {"pruned": [], "sections_flattened": 0}
+	report = {"pruned": [], "sections_flattened": 0, "backgrounds_dropped": 0}
 
 	for key in list(nodes):
 		node = nodes.get(key)
@@ -22,7 +26,15 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id):
 		name = (node.get("type") or {}).get("resolvedName")
 		props = node.setdefault("props", {})
 
-		if name == "HeaderBlock":
+		if name == "ContainerBlock":
+			value = props.get("backgroundImage")
+			if isinstance(value, str) and value.startswith(("http://", "https://")):
+				if background_image:
+					props["backgroundImage"] = background_image
+				else:
+					props["backgroundImage"] = "none"
+					report["backgrounds_dropped"] += 1
+		elif name == "HeaderBlock":
 			props.pop("organization", None)
 			props.pop("location", None)
 		elif name == "FeaturedBlock":
