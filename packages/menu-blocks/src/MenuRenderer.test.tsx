@@ -1,0 +1,122 @@
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { MenuRenderer } from './MenuRenderer'
+import type { PublicMenuPayload } from './payload'
+
+const payload: PublicMenuPayload = {
+  restaurant: {
+    name: 'Pilgrim',
+    slug: 'thetoch',
+    description: null,
+    logo: null,
+    banner: null,
+    phone: null,
+    address: {},
+    currency: 'KZT',
+  },
+  layout: {
+    title: 'Main',
+    version: 2,
+    nodes: {
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: { backgroundColor: { r: 255, g: 255, b: 255, a: 1 } },
+        nodes: ['header', 'category'],
+      },
+      header: {
+        type: { resolvedName: 'HeaderBlock' },
+        props: { showLogo: false, showBanner: false },
+        nodes: [],
+      },
+      category: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Dinner', showImage: false },
+        nodes: [],
+      },
+    },
+  },
+  catalog: {
+    courses: [
+      {
+        name: 'Dinner',
+        course: 'Dinner menu',
+        icon: null,
+        cover_image: null,
+        sort_order: 0,
+      },
+      {
+        name: 'Drinks',
+        course: 'Drinks',
+        icon: null,
+        cover_image: null,
+        sort_order: 1,
+      },
+    ],
+    items: [
+      {
+        item_code: 'SOUP',
+        name: 'Soup',
+        description: null,
+        image: null,
+        allergens: null,
+        ingredients: [],
+        price: 1800,
+        course: 'Dinner',
+        featured: false,
+        variants: [],
+      },
+      {
+        item_code: 'TEA',
+        name: 'Tea',
+        description: null,
+        image: null,
+        allergens: null,
+        ingredients: [],
+        price: 700,
+        course: 'Drinks',
+        featured: false,
+        variants: [],
+      },
+    ],
+  },
+}
+
+describe('MenuRenderer', () => {
+  it('rehydrates snapshot blocks from the live catalog and appends missing courses', () => {
+    const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
+
+    expect(markup).toContain('Dinner menu')
+    expect(markup).toContain('Soup')
+    expect(markup).toContain('Drinks')
+    expect(markup).toContain('Tea')
+    expect(markup).toContain('KZT')
+  })
+
+  it('renders user-authored text as text rather than markup', () => {
+    const textPayload = {
+      ...payload,
+      layout: {
+        ...payload.layout,
+        nodes: {
+          ROOT: {
+            type: { resolvedName: 'ContainerBlock' },
+            props: {},
+            nodes: ['text'],
+          },
+          text: {
+            type: { resolvedName: 'TextElement' },
+            props: { text: '<img src=x onerror=alert(1)>' },
+            nodes: [],
+          },
+        },
+      },
+    }
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={textPayload} />,
+    )
+
+    expect(markup).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(markup).not.toContain('<img src=x')
+  })
+})

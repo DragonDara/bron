@@ -132,7 +132,8 @@ Permission invariants:
 
 - Keep TypeScript strict; do not weaken compiler or lint settings.
 - Keep remote calls in app `lib/`, `services/`, or focused hooks, not presentational components.
-- Import shared utilities/components only from the `@ury/core` and `@ury/ui` public barrels.
+- Import shared utilities/components only from the `@ury/core`, `@ury/ui`, and `@ury/menu-blocks` public barrels.
+- `@ury/menu-blocks` renders published public-menu layouts read-only and must not add editor or network dependencies.
 - Use `@ury/ui` primitives and semantic theme tokens rather than new raw form controls or arbitrary colors where a shared solution exists.
 - Keep transient UI state local and use established context/store boundaries for shared state. Do not store derived values.
 - Preserve loading, empty, validation, success, retry, and error states. Prevent duplicate order/payment/setup mutations.
@@ -165,7 +166,7 @@ Permission invariants:
 - Run targeted bench tests, for example `bench --site <site> run-tests --app ury --module <module>`.
 - Run Ruff on changed Python files according to `pyproject.toml`.
 - React changes require affected workspace typecheck/lint/build.
-- `@ury/core` and `@ury/ui` changes require verification of every affected consumer.
+- `@ury/core`, `@ury/ui`, and `@ury/menu-blocks` changes require verification of every affected consumer.
 - Vue changes require the affected production build and manual realtime/reconnect verification when relevant.
 - Do not claim tests passed unless they ran. Report unavailable bench/site/hardware/printer/terminal dependencies explicitly.
 - Before handing off, state what changed, what was verified, and what was not run.
