@@ -9,12 +9,20 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./editor": {
+      "types": "./src/editor/index.ts",
+      "import": "./src/editor/index.ts"
     }
   },
   "scripts": {
     "test": "vitest run"
   },
   "dependencies": {
+    "@craftjs/core": "0.2.12",
+    "@craftjs/layers": "0.2.7",
+    "@ury/ui": "*",
+    "styled-components": "^6.4.2",
     "zod": "^4.4.3"
   },
   "peerDependencies": {
