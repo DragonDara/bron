@@ -72,6 +72,39 @@ export interface PublicMenuSectionUpdate {
   translations: Record<PublicMenuLocale, string>;
 }
 
+export type PublicMenuTranslationType = 'item' | 'variant' | 'category';
+
+export interface PublicMenuTranslationSource {
+  type: PublicMenuTranslationType;
+  id: string;
+  source_name: string;
+  source_description: string;
+  translations: Partial<
+    Record<PublicMenuLocale, { name?: string; description?: string }>
+  >;
+}
+
+export interface PublicMenuTranslationUpdate {
+  name_text: string | null;
+  description_text: string | null;
+}
+
+export interface PublicMenuTranslationImportResult {
+  success: {
+    locale: PublicMenuLocale;
+    count: number;
+    item_count: number;
+    variant_count: number;
+    category_count: number;
+  };
+  failed_rows: Array<{
+    row: number;
+    type: string;
+    id: string;
+    reason: string;
+  }>;
+}
+
 export interface PublicMenuRecord {
   name: string;
   title: string;
@@ -198,6 +231,59 @@ export const publicMenuService = {
       { restaurant, course, section: JSON.stringify(section) },
     );
     return unwrap<PublicMenuSection>(result);
+  },
+
+  async listTranslations(
+    restaurant: string,
+  ): Promise<PublicMenuTranslationSource[]> {
+    const result = await call.get<PublicMenuTranslationSource[]>(
+      'ury.ury.api.public_menu_translations.list_public_menu_translations',
+      { restaurant },
+    );
+    return unwrap<PublicMenuTranslationSource[]>(result);
+  },
+
+  async upsertTranslation(
+    restaurant: string,
+    entityType: PublicMenuTranslationType,
+    entityId: string,
+    locale: PublicMenuLocale,
+    translation: PublicMenuTranslationUpdate,
+  ): Promise<PublicMenuTranslationSource> {
+    const result = await call.post<PublicMenuTranslationSource>(
+      'ury.ury.api.public_menu_translations.upsert_public_menu_translation',
+      {
+        restaurant,
+        entity_type: entityType,
+        entity_id: entityId,
+        locale,
+        translation: JSON.stringify(translation),
+      },
+    );
+    return unwrap<PublicMenuTranslationSource>(result);
+  },
+
+  async exportTranslations(
+    restaurant: string,
+    locale: PublicMenuLocale,
+  ): Promise<{ file_name: string; csv: string }> {
+    const result = await call.get<{ file_name: string; csv: string }>(
+      'ury.ury.api.public_menu_translations.export_public_menu_translations',
+      { restaurant, locale },
+    );
+    return unwrap<{ file_name: string; csv: string }>(result);
+  },
+
+  async importTranslations(
+    restaurant: string,
+    locale: PublicMenuLocale,
+    csvContent: string,
+  ): Promise<PublicMenuTranslationImportResult> {
+    const result = await call.post<PublicMenuTranslationImportResult>(
+      'ury.ury.api.public_menu_translations.import_public_menu_translations',
+      { restaurant, locale, csv_content: csvContent },
+    );
+    return unwrap<PublicMenuTranslationImportResult>(result);
   },
 
   async createMenu(restaurant: string, title: string): Promise<PublicMenuRecord> {
