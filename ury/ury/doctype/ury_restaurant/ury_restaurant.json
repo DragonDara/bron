@@ -153,7 +153,8 @@
    "default": "0",
    "fieldname": "public_menu_enabled",
    "fieldtype": "Check",
-   "label": "Public Menu Enabled"
+   "label": "Public Menu Enabled",
+   "permlevel": 1
   },
   {
    "description": "Lowercase letters, digits and hyphens. Served at https://{slug}.qrmenu.bron.cafe",
@@ -161,12 +162,14 @@
    "fieldtype": "Data",
    "label": "Public Slug",
    "length": 63,
+   "permlevel": 1,
    "search_index": 1
   },
   {
    "fieldname": "active_public_menu",
    "fieldtype": "Link",
    "label": "Active Public Menu",
+   "permlevel": 1,
    "options": "URY Public Menu"
   },
   {
@@ -176,12 +179,14 @@
   {
    "fieldname": "public_description",
    "fieldtype": "Small Text",
-   "label": "Public Description"
+   "label": "Public Description",
+   "permlevel": 1
   },
   {
    "fieldname": "public_banner",
    "fieldtype": "Attach Image",
-   "label": "Public Banner"
+   "label": "Public Banner",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -194,18 +199,21 @@
    "fieldname": "public_phone",
    "fieldtype": "Data",
    "label": "Public Phone",
-   "options": "Phone"
+   "options": "Phone",
+   "permlevel": 1
   },
   {
    "fieldname": "public_whatsapp",
    "fieldtype": "Data",
-   "label": "WhatsApp"
+   "label": "WhatsApp",
+   "permlevel": 1
   },
   {
    "fieldname": "public_website",
    "fieldtype": "Data",
    "label": "Website",
-   "options": "URL"
+   "options": "URL",
+   "permlevel": 1
   },
   {
    "fieldname": "column_break_public_2",
@@ -214,22 +222,26 @@
   {
    "fieldname": "public_instagram",
    "fieldtype": "Data",
-   "label": "Instagram"
+   "label": "Instagram",
+   "permlevel": 1
   },
   {
    "fieldname": "public_facebook",
    "fieldtype": "Data",
-   "label": "Facebook"
+   "label": "Facebook",
+   "permlevel": 1
   },
   {
    "fieldname": "public_tiktok",
    "fieldtype": "Data",
-   "label": "TikTok"
+   "label": "TikTok",
+   "permlevel": 1
   },
   {
    "fieldname": "public_twitter",
    "fieldtype": "Data",
-   "label": "Twitter"
+   "label": "Twitter",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -241,25 +253,29 @@
    "default": "0",
    "fieldname": "service_dine_in",
    "fieldtype": "Check",
-   "label": "Dine In"
+   "label": "Dine In",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "service_takeout",
    "fieldtype": "Check",
-   "label": "Takeout"
+   "label": "Takeout",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "service_delivery",
    "fieldtype": "Check",
-   "label": "Delivery"
+   "label": "Delivery",
+   "permlevel": 1
   },
   {
    "depends_on": "service_delivery",
    "fieldname": "delivery_fee",
    "fieldtype": "Currency",
-   "label": "Delivery Fee"
+   "label": "Delivery Fee",
+   "permlevel": 1
   }
  ],
  "image_field": "image",
