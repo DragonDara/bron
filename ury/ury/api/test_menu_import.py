@@ -62,7 +62,7 @@ class TestMenuCsvImport(FrappeTestCase):
 			f"Latte {self.suffix},Large,,19.5,,{self.currency},LATTE-{self.suffix}\n"
 			f"Soup {self.suffix},,,20,Starters {self.suffix},,SOUP-{self.suffix}\n"
 		)
-		self.admin_user = self._make_user("admin", "System Manager")
+		self.admin_user = self._make_user("admin", "URY Manager")
 		self.cashier = self._make_user("cashier", "URY Cashier")
 
 	def tearDown(self):
