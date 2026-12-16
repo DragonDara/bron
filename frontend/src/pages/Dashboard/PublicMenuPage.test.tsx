@@ -14,6 +14,10 @@ const { service, showToast } = vi.hoisted(() => ({
     publishMenu: vi.fn(),
     unpublishMenu: vi.fn(),
     setActiveMenu: vi.fn(),
+    listTranslations: vi.fn(),
+    upsertTranslation: vi.fn(),
+    exportTranslations: vi.fn(),
+    importTranslations: vi.fn(),
   },
   showToast: {
     success: vi.fn(),
@@ -72,6 +76,10 @@ describe('PublicMenuPage', () => {
     expect(screen.getByRole('link', { name: 'Menu sections' })).toHaveAttribute(
       'href',
       '/public-menu/sections',
+    );
+    expect(screen.getByRole('link', { name: 'Menu translations' })).toHaveAttribute(
+      'href',
+      '/public-menu/translations',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
