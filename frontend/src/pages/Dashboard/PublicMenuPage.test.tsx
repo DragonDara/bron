@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { PublicMenuPage } from './PublicMenuPage';
 
 const { service, showToast } = vi.hoisted(() => ({
@@ -61,7 +62,11 @@ describe('PublicMenuPage', () => {
   });
 
   it('loads restaurant menus and sends publish actions to the service', async () => {
-    render(<PublicMenuPage />);
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByText('Lunch')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
@@ -73,7 +78,11 @@ describe('PublicMenuPage', () => {
   });
 
   it('creates a menu for the selected restaurant', async () => {
-    render(<PublicMenuPage />);
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(await screen.findByLabelText('New menu'), {
       target: { value: 'Dinner' },

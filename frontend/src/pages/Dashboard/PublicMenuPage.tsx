@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Input, Spinner, showToast } from '@ury/ui';
 import { useBranchContext } from '../../context/BranchContext';
 import { SearchableSelect, type Option } from '../../components/common/SearchableSelect';
@@ -9,6 +10,7 @@ import {
   type PublicMenuRecord,
   type PublicMenuRestaurant,
 } from '../../services/public-menu';
+import { translate } from '../../i18n/translate';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -185,6 +187,12 @@ export function PublicMenuPage() {
             Manage menu drafts and choose which published menu is live.
           </p>
         </div>
+        <Link
+          to="/public-menu/profile"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
+        >
+          {translate('Public profile')}
+        </Link>
       </PageToolbar>
 
       <Card className="p-5">
