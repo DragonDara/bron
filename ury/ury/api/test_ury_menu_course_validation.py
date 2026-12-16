@@ -85,7 +85,7 @@ class TestValidatePriority(FrappeTestCase):
 			validate_priority(doc, "validate")
 
 			# Verify db.exists was called with URY Menu Course doctype
-			args, kwargs = mock_exists.call_args
+			args, _kwargs = mock_exists.call_args
 			self.assertEqual(args[0], "URY Menu Course")
 
 			# Verify the filter includes priority and excludes current record
@@ -100,7 +100,7 @@ class TestValidatePriority(FrappeTestCase):
 		priorities = [1, 2, 3, 4]
 		course_names = ["Appetizers", "Main Course", "Dessert", "Beverage"]
 
-		for priority, course_name in zip(priorities, course_names):
+		for priority, course_name in zip(priorities, course_names, strict=True):
 			doc = frappe._dict({
 				"name": course_name,
 				"course": course_name,
@@ -110,6 +110,20 @@ class TestValidatePriority(FrappeTestCase):
 			with patch("ury.ury.api.ury_menu_course_validation.frappe.db.exists", return_value=None):
 				# Each course with unique priority should pass
 				validate_priority(doc, "validate")
+
+	def test_priority_validation_skips_when_serving_priority_is_unchanged(self):
+		doc = frappe._dict(
+			{
+				"name": "Appetizers",
+				"custom_serving_priority": 1,
+				"is_new": lambda: False,
+				"has_value_changed": lambda fieldname: False,
+			}
+		)
+
+		with patch("ury.ury.api.ury_menu_course_validation.frappe.db.exists") as mock_exists:
+			validate_priority(doc, "validate")
+			mock_exists.assert_not_called()
 
 	def test_priority_validation_error_message_includes_priority_value(self):
 		"""Error message should clearly indicate which priority caused the conflict."""

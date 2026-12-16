@@ -1,6 +1,7 @@
 """Load only translations referenced by a public menu payload."""
 
 import frappe
+from frappe import _
 
 SUPPORTED_LOCALES = ("ru", "kk", "en")
 
@@ -30,6 +31,41 @@ def get_public_translations(item_codes, course_names, restaurant_name):
 	)
 
 	return translations, [locale for locale in SUPPORTED_LOCALES if locale in locales]
+
+
+def save_course_name_translations(course_name, translations):
+	"""Create or update only the name text for supported course locales."""
+	if not translations:
+		return
+
+	existing_rows = frappe.get_all(
+		"URY Menu Translation",
+		filters={
+			"reference_doctype": "URY Menu Course",
+			"reference_name": course_name,
+			"locale": ["in", list(translations)],
+		},
+		fields=["name", "locale", "name_text"],
+	)
+	existing_by_locale = {row.locale: row for row in existing_rows}
+
+	for locale, name_text in translations.items():
+		existing = existing_by_locale.get(locale)
+		if existing:
+			doc = frappe.get_doc("URY Menu Translation", existing.name)
+			if doc.name_text != (name_text or None):
+				doc.name_text = name_text or None
+				doc.save()
+		elif name_text:
+			frappe.get_doc(
+				{
+					"doctype": "URY Menu Translation",
+					"reference_doctype": "URY Menu Course",
+					"reference_name": course_name,
+					"locale": locale,
+					"name_text": name_text,
+				}
+			).insert()
 
 
 def _load_translations(reference_doctype, reference_names, destination, locales):

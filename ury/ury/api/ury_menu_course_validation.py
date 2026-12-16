@@ -1,9 +1,20 @@
 import frappe
 
-def validate_priority(doc,event):
+
+def validate_priority(doc, event):
+    is_new = getattr(doc, "is_new", None)
+    has_value_changed = getattr(doc, "has_value_changed", None)
+    if (
+        callable(is_new)
+        and callable(has_value_changed)
+        and not is_new()
+        and not has_value_changed("custom_serving_priority")
+    ):
+        return
+
     # Check if the selected priority is already used by another course
     existing_course = frappe.db.exists(
-        'URY Menu Course', 
+        'URY Menu Course',
         {
             'custom_serving_priority': doc.custom_serving_priority,
             'name': ['!=', doc.name]  # Exclude the current record
