@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { PublicMenuPage } from './PublicMenuPage';
+
+const { service, showToast } = vi.hoisted(() => ({
+  service: {
+    listRestaurants: vi.fn(),
+    listMenus: vi.fn(),
+    createMenu: vi.fn(),
+    renameMenu: vi.fn(),
+    duplicateMenu: vi.fn(),
+    deleteMenu: vi.fn(),
+    publishMenu: vi.fn(),
+    unpublishMenu: vi.fn(),
+    setActiveMenu: vi.fn(),
+  },
+  showToast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock('../../context/BranchContext', () => ({
+  useBranchContext: () => ({ activeBranchId: 'branch-1' }),
+}));
+
+vi.mock('../../services/public-menu', () => ({
+  publicMenuService: service,
+}));
+
+vi.mock('../../components/common/SearchableSelect', () => ({
+  SearchableSelect: ({ value }: { value: string }) => <span>{value}</span>,
+}));
+
+vi.mock('@ury/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@ury/ui')>();
+  return { ...actual, showToast };
+});
+
+describe('PublicMenuPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service.listRestaurants.mockResolvedValue([
+      {
+        name: 'Restaurant 1',
+        branch: 'branch-1',
+        public_menu_enabled: 1,
+        public_slug: 'restaurant-1',
+      },
+    ]);
+    service.listMenus.mockResolvedValue([
+      {
+        name: 'PUBLIC-MENU-1',
+        title: 'Lunch',
+        status: 'Draft',
+        is_active: false,
+      },
+    ]);
+    service.createMenu.mockResolvedValue({});
+    service.publishMenu.mockResolvedValue({});
+  });
+
+  it('loads restaurant menus and sends publish actions to the service', async () => {
+    render(<PublicMenuPage />);
+
+    expect(await screen.findByText('Lunch')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    await waitFor(() => {
+      expect(service.publishMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
+      expect(showToast.success).toHaveBeenCalledWith('Public menu published.');
+    });
+  });
+
+  it('creates a menu for the selected restaurant', async () => {
+    render(<PublicMenuPage />);
+
+    fireEvent.change(await screen.findByLabelText('New menu'), {
+      target: { value: 'Dinner' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => {
+      expect(service.createMenu).toHaveBeenCalledWith('Restaurant 1', 'Dinner');
+      expect(showToast.success).toHaveBeenCalledWith('Public menu created.');
+    });
+  });
+});
