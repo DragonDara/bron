@@ -8,6 +8,53 @@ export interface PublicMenuRestaurant {
   active_public_menu?: string;
 }
 
+export interface PublicMenuProfile {
+  name: string;
+  description?: string | null;
+  logo?: string | null;
+  banner?: string | null;
+  slug?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  website?: string | null;
+  socials: {
+    instagram?: string | null;
+    facebook?: string | null;
+    tiktok?: string | null;
+    twitter?: string | null;
+  };
+  services: {
+    dine_in: boolean;
+    takeout: boolean;
+    delivery: boolean;
+  };
+  delivery_fee: number;
+  address: Record<string, string>;
+  opening_hours: {
+    timezone: string;
+    days: Record<string, Array<{ service: string; opens: string; closes: string }>>;
+  } | null;
+  currency: string | null;
+}
+
+export interface PublicMenuProfileUpdate {
+  image: string;
+  public_slug: string;
+  public_description: string;
+  public_banner: string;
+  public_phone: string;
+  public_whatsapp: string;
+  public_website: string;
+  public_instagram: string;
+  public_facebook: string;
+  public_tiktok: string;
+  public_twitter: string;
+  service_dine_in: boolean;
+  service_takeout: boolean;
+  service_delivery: boolean;
+  delivery_fee: string;
+}
+
 export interface PublicMenuRecord {
   name: string;
   title: string;
@@ -29,6 +76,57 @@ function unwrap<T>(result: unknown): T {
   return result as T;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function getUploadedFileUrl(result: unknown): string | undefined {
+  const body = isRecord(result) && 'message' in result ? result.message : result;
+  return isRecord(body) &&
+    typeof body.file_url === 'string' &&
+    body.file_url.startsWith('/files/')
+    ? body.file_url
+    : undefined;
+}
+
+interface FrappeWindow extends Window {
+  csrf_token?: string;
+}
+
+export async function uploadPublicMenuImage(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Choose an image file.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Image size must be under 5MB.');
+  }
+
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  formData.append('is_private', '0');
+
+  const baseUrl = import.meta.env.VITE_FRAPPE_BASE_URL ?? '';
+  const response = await fetch(`${baseUrl}/api/method/upload_file`, {
+    method: 'POST',
+    body: formData,
+    headers: {
+      Accept: 'application/json',
+      'X-Frappe-CSRF-Token': (window as FrappeWindow).csrf_token ?? '',
+    },
+    credentials: 'include',
+  });
+  const result: unknown = await response.json();
+  if (!response.ok) {
+    throw new Error('Image upload failed.');
+  }
+
+  const fileUrl = getUploadedFileUrl(result);
+  if (!fileUrl) {
+    throw new Error('The upload response did not contain a public file URL.');
+  }
+  return fileUrl;
+}
+
 export const publicMenuService = {
   async listRestaurants(branch: string): Promise<PublicMenuRestaurant[]> {
     const result = await call.get<PublicMenuRestaurant[]>(
@@ -44,6 +142,25 @@ export const publicMenuService = {
       { restaurant },
     );
     return unwrap<PublicMenuRecord[]>(result);
+  },
+
+  async getProfile(restaurant: string): Promise<PublicMenuProfile> {
+    const result = await call.get<PublicMenuProfile>(
+      'ury.ury.api.public_menu_admin.get_public_profile',
+      { restaurant },
+    );
+    return unwrap<PublicMenuProfile>(result);
+  },
+
+  async updateProfile(
+    restaurant: string,
+    profile: PublicMenuProfileUpdate,
+  ): Promise<PublicMenuProfile> {
+    const result = await call.post<PublicMenuProfile>(
+      'ury.ury.api.public_menu_admin.update_public_profile',
+      { restaurant, profile: JSON.stringify(profile) },
+    );
+    return unwrap<PublicMenuProfile>(result);
   },
 
   async createMenu(restaurant: string, title: string): Promise<PublicMenuRecord> {
