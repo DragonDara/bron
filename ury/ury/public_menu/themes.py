@@ -6,7 +6,6 @@ import re
 import frappe
 from frappe import _
 
-
 FONT_FIELD_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 -]{0,79}")
 COLOR_VALUE_PATTERN = re.compile(r"#[0-9A-Fa-f]{6}")
 
