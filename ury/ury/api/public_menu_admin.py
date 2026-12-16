@@ -10,7 +10,10 @@ from ury.ury.public_menu.importers.biztro_snapshot import SNAPSHOT_VERSION
 from ury.ury.public_menu.restaurant_profile import (
 	build_restaurant_profile,
 	update_restaurant_profile,
+	validate_public_image_url,
 )
+from ury.ury.public_menu.sections import get_public_menu_sections
+from ury.ury.public_menu.translations import save_course_name_translations
 
 
 @frappe.whitelist()
@@ -47,6 +50,48 @@ def update_public_profile(restaurant: str, profile: object) -> dict[str, object]
 	update_restaurant_profile(restaurant_doc, profile_values)
 	restaurant_doc.save()
 	return build_restaurant_profile(restaurant_doc)
+
+
+@frappe.whitelist()
+def list_public_menu_sections(restaurant):
+	"""List only the courses used by this restaurant's active menu."""
+	_assert_permission("URY Public Menu", "read")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	return get_public_menu_sections(restaurant_doc.active_menu)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_public_menu_section(restaurant, course, section):
+	"""Update public section fields without changing the course identity."""
+	_assert_permission("URY Public Menu", "write")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	if not isinstance(course, str) or not course:
+		frappe.throw(_("Section is required."), frappe.ValidationError)
+	section_values = _parse_public_menu_section(section)
+	sections = get_public_menu_sections(restaurant_doc.active_menu)
+	if course not in {row["name"] for row in sections}:
+		frappe.throw(
+			_("This section is not used by the restaurant's active menu."),
+			frappe.PermissionError,
+		)
+
+	course_doc = frappe.get_doc("URY Menu Course", course)
+	_assert_permission("URY Menu Course", "write", course_doc)
+	if "public_cover_image" in section_values:
+		course_doc.public_cover_image = section_values["public_cover_image"]
+	if "public_sort_order" in section_values:
+		course_doc.public_sort_order = section_values["public_sort_order"]
+	if course_doc.has_value_changed("public_cover_image") or course_doc.has_value_changed(
+		"public_sort_order"
+	):
+		course_doc.save()
+
+	if "translations" in section_values:
+		save_course_name_translations(course, section_values["translations"])
+
+	return next(
+		row for row in get_public_menu_sections(restaurant_doc.active_menu) if row["name"] == course
+	)
 
 
 @frappe.whitelist()
@@ -203,6 +248,75 @@ def _parse_public_profile(profile: object) -> dict[str, object]:
 		if not isinstance(fieldname, str):
 			frappe.throw(_("Public profile must be a JSON object."), frappe.ValidationError)
 		values[fieldname] = value
+	return values
+
+
+def _parse_public_menu_section(section: object) -> dict[str, object]:
+	if isinstance(section, str):
+		try:
+			section = json.loads(section)
+		except (TypeError, ValueError):
+			frappe.throw(_("Section update must be a JSON object."), frappe.ValidationError)
+	if not isinstance(section, dict):
+		frappe.throw(_("Section update must be a JSON object."), frappe.ValidationError)
+	if any(not isinstance(fieldname, str) for fieldname in section):
+		frappe.throw(_("Section update must be a JSON object."), frappe.ValidationError)
+
+	allowed_fields = {"public_cover_image", "public_sort_order", "translations"}
+	unknown_fields = set(section).difference(allowed_fields)
+	if unknown_fields:
+		frappe.throw(
+			_("Unsupported section fields: {0}").format(", ".join(sorted(unknown_fields))),
+			frappe.ValidationError,
+		)
+	if not section:
+		frappe.throw(_("At least one section field must be provided."), frappe.ValidationError)
+
+	values = dict(section)
+	if "public_cover_image" in values:
+		image_url = values["public_cover_image"]
+		if image_url is not None and not isinstance(image_url, str):
+			frappe.throw(_("Section cover image must be a file URL."), frappe.ValidationError)
+		image_url = image_url.strip() if isinstance(image_url, str) else None
+		if image_url and len(image_url) > 140:
+			frappe.throw(_("Section cover image URL cannot exceed 140 characters."), frappe.ValidationError)
+		validate_public_image_url(image_url or None)
+		values["public_cover_image"] = image_url or None
+
+	if "public_sort_order" in values:
+		sort_order = values["public_sort_order"]
+		if isinstance(sort_order, bool) or not isinstance(sort_order, int):
+			frappe.throw(_("Section order must be a whole number."), frappe.ValidationError)
+
+	if "translations" in values:
+		translations = values["translations"]
+		if not isinstance(translations, dict):
+			frappe.throw(_("Section translations must be an object."), frappe.ValidationError)
+		from ury.ury.public_menu.translations import SUPPORTED_LOCALES
+
+		if any(not isinstance(locale, str) for locale in translations):
+			frappe.throw(_("Section translations must be an object."), frappe.ValidationError)
+		unknown_locales = set(translations).difference(SUPPORTED_LOCALES)
+		if unknown_locales:
+			frappe.throw(
+				_("Unsupported section locales: {0}").format(", ".join(sorted(unknown_locales))),
+				frappe.ValidationError,
+			)
+		for value in translations.values():
+			if not isinstance(value, str):
+				frappe.throw(
+					_("Section names must be text."),
+					frappe.ValidationError,
+				)
+			if len(value.strip()) > 140:
+				frappe.throw(
+					_("Section names cannot exceed 140 characters."),
+					frappe.ValidationError,
+				)
+		values["translations"] = {
+			locale: value.strip() for locale, value in translations.items()
+		}
+
 	return values
 
 

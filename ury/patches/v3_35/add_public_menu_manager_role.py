@@ -52,6 +52,36 @@ def execute():
 		1,
 		{"read": 1, "write": 1},
 	)
+	_set_permissions(
+		"URY Menu Course",
+		ROLE_NAME,
+		0,
+		{"select": 1, "read": 1, "write": 1},
+	)
+	_set_permissions(
+		"URY Menu Course",
+		ROLE_NAME,
+		1,
+		{"read": 1, "write": 1},
+	)
+	_set_permissions(
+		"URY Menu Course",
+		"URY Manager",
+		1,
+		{"read": 1, "write": 1},
+	)
+	_set_permissions(
+		"URY Menu Course",
+		"System Manager",
+		1,
+		{"read": 1, "write": 1},
+	)
+	_set_permissions(
+		"URY Menu Translation",
+		ROLE_NAME,
+		0,
+		{"select": 1, "read": 1, "create": 1, "write": 1},
+	)
 	frappe.clear_cache()
 
 
