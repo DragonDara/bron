@@ -46,7 +46,7 @@ class TestImportBiztroBundle(FrappeTestCase):
 		).item_group
 
 		self.slug = f"bz-{self.suffix}"
-		self.bg_key = f"orgs/o1/menus/m1/background"
+		self.bg_key = "orgs/o1/menus/m1/background"
 		self.bundle = {
 			"organization": {"slug": self.slug, "description": "Cafe", "activeMenuId": "m1"},
 			"categories": [{"id": "c1", "name": f"Soups {self.suffix}"}],
