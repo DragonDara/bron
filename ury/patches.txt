@@ -35,3 +35,4 @@ ury.patches.v3_32.add_waiter_service_payable_account
 ury.patches.v3_33.add_pos_profile_shift_report_fields
 ury.patches.v3_34.add_item_public_menu_fields
 ury.patches.v3_35.add_public_menu_manager_role
+ury.patches.v3_35.grant_public_menu_manager_restaurant_write

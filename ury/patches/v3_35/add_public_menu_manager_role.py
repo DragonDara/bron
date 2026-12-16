@@ -32,17 +32,23 @@ def execute():
 		"URY Restaurant",
 		ROLE_NAME,
 		0,
-		{"select": 1, "read": 1},
+		{"select": 1, "read": 1, "write": 1},
 	)
 	_set_permissions(
 		"URY Restaurant",
 		ROLE_NAME,
 		1,
-		{"read": 1},
+		{"read": 1, "write": 1},
 	)
 	_set_permissions(
 		"URY Restaurant",
 		"URY Manager",
+		1,
+		{"read": 1, "write": 1},
+	)
+	_set_permissions(
+		"URY Restaurant",
+		"System Manager",
 		1,
 		{"read": 1, "write": 1},
 	)

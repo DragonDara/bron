@@ -52,6 +52,7 @@
    "fieldtype": "Attach Image",
    "hidden": 1,
    "label": "Image",
+   "permlevel": 1,
    "print_hide": 1
   },
   {
