@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/Dashboard/DashboardPage';
 import { MenuPage } from './pages/Dashboard/MenuPage';
 import { PublicMenuPage } from './pages/Dashboard/PublicMenuPage';
 import { PublicMenuProfilePage } from './pages/Dashboard/PublicMenuProfilePage';
+import { PublicMenuSectionsPage } from './pages/Dashboard/PublicMenuSectionsPage';
 import { TablePage } from './pages/Dashboard/TablePage';
 import { RoomPage } from './pages/Dashboard/RoomPage';
 import { PosProfilePage } from './pages/Dashboard/PosProfilePage';
@@ -338,6 +339,7 @@ function AppRoutes() {
       >
         <Route path="public-menu" element={<PublicMenuPage />} />
         <Route path="public-menu/profile" element={<PublicMenuProfilePage />} />
+        <Route path="public-menu/sections" element={<PublicMenuSectionsPage />} />
       </Route>
 
       {/*

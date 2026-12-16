@@ -187,12 +187,20 @@ export function PublicMenuPage() {
             Manage menu drafts and choose which published menu is live.
           </p>
         </div>
-        <Link
-          to="/public-menu/profile"
-          className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
-        >
-          {translate('Public profile')}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/public-menu/sections"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
+          >
+            {translate('Menu sections')}
+          </Link>
+          <Link
+            to="/public-menu/profile"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
+          >
+            {translate('Public profile')}
+          </Link>
+        </div>
       </PageToolbar>
 
       <Card className="p-5">

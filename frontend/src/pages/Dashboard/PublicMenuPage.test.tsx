@@ -69,6 +69,10 @@ describe('PublicMenuPage', () => {
     );
 
     expect(await screen.findByText('Lunch')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Menu sections' })).toHaveAttribute(
+      'href',
+      '/public-menu/sections',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
     await waitFor(() => {
