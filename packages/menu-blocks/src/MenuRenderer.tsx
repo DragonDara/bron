@@ -15,6 +15,9 @@ type MenuNode = {
   nodes?: unknown
 }
 type MenuNodeMap = Record<string, unknown>
+type MenuThemeStyle = CSSProperties & {
+  [key: `--menu-${string}`]: string | undefined
+}
 
 type RenderContextValue = {
   payload: PublicMenuPayload
@@ -113,7 +116,11 @@ export function MenuRenderer({
 
   return (
     <RenderContext.Provider value={context}>
-      <section className="menu-content" aria-label="Меню ресторана">
+      <section
+        className="menu-content"
+        aria-label="Меню ресторана"
+        style={publicMenuThemeStyles(payload.layout.themes)}
+      >
         {!hasHeader && (
           <>
             <RestaurantHeader restaurant={payload.restaurant} />
@@ -237,19 +244,38 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
     case 'NavigatorBlock':
       return <CourseNavigator courses={context.payload.catalog.courses} />
     case 'HeadingElement':
-    case 'Heading':
+    case 'Heading': {
       return (
-        <h2 className="menu-custom-heading" style={textStyle(props)}>
+        <h2
+          className="menu-custom-heading"
+          style={{
+            ...textStyle(props),
+            color: safeColor(props.color) ?? 'var(--menu-color-accent, inherit)',
+            fontFamily:
+              safeFontFamily(props.fontFamily) ??
+              'var(--menu-font-display, inherit)',
+          }}
+        >
           {textValue(props.text)}
         </h2>
       )
+    }
     case 'TextElement':
-    case 'Text':
+    case 'Text': {
       return (
-        <p className="menu-custom-text" style={textStyle(props)}>
+        <p
+          className="menu-custom-text"
+          style={{
+            ...textStyle(props),
+            fontFamily:
+              safeFontFamily(props.fontFamily) ??
+              'var(--menu-font-text, inherit)',
+          }}
+        >
           {textValue(props.text)}
         </p>
       )
+    }
     default:
       return children.length > 0 ? (
         <div className="menu-unknown-block">{children}</div>
@@ -269,10 +295,12 @@ function CategorySection({
   if (items.length === 0) return null
 
   const headingStyle: CSSProperties = {
-    color: safeColor(props.categoryColor),
+    color: safeColor(props.categoryColor) ?? 'var(--menu-color-accent, inherit)',
     fontSize: safeFontSize(props.categoryFontSize),
     fontWeight: safeFontWeight(props.categoryFontWeight),
-    fontFamily: safeFontFamily(props.categoryFontFamily),
+    fontFamily:
+      safeFontFamily(props.categoryFontFamily) ??
+      'var(--menu-font-display, inherit)',
     textAlign: safeTextAlign(props.categoryTextAlign),
     textTransform: safeTextTransform(props.categoryTextTransform),
     backgroundColor: safeColor(props.categoryHeadingBgColor),
@@ -328,25 +356,32 @@ function MenuItemCard({
   item: MenuItem
   props?: Record<string, unknown>
 }) {
-  const currency =
-    useContext(RenderContext)?.payload.restaurant.currency ?? null
+  const context = useContext(RenderContext)
+  const currency = context?.payload.restaurant.currency ?? null
   const showImage = props.showImage !== false
   const itemStyle: CSSProperties = {
-    color: safeColor(props.itemColor),
+    color: safeColor(props.itemColor) ?? 'var(--menu-color-text, inherit)',
     fontSize: safeFontSize(props.itemFontSize),
     fontWeight: safeFontWeight(props.itemFontWeight),
-    fontFamily: safeFontFamily(props.itemFontFamily),
+    fontFamily:
+      safeFontFamily(props.itemFontFamily) ??
+      'var(--menu-font-text, inherit)',
     textTransform: safeTextTransform(props.itemTextTransform),
   }
   const descriptionStyle: CSSProperties = {
-    color: safeColor(props.descriptionColor),
-    fontFamily: safeFontFamily(props.descriptionFontFamily),
+    color:
+      safeColor(props.descriptionColor) ?? 'var(--menu-color-muted, inherit)',
+    fontFamily:
+      safeFontFamily(props.descriptionFontFamily) ??
+      'var(--menu-font-text, inherit)',
   }
   const priceStyle: CSSProperties = {
-    color: safeColor(props.priceColor),
+    color: safeColor(props.priceColor) ?? 'var(--menu-color-text, inherit)',
     fontSize: safeFontSize(props.priceFontSize),
     fontWeight: safeFontWeight(props.priceFontWeight),
-    fontFamily: safeFontFamily(props.priceFontFamily),
+    fontFamily:
+      safeFontFamily(props.priceFontFamily) ??
+      'var(--menu-font-text, inherit)',
   }
 
   return (
@@ -407,8 +442,11 @@ function RestaurantHeader({
   const showLogo = showAll || props.showLogo === true
   const showAddress = showAll || props.showAddress === true
   const showSocialMedia = showAll || props.showSocialMedia === true
-  const color = safeColor(props.color ?? props.accentColor)
-  const backgroundColor = safeColor(props.backgroundColor)
+  const color =
+    safeColor(props.color ?? props.accentColor) ??
+    'var(--menu-color-brand, inherit)'
+  const backgroundColor =
+    safeColor(props.backgroundColor) ?? 'var(--menu-color-surface, transparent)'
   const socialLinks = Object.entries(restaurant.socials ?? {})
     .map(([key, value]) => ({
       key,
@@ -427,7 +465,9 @@ function RestaurantHeader({
       style={{
         color,
         backgroundColor,
-        fontFamily: safeFontFamily(props.fontFamily),
+        fontFamily:
+          safeFontFamily(props.fontFamily) ??
+          'var(--menu-font-display, inherit)',
       }}
     >
       {showBanner && restaurant.banner && (
@@ -608,6 +648,29 @@ function hasParent(value: unknown): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function publicMenuThemeStyles(
+  themes: PublicMenuPayload['layout']['themes'],
+): MenuThemeStyle {
+  const fontTheme = asRecord(themes?.font?.value) ?? {}
+  const colorTheme = asRecord(themes?.color?.value) ?? {}
+  return {
+    '--menu-font-display': safeFontFamily(fontTheme.fontDisplay),
+    '--menu-font-text': safeFontFamily(fontTheme.fontText),
+    '--menu-color-surface': safeColor(colorTheme.surfaceColor),
+    '--menu-color-brand': safeColor(colorTheme.brandColor),
+    '--menu-color-accent': safeColor(colorTheme.accentColor),
+    '--menu-color-text': safeColor(colorTheme.textColor),
+    '--menu-color-muted': safeColor(colorTheme.mutedColor),
+    fontFamily: 'var(--menu-font-text, inherit)',
+    color: 'var(--menu-color-text, inherit)',
+    backgroundColor: 'var(--menu-color-surface, transparent)',
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) ? value : undefined
 }
 
 function textValue(value: unknown): string {

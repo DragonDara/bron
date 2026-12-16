@@ -119,4 +119,65 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('&lt;img src=x onerror=alert(1)&gt;')
     expect(markup).not.toContain('<img src=x')
   })
+
+  it('applies safe published font and color themes', () => {
+    const themedPayload: PublicMenuPayload = {
+      ...payload,
+      layout: {
+        ...payload.layout,
+        themes: {
+          font: {
+            name: 'SERIF',
+            value: { fontText: 'Georgia', fontDisplay: 'Georgia' },
+          },
+          color: {
+            name: 'LIGHT',
+            value: {
+              surfaceColor: '#ffffff',
+              textColor: '#123456',
+              accentColor: '#654321',
+            },
+          },
+        },
+      },
+    }
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={themedPayload} />,
+    )
+
+    expect(markup).toContain('--menu-font-text:Georgia')
+    expect(markup).toContain('--menu-color-text:#123456')
+    expect(markup).toContain('--menu-color-surface:#ffffff')
+  })
+
+  it('does not expose unsafe theme values as CSS variables', () => {
+    const unsafePayload: PublicMenuPayload = {
+      ...payload,
+      layout: {
+        ...payload.layout,
+        themes: {
+          font: {
+            name: 'UNSAFE',
+            value: { fontText: 'Arial; color: red' },
+          },
+          color: {
+            name: 'UNSAFE',
+            value: {
+              surfaceColor: 'url(javascript:alert(1))',
+              textColor: 'expression(alert(1))',
+            },
+          },
+        },
+      },
+    }
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={unsafePayload} />,
+    )
+
+    expect(markup).not.toContain('javascript:')
+    expect(markup).not.toContain('expression(')
+    expect(markup).not.toContain('--menu-font-text:Arial')
+  })
 })

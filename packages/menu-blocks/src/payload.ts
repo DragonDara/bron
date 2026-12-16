@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
 const nullableText = z.string().nullable()
+const publicMenuTheme = z
+  .object({
+    name: z.string(),
+    value: z.unknown(),
+  })
+  .nullable()
 
 export const publicMenuPayloadSchema = z.object({
   restaurant: z.object({
@@ -27,6 +33,12 @@ export const publicMenuPayloadSchema = z.object({
     title: z.string(),
     version: z.number(),
     nodes: z.record(z.string(), z.unknown()),
+    themes: z
+      .object({
+        font: publicMenuTheme,
+        color: publicMenuTheme,
+      })
+      .optional(),
   }),
   catalog: z.object({
     courses: z.array(
