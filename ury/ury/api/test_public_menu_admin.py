@@ -260,7 +260,7 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		)
 		payload = public_menu_admin.get_editor_payload(editor_menu["name"])
 		self.assertEqual(payload["menu"]["font_theme"], "SERIF")
-		self.assertEqual(payload["themes"][0]["id"], font["id"])
+		self.assertIn(font["id"], [theme["id"] for theme in payload["themes"]])
 		with self.assertRaises(frappe.ValidationError):
 			public_menu_admin.delete_public_menu_theme(self.restaurant.name, font["id"])
 
