@@ -57,6 +57,7 @@ interface ItemDocument {
   custom_allergens?: string | null;
   custom_ingredients?: string | null;
   default_bom?: string | null;
+  custom_pos_item_variants?: Array<{ item?: string | null }> | null;
 }
 
 interface BOMRecord {
@@ -94,6 +95,7 @@ export const MenuPage: React.FC = () => {
   const [drawerMode, setDrawerMode] = useState<DrawerMode>('none');
   const [editingItem, setEditingItem] = useState<MenuItemRecord | null>(null);
   const [loadingItemDetails, setLoadingItemDetails] = useState(false);
+  const [itemVariantOptions, setItemVariantOptions] = useState<MenuItemRecord[]>([]);
   const itemDetailsRequest = useRef(0);
 
   // Saving state for three handlers
@@ -117,6 +119,7 @@ export const MenuPage: React.FC = () => {
     ingredients: '',
     has_active_bom: false,
     featured: false,
+    variant_items: [] as string[],
     new_course_name: '',
     is_adding_new_course: false,
     target_menu: '',
@@ -247,6 +250,7 @@ export const MenuPage: React.FC = () => {
     itemDetailsRequest.current += 1;
     setEditingItem(null);
     setLoadingItemDetails(false);
+    setItemVariantOptions([]);
     setPreviewImageUrl(null);
     setNewItem({
       item_name: '',
@@ -259,6 +263,7 @@ export const MenuPage: React.FC = () => {
       ingredients: '',
       has_active_bom: false,
       featured: false,
+      variant_items: [],
       new_course_name: '',
       is_adding_new_course: false,
       target_menu: selectedMenu === 'all' ? (menus[0]?.name || '') : selectedMenu,
@@ -294,6 +299,7 @@ export const MenuPage: React.FC = () => {
       ingredients: '',
       has_active_bom: false,
       featured: Boolean(item.special_dish),
+      variant_items: [],
       new_course_name: '',
       is_adding_new_course: false,
       target_menu: targetMenu,
@@ -301,13 +307,20 @@ export const MenuPage: React.FC = () => {
     setDrawerMode('edit-item');
 
     try {
-      const itemResult = await call<FrappeResponse<ItemDocument>>('frappe.client.get', {
-        doctype: 'Item',
-        name: item.item,
-      });
+      const [itemResult, menuResult] = await Promise.all([
+        call<FrappeResponse<ItemDocument>>('frappe.client.get', {
+          doctype: 'Item',
+          name: item.item,
+        }),
+        call<FrappeResponse<URYMenuDocument>>('frappe.client.get', {
+          doctype: 'URY Menu',
+          name: targetMenu,
+        }),
+      ]);
       if (request !== itemDetailsRequest.current) return;
 
       const itemDoc = unwrapFrappeMessage(itemResult);
+      const menuDoc = unwrapFrappeMessage(menuResult);
       const linkedBomRequest: Promise<FrappeResponse<BOMRecord[]>> = itemDoc.default_bom
         ? call<FrappeResponse<BOMRecord[]>>('frappe.client.get_list', {
             doctype: 'BOM',
@@ -340,6 +353,11 @@ export const MenuPage: React.FC = () => {
       const linkedBoms = unwrapFrappeMessage(linkedBomResult);
       const defaultBoms = unwrapFrappeMessage(defaultBomResult);
       const hasActiveBom = linkedBoms.length > 0 || defaultBoms.length > 0;
+      setItemVariantOptions(
+        (menuDoc.items || []).filter(
+          row => row.item && row.item !== item.item && !row.disabled,
+        ),
+      );
       setNewItem(current => ({
         ...current,
         item_name: itemDoc.item_name || item.item_name || '',
@@ -350,6 +368,13 @@ export const MenuPage: React.FC = () => {
         allergens: itemDoc.custom_allergens || '',
         ingredients: itemDoc.custom_ingredients || '',
         has_active_bom: hasActiveBom,
+        variant_items: Array.from(
+          new Set(
+            (itemDoc.custom_pos_item_variants || [])
+              .map(variant => variant.item)
+              .filter((variant): variant is string => typeof variant === 'string'),
+          ),
+        ),
       }));
     } catch (err) {
       if (request === itemDetailsRequest.current) {
@@ -474,6 +499,10 @@ export const MenuPage: React.FC = () => {
   };
 
   const openAddMenuDrawer = () => {
+    itemDetailsRequest.current += 1;
+    setEditingItem(null);
+    setLoadingItemDetails(false);
+    setItemVariantOptions([]);
     setNewMenu({
       menu_name: '',
       branch: activeBranchId !== 'all' ? activeBranchId : '',
@@ -569,6 +598,7 @@ export const MenuPage: React.FC = () => {
         if (!newItem.has_active_bom) {
           itemDoc.custom_ingredients = newItem.ingredients;
         }
+        itemDoc.custom_pos_item_variants = newItem.variant_items.map(item => ({ item }));
         await call('frappe.client.save', { doc: itemDoc });
 
         menuItems[rowIndex].item_name = newItem.item_name;
@@ -1217,6 +1247,53 @@ export const MenuPage: React.FC = () => {
             Featured
           </label>
 
+          {editingItem && (
+            <div className="space-y-2">
+              <div>
+                <p className="font-semibold text-foreground">Variants</p>
+                <p className="text-xs text-muted-foreground">
+                  Select variant items already priced in this menu.
+                </p>
+              </div>
+              {itemVariantOptions.length > 0 ? (
+                <div className="space-y-2">
+                  {itemVariantOptions.map((variant, index) => (
+                    <label
+                      key={variant.item}
+                      htmlFor={`item-variant-${index}`}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={`item-variant-${index}`}
+                        checked={newItem.variant_items.includes(variant.item)}
+                        onChange={e => {
+                          const variantItems = new Set(newItem.variant_items);
+                          if (e.target.checked) {
+                            variantItems.add(variant.item);
+                          } else {
+                            variantItems.delete(variant.item);
+                          }
+                          setNewItem({
+                            ...newItem,
+                            variant_items: Array.from(variantItems),
+                          });
+                        }}
+                      />
+                      <span>{variant.item_name || variant.item}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatCurrency(variant.rate || 0)}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No other items are available in this menu.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Course field */}
           <div>
             <label className="block font-semibold text-foreground mb-1.5">Course</label>
@@ -1322,6 +1399,10 @@ export const MenuPage: React.FC = () => {
                         placeholder="Select Item..."
                         onChange={(_, value) => {
                           if (value === 'CREATE_NEW_ITEM') {
+                            itemDetailsRequest.current += 1;
+                            setEditingItem(null);
+                            setLoadingItemDetails(false);
+                            setItemVariantOptions([]);
                             setCreatingItemForRowIndex(index);
                             setNewItem({
                               item_name: '',
@@ -1334,6 +1415,7 @@ export const MenuPage: React.FC = () => {
                               ingredients: '',
                               has_active_bom: false,
                               featured: false,
+                              variant_items: [],
                               new_course_name: '',
                               is_adding_new_course: false,
                               target_menu: '',

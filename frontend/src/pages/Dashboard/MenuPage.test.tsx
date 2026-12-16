@@ -94,7 +94,7 @@ describe("MenuPage", () => {
     expect(buttons.length >= 0).toBe(true);
   });
 
-  it("saves public item fields and featured state", async () => {
+  it("saves public item fields, featured state, and same-menu variants", async () => {
     const savedDocs: Array<Record<string, unknown>> = [];
     const menuItems = [
       {
@@ -103,6 +103,12 @@ describe("MenuPage", () => {
         item_name: "Tea",
         rate: 500,
         special_dish: 0,
+      },
+      {
+        name: "MENU-ROW-SMALL",
+        item: "SMALL-TEA",
+        item_name: "Small Tea",
+        rate: 300,
       },
     ];
     const itemDoc = {
@@ -114,6 +120,7 @@ describe("MenuPage", () => {
       custom_allergens: "Nuts",
       custom_ingredients: "Existing manual ingredients",
       default_bom: "TEA-BOM",
+      custom_pos_item_variants: [],
     };
 
     callMock.mockImplementation((method: string, args: Record<string, unknown>) => {
@@ -158,6 +165,7 @@ describe("MenuPage", () => {
     await user.clear(screen.getByLabelText("Allergens"));
     await user.type(screen.getByLabelText("Allergens"), "Milk");
     await user.click(screen.getByLabelText("Featured"));
+    await user.click(screen.getByRole("checkbox", { name: /Small Tea/ }));
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(savedDocs).toHaveLength(2));
@@ -167,6 +175,7 @@ describe("MenuPage", () => {
       description: "Fresh tea",
       custom_allergens: "Milk",
       custom_ingredients: "Existing manual ingredients",
+      custom_pos_item_variants: [{ item: "SMALL-TEA" }],
     });
     expect(savedMenu?.items).toEqual(
       expect.arrayContaining([expect.objectContaining({ special_dish: 1 })]),
