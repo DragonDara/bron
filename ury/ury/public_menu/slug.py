@@ -7,6 +7,7 @@ are those of a single hostname label plus names reserved for infrastructure.
 import re
 
 PUBLIC_SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+PUBLIC_MENU_ROOT_DOMAIN = "qrmenu.bron.cafe"
 
 RESERVED_SLUGS = frozenset(
 	{

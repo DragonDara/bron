@@ -70,6 +70,7 @@ website_context = {"splash_image": "/assets/ury/Images/ury-logo.jpg"}
 
 website_route_rules = [
     {"from_route": "/urypos/<path:app_path>", "to_route": "urypos"},
+    {"from_route": "/menu/<path:app_path>", "to_route": "qr-menu"},
     # /order kept as a redirect-compatible alias below; /ury/order is the
     # canonical route going forward (new app, no live QR codes/bookmarks
     # to break). Established routes (urypos, pos, mosaic) are intentionally
@@ -257,7 +258,22 @@ doc_events = {
         },
     "Item": {
         "validate": "ury.ury.hooks.ury_item.validate",
-        "on_update": "ury.ury.hooks.ury_item.on_update"
+        "on_update": [
+            "ury.ury.hooks.ury_item.on_update",
+            "ury.ury.hooks.ury_public_menu_cache.on_item_change",
+        ],
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_item_change",
+    },
+    "BOM": {
+        "before_validate": "ury.ury.hooks.ury_bom.apply_yield_back_calculation",
+        "on_submit": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+        "on_cancel": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+        "on_update_after_submit": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+    },
+    "URY Menu": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_menu_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_menu_change",
     },
     "POS Opening Entry": {
         "validate":[
@@ -292,15 +308,40 @@ doc_events = {
         "on_update": "ury.ury.hooks.update_accounts.checklist",
     },
     "URY Menu Course": {
-		"validate": "ury.ury.api.ury_menu_course_validation.validate_priority",
-	},
+        "validate": "ury.ury.api.ury_menu_course_validation.validate_priority",
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_course_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_course_change",
+    },
+    "URY Menu Translation": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_translation_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_translation_change",
+    },
+    "URY Menu Theme": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_theme_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_theme_change",
+    },
+    "URY Public Menu": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_public_menu_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_public_menu_change",
+    },
+    "URY Restaurant": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_restaurant_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_restaurant_change",
+    },
+    "Address": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_address_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_address_change",
+    },
+    "URY Branch Operating Schedule": {
+        "on_update": "ury.ury.hooks.ury_public_menu_cache.on_operating_schedule_change",
+        "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_operating_schedule_change",
+    },
     "URY KOT": {
         "on_submit": "ury.ury.api.ury_kot_item_execution_service.seed_kot_item_executions_on_submit",
     },
     "AI Provider": {"on_update": "ury.ury.ai_tools.agent_seeding.on_ai_provider_update"},
     "Stock Reconciliation": {"validate": "ury.ury.utils.stock_reconciliation_guards.validate"},
     "Customer": {"validate": "ury.ury.hooks.ury_customer.validate"},
-    "BOM": {"before_validate": "ury.ury.hooks.ury_bom.apply_yield_back_calculation"},
     "Stock Entry": {
         "validate": "ury.ury.api.ury_manufacture_enforcement.validate_manufacture_requires_work_order",
     },
