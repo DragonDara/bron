@@ -17,7 +17,6 @@ whitelisted, and relies on the caller's console permissions.
 """
 
 import json
-import os
 from urllib.parse import urlparse
 
 import frappe
@@ -282,7 +281,8 @@ class _BundleImporter:
 
 	def _upsert_translation(self, doctype, name, locale, name_text, description_text=None):
 		if locale not in LOCALES:
-			self._warn(f"Skipped translation with unsupported locale {locale!r}.")
+			skipped = self.report.setdefault("skipped_locales", {})
+			skipped[locale] = skipped.get(locale, 0) + 1
 			return
 		key = {"reference_doctype": doctype, "reference_name": name, "locale": locale}
 		existing = frappe.db.get_value("URY Menu Translation", key)
@@ -380,14 +380,23 @@ class _BundleImporter:
 		active_doc = None
 
 		for menu in self.bundle["menus"]:
-			draft, draft_report = convert_snapshot(menu.get("serialJson"), categories, items)
+			background = self._menu_background_url(menu)
+			draft, draft_report = convert_snapshot(
+				menu.get("serialJson"), categories, items, background_image=background
+			)
 			published, published_report = (
-				convert_snapshot(menu["publishedJson"], categories, items)
+				convert_snapshot(
+					menu["publishedJson"], categories, items, background_image=background
+				)
 				if menu.get("publishedJson")
-				else (None, {"pruned": []})
+				else (None, {"pruned": [], "backgrounds_dropped": 0})
 			)
 			for pruned in draft_report["pruned"] + published_report["pruned"]:
 				self._warn(f"Menu {menu['name']!r}: dropped block for {pruned} (not in catalog).")
+			if draft_report["backgrounds_dropped"] or published_report["backgrounds_dropped"]:
+				self._warn(
+					f"Menu {menu['name']!r}: background image not migrated (rerun with media_base_url)."
+				)
 
 			key = {"restaurant": self.restaurant.name, "title": menu["name"]}
 			existing = frappe.db.get_value("URY Public Menu", key)
@@ -424,6 +433,21 @@ class _BundleImporter:
 			return None
 		return f"{self.options.media_base_url}/{storage_key.lstrip('/')}"
 
+	def _menu_background_url(self, menu):
+		"""Frappe URL of the menu's background image, downloading it when allowed."""
+		field = f"menu-background-{menu['id']}"
+		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
+		for usage in self.bundle["mediaUsages"]:
+			if usage["entityType"] == "ORGANIZATION" and usage["field"] == field:
+				asset = assets.get(usage["assetId"])
+				if not asset:
+					return None
+				if not self.options.fetch_images:
+					self.report["images"]["pending"] += 1
+					return None
+				return self._store_image("URY Restaurant", self.restaurant.name, asset)
+		return None
+
 	def _import_images(self):
 		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
 		targets = []
@@ -448,26 +472,42 @@ class _BundleImporter:
 			if not self.options.fetch_images:
 				self.report["images"]["pending"] += 1
 				continue
-			self._download(doctype, name, fieldname, asset)
+			file_url = self._store_image(doctype, name, asset, fieldname)
+			if file_url:
+				frappe.db.set_value(doctype, name, fieldname, file_url)
 
-	def _download(self, doctype, name, fieldname, asset):
+	def _store_image(self, doctype, name, asset, fieldname=None):
+		"""Download `asset` once into a public File and return its URL (None on failure)."""
 		import requests
 
 		url = self._asset_url(asset["storageKey"])
 		if not url or urlparse(url).scheme != "https":
 			self.report["images"]["failed"] += 1
-			return
+			return None
+		extension = (asset.get("contentType") or "image/jpeg").split("/")[-1]
+		file_name = f"{asset['id']}.{extension}"
+		existing = frappe.db.get_value(
+			"File",
+			{
+				"file_name": file_name,
+				"attached_to_doctype": doctype,
+				"attached_to_name": name,
+				"is_private": 0,
+			},
+			"file_url",
+		)
+		if existing:
+			return existing
 		try:
 			response = requests.get(url, timeout=20, stream=True)
 			response.raise_for_status()
 			content = response.raw.read(MAX_IMAGE_BYTES + 1, decode_content=True)
 			if len(content) > MAX_IMAGE_BYTES:
 				raise ValueError("image too large")
-			extension = (asset.get("contentType") or "image/jpeg").split("/")[-1]
 			file_doc = frappe.get_doc(
 				{
 					"doctype": "File",
-					"file_name": f"{os.path.basename(asset['storageKey'])}.{extension}",
+					"file_name": file_name,
 					"content": content,
 					"is_private": 0,
 					"attached_to_doctype": doctype,
@@ -475,8 +515,9 @@ class _BundleImporter:
 					"attached_to_field": fieldname,
 				}
 			).insert()
-			frappe.db.set_value(doctype, name, fieldname, file_doc.file_url)
 			self.report["images"]["downloaded"] += 1
+			return file_doc.file_url
 		except Exception as exc:
 			self.report["images"]["failed"] += 1
 			self._warn(f"Image {asset['storageKey']!r} failed: {type(exc).__name__}")
+			return None
