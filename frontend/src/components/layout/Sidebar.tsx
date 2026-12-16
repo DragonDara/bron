@@ -7,6 +7,7 @@ import { DayStatusCard } from './DayStatusCard';
 import {
   LayoutDashboard,
   Utensils,
+  BookOpen,
   Table2,
   DoorOpen,
   SlidersHorizontal,
@@ -142,6 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
  */
 export const SETUP_ITEMS: NavItem[] = [
   { label: 'Menu', path: '/menu', icon: Utensils },
+  { label: 'Public Menus', path: '/public-menu', icon: BookOpen },
   { label: 'Tables', path: '/table', icon: Table2 },
   { label: 'Rooms', path: '/room', icon: DoorOpen },
   { label: 'POS Profile', path: '/pos-profile', icon: SlidersHorizontal },
