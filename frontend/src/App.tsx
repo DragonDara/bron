@@ -212,6 +212,8 @@ function App() {
   );
 }
 
+const PUBLIC_MENU_ALLOWED_ROLES = ['URY Manager', 'URY Public Menu Manager'];
+
 function AppRoutes() {
   return (
     <>
@@ -240,7 +242,6 @@ function AppRoutes() {
         >
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="menu" element={<MenuPage />} />
-          <Route path="public-menu" element={<PublicMenuPage />} />
           <Route path="table" element={<TablePage />} />
           <Route path="room" element={<RoomPage />} />
           <Route path="pos-profile" element={<PosProfilePage />} />
@@ -324,6 +325,17 @@ function AppRoutes() {
           </Route>
 
         </Route>
+      </Route>
+
+      {/* Keep the dedicated role out of the broad manager-only route group. */}
+      <Route
+        element={
+          <RoleGuard allowedRoles={PUBLIC_MENU_ALLOWED_ROLES}>
+            <DashboardLayout />
+          </RoleGuard>
+        }
+      >
+        <Route path="public-menu" element={<PublicMenuPage />} />
       </Route>
 
       {/*
