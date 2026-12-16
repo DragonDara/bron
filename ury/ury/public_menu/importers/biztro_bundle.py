@@ -10,13 +10,16 @@ Re-running is safe: records are matched by deterministic keys (item name,
 course name, translation key, public menu title) and never duplicated.
 `dry_run=1` performs every write and then rolls the whole transaction back, so
 the report shows exactly what a real run would do. Images are only fetched on
-a real run.
+a real run. Images come from `media_dir` (files laid out by `storageKey`, e.g.
+`<dir>/orgs/<org>/branding/logo`) or, failing that, `media_base_url` (public
+https). Prefer `media_dir`: it does not depend on the old storage staying up.
 
 Admin-only by construction: it is reachable only through `bench execute`, not
 whitelisted, and relies on the caller's console permissions.
 """
 
 import json
+import os
 from urllib.parse import urlparse
 
 import frappe
@@ -43,6 +46,7 @@ def import_biztro_bundle(
 	item_group="Products",
 	stock_uom="Nos",
 	media_base_url=None,
+	media_dir=None,
 	set_active_menu=0,
 ):
 	dry_run = cint(dry_run)
@@ -60,8 +64,9 @@ def import_biztro_bundle(
 			item_group=item_group,
 			stock_uom=stock_uom,
 			media_base_url=(media_base_url or "").rstrip("/"),
+			media_dir=media_dir,
 			set_active_menu=cint(set_active_menu),
-			fetch_images=not dry_run and bool(media_base_url),
+			fetch_images=not dry_run and bool(media_base_url or media_dir),
 		),
 	)
 	try:
@@ -476,14 +481,33 @@ class _BundleImporter:
 			if file_url:
 				frappe.db.set_value(doctype, name, fieldname, file_url)
 
-	def _store_image(self, doctype, name, asset, fieldname=None):
-		"""Download `asset` once into a public File and return its URL (None on failure)."""
+	def _read_asset(self, asset):
+		"""Image bytes from `media_dir` (preferred, offline) or the public base URL."""
+		if self.options.media_dir:
+			root = os.path.realpath(self.options.media_dir)
+			path = os.path.realpath(os.path.join(root, *asset["storageKey"].split("/")))
+			if os.path.commonpath([root, path]) != root:
+				raise ValueError("storage key escapes media_dir")
+			size = os.path.getsize(path)
+			if size > MAX_IMAGE_BYTES:
+				raise ValueError("image too large")
+			with open(path, "rb") as handle:
+				return handle.read()
+
 		import requests
 
 		url = self._asset_url(asset["storageKey"])
 		if not url or urlparse(url).scheme != "https":
-			self.report["images"]["failed"] += 1
-			return None
+			raise ValueError("no https media_base_url")
+		response = requests.get(url, timeout=20, stream=True)
+		response.raise_for_status()
+		content = response.raw.read(MAX_IMAGE_BYTES + 1, decode_content=True)
+		if len(content) > MAX_IMAGE_BYTES:
+			raise ValueError("image too large")
+		return content
+
+	def _store_image(self, doctype, name, asset, fieldname=None):
+		"""Copy `asset` once into a public File and return its URL (None on failure)."""
 		extension = (asset.get("contentType") or "image/jpeg").split("/")[-1]
 		file_name = f"{asset['id']}.{extension}"
 		existing = frappe.db.get_value(
@@ -499,16 +523,11 @@ class _BundleImporter:
 		if existing:
 			return existing
 		try:
-			response = requests.get(url, timeout=20, stream=True)
-			response.raise_for_status()
-			content = response.raw.read(MAX_IMAGE_BYTES + 1, decode_content=True)
-			if len(content) > MAX_IMAGE_BYTES:
-				raise ValueError("image too large")
 			file_doc = frappe.get_doc(
 				{
 					"doctype": "File",
 					"file_name": file_name,
-					"content": content,
+					"content": self._read_asset(asset),
 					"is_private": 0,
 					"attached_to_doctype": doctype,
 					"attached_to_name": name,
