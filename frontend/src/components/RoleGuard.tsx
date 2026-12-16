@@ -4,9 +4,15 @@ import { getLoggedUser, getUserRoles } from '@ury/core';
 
 interface RoleGuardProps {
   children: React.ReactNode;
+  allowedRoles?: string[];
 }
 
-export const RoleGuard: React.FC<RoleGuardProps> = ({ children }) => {
+const DEFAULT_ALLOWED_ROLES = ['URY Manager'];
+
+export const RoleGuard: React.FC<RoleGuardProps> = ({
+  children,
+  allowedRoles = DEFAULT_ALLOWED_ROLES,
+}) => {
   const [hasRole, setHasRole] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -16,11 +22,13 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ children }) => {
         const userId = await getLoggedUser();
         if (userId) {
           const roles = await getUserRoles(userId);
-          const userRoles = roles.roles || [];
-          const hasURYManagerRole = userRoles.some(
-            (role: any) => role === 'URY Manager' || role.name === 'URY Manager'
-          );
-          setHasRole(hasURYManagerRole);
+          const userRoles: unknown[] = roles.roles || [];
+          const hasAllowedRole = userRoles.some((role) => {
+            if (typeof role === 'string') return allowedRoles.includes(role);
+            if (!role || typeof role !== 'object' || !('name' in role)) return false;
+            return typeof role.name === 'string' && allowedRoles.includes(role.name);
+          });
+          setHasRole(hasAllowedRole);
         } else {
           setHasRole(false);
         }
@@ -33,7 +41,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ children }) => {
     };
 
     checkUserRole();
-  }, []);
+  }, [allowedRoles]);
 
   if (isLoading) {
     return (
@@ -50,7 +58,9 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ children }) => {
           <div className="p-6 text-center">
             <h2 className="text-lg font-semibold text-foreground mb-2">Access Denied</h2>
             <p className="text-muted-foreground">
-              You need the URY Manager role to access this section.
+              {allowedRoles.length === 1
+                ? `You need the ${allowedRoles[0]} role to access this section.`
+                : `You need one of these roles to access this section: ${allowedRoles.join(', ')}.`}
             </p>
           </div>
         </Card>

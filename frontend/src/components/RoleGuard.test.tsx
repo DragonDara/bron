@@ -4,6 +4,7 @@ import { RoleGuard } from './RoleGuard';
 
 const getLoggedUserMock = vi.fn();
 const getUserRolesMock = vi.fn();
+const PUBLIC_MENU_ALLOWED_ROLES = ['URY Manager', 'URY Public Menu Manager'];
 
 vi.mock('@ury/core', () => ({
   getLoggedUser: (...args: unknown[]) => getLoggedUserMock(...args),
@@ -72,6 +73,41 @@ describe('RoleGuard', () => {
     );
 
     await waitFor(() => expect(screen.getByText('Protected')).toBeInTheDocument());
+  });
+
+  it('grants the dedicated role only when the route explicitly allows it', async () => {
+    getLoggedUserMock.mockResolvedValueOnce('public-menu-manager@example.com');
+    getUserRolesMock.mockResolvedValueOnce({
+      roles: ['URY Public Menu Manager'],
+    });
+
+    render(
+      <RoleGuard allowedRoles={PUBLIC_MENU_ALLOWED_ROLES}>
+        <div>Public menu protected</div>
+      </RoleGuard>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Public menu protected')).toBeInTheDocument()
+    );
+  });
+
+  it('does not grant the dedicated role access to manager-only routes', async () => {
+    getLoggedUserMock.mockResolvedValueOnce('public-menu-manager@example.com');
+    getUserRolesMock.mockResolvedValueOnce({
+      roles: ['URY Public Menu Manager'],
+    });
+
+    render(
+      <RoleGuard>
+        <div>Manager protected</div>
+      </RoleGuard>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Access Denied')).toBeInTheDocument()
+    );
+    expect(screen.queryByText('Manager protected')).not.toBeInTheDocument();
   });
 
   it('denies access when the user has roles but none is URY Manager', async () => {
