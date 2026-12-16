@@ -30,9 +30,13 @@ class TestPublicMenuAdmin(FrappeTestCase):
 				"branch": self.branch.name,
 				"invoice_series_prefix": f"PM{suffix[:5]}",
 				"default_room": self.room.name,
+				"public_slug": f"public-menu-{suffix}",
 			}
 		).insert(ignore_permissions=True, ignore_mandatory=True)
 		self.manager = self._make_user("manager", "URY Manager")
+		self.public_menu_manager = self._make_user(
+			"public-menu-manager", "URY Public Menu Manager"
+		)
 		self.cashier = self._make_user("cashier", "URY Cashier")
 		frappe.set_user(self.manager.name)
 
@@ -101,16 +105,54 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.list_public_menus(self.restaurant.name)
 
+	def test_public_menu_manager_can_manage_menus_without_pos_profile_access(self):
+		frappe.set_user(self.public_menu_manager.name)
+
+		restaurants = public_menu_admin.list_manageable_restaurants(self.branch.name)
+		self.assertEqual([row["name"] for row in restaurants], [self.restaurant.name])
+		self.assertTrue(frappe.has_permission("URY Public Menu", "create"))
+		self.assertTrue(frappe.has_permission("URY Restaurant", "read", doc=self.restaurant))
+		self.assertFalse(frappe.has_permission("URY Restaurant", "write", doc=self.restaurant))
+		self.assertFalse(frappe.has_permission("POS Profile", "write"))
+		restaurant_doc = frappe.get_doc("URY Restaurant", self.restaurant.name)
+		restaurant_doc.invoice_series_prefix = "UNAUTHORIZED"
+		with self.assertRaises(frappe.PermissionError):
+			restaurant_doc.save()
+
+		menu = public_menu_admin.create_public_menu(self.restaurant.name, "QR menu")
+		self.assertEqual(menu["status"], "Draft")
+		menu_doc = frappe.get_doc("URY Public Menu", menu["name"])
+		menu_doc.serial_data = json.dumps({"ROOT": {"type": {"resolvedName": "ContainerBlock"}}})
+		menu_doc.save()
+		published = public_menu_admin.publish_public_menu(menu["name"])
+		self.assertEqual(published["status"], "Published")
+		active = public_menu_admin.set_active_public_menu(menu["name"])
+		self.assertTrue(active["active"])
+		self.assertEqual(
+			frappe.db.get_value("URY Restaurant", self.restaurant.name, "active_public_menu"),
+			menu["name"],
+		)
+		unpublished = public_menu_admin.unpublish_public_menu(menu["name"])
+		self.assertEqual(unpublished["status"], "Draft")
+		self.assertFalse(
+			frappe.db.get_value("URY Restaurant", self.restaurant.name, "active_public_menu")
+		)
+		self.assertEqual(
+			[row["name"] for row in public_menu_admin.list_public_menus(self.restaurant.name)],
+			[menu["name"]],
+		)
+
 	def test_branch_user_permission_limits_restaurant_scope(self):
 		frappe.get_doc(
 			{
 				"doctype": "User Permission",
-				"user": self.manager.name,
+				"user": self.public_menu_manager.name,
 				"allow": "Branch",
 				"for_value": self.other_branch.name,
 			}
 		).insert(ignore_permissions=True)
 
+		frappe.set_user(self.public_menu_manager.name)
 		with self.assertRaises(frappe.PermissionError):
 			public_menu_admin.list_public_menus(self.restaurant.name)
 
