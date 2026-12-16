@@ -109,7 +109,7 @@ def parse_menu_csv(content):
 				continue
 			if len(rows) >= MAX_CSV_ROWS:
 				raise CsvFormatError("too_many_rows", limit=MAX_CSV_ROWS)
-			raw = dict(zip(header, values))
+			raw = dict(zip(header, values, strict=False))
 			fields = normalize_kami_row(raw) if source == "kami" else _normalize_row(raw)
 			rows.append({"row": len(rows) + 1, "fields": _clean_fields(fields)})
 	except csv.Error as exc:

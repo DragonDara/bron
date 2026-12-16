@@ -28,7 +28,7 @@ class TestParseMenuCsv(unittest.TestCase):
 		self.assertIsNone(rows[2]["fields"]["currency"])
 
 	def test_russian_and_spanish_headers_with_semicolons_and_bom(self):
-		content = "\ufeffНазвание;Цена;Категория\nЛатте;1500;Кофе\n"
+		content = "\ufeffНазвание;Цена;Категория\nЛатте;1500;Кофе\n"  # noqa: RUF001
 		rows, _source = parse_menu_csv(content.encode("utf-8"))
 
 		self.assertEqual(rows[0]["fields"]["name"], "Латте")
