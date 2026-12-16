@@ -23,6 +23,7 @@ def get_restaurant_currency(restaurant):
 def preview_items(restaurant, items):
 	"""Describe what committing `items` would do, without writing."""
 	writer = _MenuWriter(restaurant, items)
+	writer.assert_permissions()
 	plans = writer.plan()
 	return {
 		"summary": _summarize(plans, writer.new_course_names()),
