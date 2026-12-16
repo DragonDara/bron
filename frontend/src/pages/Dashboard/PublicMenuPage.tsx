@@ -347,6 +347,18 @@ export function PublicMenuPage() {
 
                   {!isEditing && (
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        to={`/public-menu/editor/${encodeURIComponent(menu.name)}`}
+                        className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        {translate('Edit menu layout')}
+                      </Link>
+                      <Link
+                        to={`/public-menu/preview/${encodeURIComponent(menu.name)}`}
+                        className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        {translate('Preview')}
+                      </Link>
                       <Button
                         size="sm"
                         variant="outline"

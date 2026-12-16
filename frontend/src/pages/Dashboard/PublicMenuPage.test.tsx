@@ -81,6 +81,14 @@ describe('PublicMenuPage', () => {
       'href',
       '/public-menu/translations',
     );
+    expect(screen.getByRole('link', { name: 'Edit menu layout' })).toHaveAttribute(
+      'href',
+      '/public-menu/editor/PUBLIC-MENU-1',
+    );
+    expect(screen.getByRole('link', { name: 'Preview' })).toHaveAttribute(
+      'href',
+      '/public-menu/preview/PUBLIC-MENU-1',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
     await waitFor(() => {

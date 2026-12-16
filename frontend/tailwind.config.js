@@ -5,6 +5,7 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
+    "../packages/menu-blocks/src/**/*.{js,ts,jsx,tsx}",
     "../packages/ui/src/**/*.{ts,tsx}",
   ],
   presets: [preset],

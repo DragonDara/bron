@@ -88,6 +88,12 @@ const PosOpenEntries = lazy(() => import('./pages/Pos/pages/OpenEntries'));
 const CaptainRouteGuard = lazy(() => import('./pages/Pos/captain/components/CaptainRouteGuard'));
 const CaptainTables = lazy(() => import('./pages/Pos/captain/pages/CaptainTables'));
 const CaptainOrder = lazy(() => import('./pages/Pos/captain/pages/CaptainOrder'));
+const PublicMenuEditorPage = lazy(
+  () => import('./pages/Dashboard/PublicMenuEditorPage'),
+);
+const PublicMenuPreviewPage = lazy(
+  () => import('./pages/Dashboard/PublicMenuPreviewPage'),
+);
 
 function PosRouteFallback() {
   return (
@@ -339,6 +345,22 @@ function AppRoutes() {
         }
       >
         <Route path="public-menu" element={<PublicMenuPage />} />
+        <Route
+          path="public-menu/editor/:name"
+          element={
+            <Suspense fallback={<PosRouteFallback />}>
+              <PublicMenuEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="public-menu/preview/:name"
+          element={
+            <Suspense fallback={<PosRouteFallback />}>
+              <PublicMenuPreviewPage />
+            </Suspense>
+          }
+        />
         <Route path="public-menu/profile" element={<PublicMenuProfilePage />} />
         <Route path="public-menu/sections" element={<PublicMenuSectionsPage />} />
         <Route path="public-menu/translations" element={<PublicMenuTranslationsPage />} />
