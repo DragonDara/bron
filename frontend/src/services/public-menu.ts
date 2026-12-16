@@ -1,4 +1,9 @@
 import { call } from '@ury/core';
+import type { PublicMenuPayload } from '@ury/menu-blocks';
+import type {
+  PublicMenuEditorTheme,
+  PublicMenuEditorThemeInput,
+} from '@ury/menu-blocks/editor';
 
 export interface PublicMenuRestaurant {
   name: string;
@@ -114,7 +119,27 @@ export interface PublicMenuRecord {
   is_active: boolean;
 }
 
+export interface PublicMenuEditorResponse {
+  menu: {
+    name: string;
+    title: string;
+    status: 'Draft' | 'Published';
+    snapshot_version: number;
+    font_theme: string | null;
+    color_theme: string | null;
+    modified: string;
+  };
+  payload: PublicMenuPayload;
+  themes: PublicMenuEditorTheme[];
+  public_url: string | null;
+}
+
 interface DeletePublicMenuResponse {
+  name: string;
+  deleted: boolean;
+}
+
+interface DeletePublicMenuThemeResponse {
   name: string;
   deleted: boolean;
 }
@@ -322,6 +347,60 @@ export const publicMenuService = {
     const result = await call.post<PublicMenuRecord>(
       'ury.ury.api.public_menu_admin.publish_public_menu',
       { name },
+    );
+    return unwrap<PublicMenuRecord>(result);
+  },
+
+  async getEditorPayload(name: string): Promise<PublicMenuEditorResponse> {
+    const result = await call.get<PublicMenuEditorResponse>(
+      'ury.ury.api.public_menu_admin.get_editor_payload',
+      { name },
+    );
+    return unwrap<PublicMenuEditorResponse>(result);
+  },
+
+  async saveTheme(
+    restaurant: string,
+    theme: PublicMenuEditorThemeInput,
+  ): Promise<PublicMenuEditorTheme> {
+    const result = await call.post<PublicMenuEditorTheme>(
+      'ury.ury.api.public_menu_admin.save_public_menu_theme',
+      {
+        restaurant,
+        name: theme.id,
+        theme_name: theme.name,
+        theme_type: theme.type,
+        theme_json: JSON.stringify(theme.value),
+      },
+    );
+    return unwrap<PublicMenuEditorTheme>(result);
+  },
+
+  async deleteTheme(restaurant: string, id: string): Promise<void> {
+    const result = await call.post<DeletePublicMenuThemeResponse>(
+      'ury.ury.api.public_menu_admin.delete_public_menu_theme',
+      { restaurant, name: id },
+    );
+    const response = unwrap<DeletePublicMenuThemeResponse>(result);
+    if (!response.deleted || response.name !== id) {
+      throw new Error('Theme deletion was not confirmed.');
+    }
+  },
+
+  async saveDraft(
+    name: string,
+    serialData: string,
+    fontTheme: string | null,
+    colorTheme: string | null,
+  ): Promise<PublicMenuRecord> {
+    const result = await call.post<PublicMenuRecord>(
+      'ury.ury.api.public_menu_admin.save_public_menu_draft',
+      {
+        name,
+        serial_data: serialData,
+        font_theme: fontTheme,
+        color_theme: colorTheme,
+      },
     );
     return unwrap<PublicMenuRecord>(result);
   },
