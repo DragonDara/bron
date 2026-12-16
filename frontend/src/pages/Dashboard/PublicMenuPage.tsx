@@ -201,6 +201,12 @@ export function PublicMenuPage() {
             {translate('Menu translations')}
           </Link>
           <Link
+            to="/public-menu/import"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
+          >
+            {translate('Import menu items')}
+          </Link>
+          <Link
             to="/public-menu/profile"
             className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3.5 text-[13px] font-medium text-foreground shadow-sm hover:bg-accent"
           >
