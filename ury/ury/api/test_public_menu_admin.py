@@ -6,6 +6,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from ury.ury.api import public_menu_admin
 from ury.ury.public_menu import payload as public_menu_payload
+from ury.ury.public_menu.themes import get_public_menu_theme_values
 from ury.ury.tests.factories import make_branch
 
 
@@ -297,6 +298,56 @@ class TestPublicMenuAdmin(FrappeTestCase):
 				"SERIF",
 				"FONT",
 				{"fontDisplay": "Georgia", "fontText": "Arial"},
+			)
+
+	def test_legacy_biztro_color_theme_ids_resolve_to_restaurant_themes(self):
+		color_value = {
+			"surfaceColor": "#fdf8f3",
+			"brandColor": "#2c1810",
+			"accentColor": "#8b5a3c",
+			"textColor": "#2c1810",
+			"mutedColor": "#6b4c3b",
+		}
+		public_menu_admin.save_public_menu_theme(
+			self.restaurant.name, "Cacao", "COLOR", color_value
+		)
+		public_menu_admin.save_public_menu_theme(
+			self.restaurant.name, "Cacao oscuro", "COLOR", color_value
+		)
+		public_menu_admin.save_public_menu_theme(
+			self.restaurant.name, "Default", "COLOR", color_value
+		)
+		menu = public_menu_admin.create_public_menu(self.restaurant.name, "Legacy theme")
+		layout = {
+			"ROOT": {
+				"type": {"resolvedName": "ContainerBlock"},
+				"props": {},
+				"nodes": [],
+				"linkedNodes": {},
+			}
+		}
+
+		public_menu_admin.save_public_menu_draft(
+			menu["name"], json.dumps(layout), color_theme="CACAO_LIGHT"
+		)
+		self.assertEqual(
+			frappe.db.get_value("URY Public Menu", menu["name"], "color_theme"),
+			"Cacao",
+		)
+		editor_payload = public_menu_admin.get_editor_payload(menu["name"])
+		self.assertEqual(editor_payload["menu"]["color_theme"], "Cacao")
+		resolved = get_public_menu_theme_values(None, "CACAO_DARK", self.restaurant.name)
+		self.assertEqual(resolved["color"]["name"], "Cacao oscuro")
+
+		self.assertEqual(
+			public_menu_admin._validate_theme_selection(
+				"DEFAULT", "COLOR", self.restaurant.name
+			),
+			"Default",
+		)
+		with self.assertRaises(frappe.ValidationError):
+			public_menu_admin._validate_theme_selection(
+				"MISSING_LIGHT", "COLOR", self.restaurant.name
 			)
 
 	def test_public_menu_manager_can_only_create_restaurant_scoped_themes(self):

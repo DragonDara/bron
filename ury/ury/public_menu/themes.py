@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 
 import frappe
 from frappe import _
@@ -12,43 +13,93 @@ COLOR_VALUE_PATTERN = re.compile(r"#[0-9A-Fa-f]{6}")
 
 def get_public_menu_theme_values(font_theme, color_theme, restaurant_name):
 	selected = {"FONT": font_theme, "COLOR": color_theme}
-	theme_names = list(dict.fromkeys(name for name in selected.values() if name))
-	if not theme_names:
+	if not any(selected.values()):
 		return {"font": None, "color": None}
 
 	rows = frappe.get_all(
 		"URY Menu Theme",
-		filters={
-			"theme_name": ["in", theme_names],
-			"theme_type": ["in", list(selected)],
-		},
+		filters={"theme_type": ["in", list(selected)]},
 		fields=["theme_name", "theme_type", "restaurant", "theme_json"],
 		order_by="modified desc",
 	)
 	themes = {}
 	for theme_type, theme_name in selected.items():
 		key = "font" if theme_type == "FONT" else "color"
-		if not theme_name:
-			themes[key] = None
-			continue
-
-		matches = [
-			row
-			for row in rows
-			if row.theme_type == theme_type
-			and row.theme_name == theme_name
-			and row.restaurant in (restaurant_name, None, "")
-		]
-		theme = next(
-			(row for row in matches if row.restaurant == restaurant_name),
-			None,
-		) or next((row for row in matches if not row.restaurant), None)
+		theme = _find_public_menu_theme(rows, theme_name, theme_type, restaurant_name)
 		themes[key] = (
 			{"name": theme.theme_name, "value": json.loads(theme.theme_json)}
 			if theme
 			else None
 		)
 	return themes
+
+
+def resolve_public_menu_theme(
+	theme_name: str | None, theme_type: str, restaurant_name: str
+) -> frappe._dict | None:
+	if not isinstance(theme_name, str) or not theme_name:
+		return None
+
+	rows = frappe.get_all(
+		"URY Menu Theme",
+		filters={"theme_type": theme_type},
+		fields=["theme_name", "theme_type", "restaurant", "theme_json"],
+		order_by="modified desc",
+	)
+	return _find_public_menu_theme(rows, theme_name, theme_type, restaurant_name)
+
+
+def _find_public_menu_theme(
+	rows: list[frappe._dict],
+	theme_name: str | None,
+	theme_type: str,
+	restaurant_name: str,
+) -> frappe._dict | None:
+	if not isinstance(theme_name, str) or not theme_name:
+		return None
+
+	available = [
+		row for row in rows if row.restaurant in (restaurant_name, None, "")
+	]
+	for scope in (restaurant_name, None, ""):
+		scoped = [row for row in available if row.restaurant == scope]
+		theme = next((row for row in scoped if row.theme_name == theme_name), None)
+		if theme:
+			return theme
+
+	legacy_name = _legacy_theme_name(theme_name, theme_type)
+	normalized_name = _normalize_theme_name(legacy_name)
+	for scope in (restaurant_name, None, ""):
+		scoped = [row for row in available if row.restaurant == scope]
+		theme = next(
+			(
+				row
+				for row in scoped
+				if _normalize_theme_name(row.theme_name) == normalized_name
+			),
+			None,
+		)
+		if theme:
+			return theme
+	return None
+
+
+def _legacy_theme_name(theme_name: str, theme_type: str) -> str:
+	if theme_type != "COLOR":
+		return theme_name
+
+	match = re.fullmatch(r"(.+)_(LIGHT|DARK)", theme_name, re.IGNORECASE)
+	if not match:
+		return theme_name
+	if match.group(2).upper() == "DARK":
+		return f"{match.group(1)} OSCURO"
+	return match.group(1)
+
+
+def _normalize_theme_name(theme_name: str) -> str:
+	normalized = unicodedata.normalize("NFKD", theme_name)
+	without_marks = "".join(char for char in normalized if not unicodedata.combining(char))
+	return re.sub(r"[^a-z0-9]", "", without_marks.casefold())
 
 
 def validate_public_menu_theme(theme_type, theme_json):

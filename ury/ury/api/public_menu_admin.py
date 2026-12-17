@@ -16,6 +16,7 @@ from ury.ury.public_menu.restaurant_profile import (
 from ury.ury.public_menu.sections import get_public_menu_sections
 from ury.ury.public_menu.themes import (
 	get_public_menu_theme_values,
+	resolve_public_menu_theme,
 	validate_public_menu_theme,
 )
 from ury.ury.public_menu.translations import save_course_name_translations
@@ -125,8 +126,8 @@ def get_editor_payload(name):
 			"title": menu.title,
 			"status": menu.status,
 			"snapshot_version": menu.snapshot_version,
-			"font_theme": menu.font_theme,
-			"color_theme": menu.color_theme,
+			"font_theme": _canonical_theme_selection(menu.font_theme, "FONT", restaurant.name),
+			"color_theme": _canonical_theme_selection(menu.color_theme, "COLOR", restaurant.name),
 			"modified": menu.modified,
 		},
 		"payload": payload,
@@ -305,8 +306,10 @@ def publish_public_menu(name):
 	menu.published_data = menu.serial_data
 	menu.status = "Published"
 	menu.published_at = now_datetime()
-	menu.published_font_theme = menu.font_theme
-	menu.published_color_theme = menu.color_theme
+	menu.font_theme = font_theme
+	menu.color_theme = color_theme
+	menu.published_font_theme = font_theme
+	menu.published_color_theme = color_theme
 	menu.published_font_theme_json = _serialize_theme_value(themes["font"])
 	menu.published_color_theme_json = _serialize_theme_value(themes["color"])
 	menu.save()
@@ -597,17 +600,15 @@ def _validate_theme_selection(theme_name, theme_type, restaurant_name):
 	if not isinstance(theme_name, str):
 		frappe.throw(_("Theme selection is invalid."), frappe.ValidationError)
 
-	themes = frappe.get_all(
-		"URY Menu Theme",
-		filters={"theme_name": theme_name, "theme_type": theme_type},
-		fields=["restaurant"],
-		order_by="modified desc",
-	)
-	if any(theme.restaurant == restaurant_name for theme in themes):
-		return theme_name
-	if any(theme.restaurant in (None, "") for theme in themes):
-		return theme_name
+	theme = resolve_public_menu_theme(theme_name, theme_type, restaurant_name)
+	if theme:
+		return theme.theme_name
 	frappe.throw(_("Selected theme is not available for this restaurant."), frappe.ValidationError)
+
+
+def _canonical_theme_selection(theme_name, theme_type, restaurant_name):
+	theme = resolve_public_menu_theme(theme_name, theme_type, restaurant_name)
+	return theme.theme_name if theme else theme_name
 
 
 def _validate_theme_name(theme_name):
