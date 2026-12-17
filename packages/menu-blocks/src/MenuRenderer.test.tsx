@@ -90,7 +90,7 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('Soup')
     expect(markup).toContain('Drinks')
     expect(markup).toContain('Tea')
-    expect(markup).toContain('KZT')
+    expect(markup).toContain('₸')
   })
 
   it('renders user-authored text as text rather than markup', () => {

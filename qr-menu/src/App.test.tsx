@@ -54,7 +54,7 @@ describe('QR menu', () => {
     expect(screen.getByRole('heading', { name: 'TheToch' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
     expect(screen.getByText(/Состав: Говядина/)).toBeInTheDocument()
-    expect(screen.getByText(/2.?500 KZT/)).toBeInTheDocument()
+    expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
   it('renders snapshot blocks and appends courses missing from the snapshot', () => {

@@ -6,7 +6,8 @@ import {
   type ReactNode,
 } from 'react'
 import type { PublicMenuPayload } from './payload'
-
+import { SocialIcon } from './SocialIcon'
+import './menu.css'
 type MenuCourse = PublicMenuPayload['catalog']['courses'][number]
 type MenuItem = PublicMenuPayload['catalog']['items'][number]
 type MenuNode = {
@@ -37,6 +38,7 @@ const SOCIAL_LABELS: Record<string, string> = {
   facebook: 'Facebook',
   tiktok: 'TikTok',
   twitter: 'X',
+  whatsapp: 'WhatsApp',
 }
 
 export function MenuRenderer({
@@ -386,16 +388,19 @@ function MenuItemCard({
 
   return (
     <article className="menu-item">
-      {showImage && item.image && (
-        <img
-          className="item-image"
-          src={item.image}
-          alt=""
-          width="144"
-          height="144"
-          loading="lazy"
-        />
-      )}
+      {showImage &&
+        (item.image ? (
+          <img
+            className="item-image"
+            src={item.image}
+            alt=""
+            width="144"
+            height="144"
+            loading="lazy"
+          />
+        ) : (
+          <div className="item-image item-image-placeholder" aria-hidden="true" />
+        ))}
       <div className="item-content">
         <div className="item-title-row">
           <h3 style={itemStyle}>{item.name}</h3>
@@ -447,12 +452,19 @@ function RestaurantHeader({
     'var(--menu-color-brand, inherit)'
   const backgroundColor =
     safeColor(props.backgroundColor) ?? 'var(--menu-color-surface, transparent)'
-  const socialLinks = Object.entries(restaurant.socials ?? {})
-    .map(([key, value]) => ({
+  const whatsappDigits = restaurant.whatsapp?.replace(/\D/g, '')
+  const socialLinks = [
+    ...Object.entries(restaurant.socials ?? {}).map(([key, value]) => ({
       key,
       label: SOCIAL_LABELS[key] ?? key,
       href: safeExternalUrl(value),
-    }))
+    })),
+    {
+      key: 'whatsapp',
+      label: SOCIAL_LABELS.whatsapp,
+      href: whatsappDigits ? `https://wa.me/${whatsappDigits}` : undefined,
+    },
+  ]
     .filter(
       (link): link is { key: string; label: string; href: string } =>
         Boolean(link.href),
@@ -471,13 +483,15 @@ function RestaurantHeader({
       }}
     >
       {showBanner && restaurant.banner && (
-        <img
-          className="restaurant-banner"
-          src={restaurant.banner}
-          alt=""
-          width="1440"
-          height="480"
-        />
+        <div className="restaurant-hero">
+          <img
+            className="restaurant-banner"
+            src={restaurant.banner}
+            alt=""
+            width="1440"
+            height="480"
+          />
+        </div>
       )}
       {showLogo && restaurant.logo && (
         <img
@@ -506,8 +520,9 @@ function RestaurantHeader({
               target="_blank"
               rel="noreferrer"
               key={link.key}
+              aria-label={link.label}
             >
-              {link.label}
+              <SocialIcon name={link.key} />
             </a>
           ))}
           {website && (
@@ -544,8 +559,16 @@ function RestaurantContact({
   const phoneHref = phone?.replace(/[^\d+*#;]/g, '')
   return (
     <address className="restaurant-contact">
+      {addressText && (
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {addressText}
+        </a>
+      )}
       {phone && phoneHref && <a href={`tel:${phoneHref}`}>{phone}</a>}
-      {addressText && <span>{addressText}</span>}
     </address>
   )
 }
@@ -778,6 +801,19 @@ function courseAnchor(courseName: string): string {
 }
 
 function formatPrice(price: number, currency: string | null): string {
+  if (currency) {
+    try {
+      return price.toLocaleString('ru-RU', {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      })
+    } catch {
+      // Not an ISO 4217 code; fall back to the raw label below.
+    }
+  }
   const formattedPrice = price.toLocaleString('ru-RU', {
     maximumFractionDigits: 2,
   })

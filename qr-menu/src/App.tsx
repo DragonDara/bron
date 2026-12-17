@@ -62,6 +62,13 @@ function App({ rawPayload }: AppProps) {
           {query ? 'Ничего не найдено.' : 'В меню пока нет блюд.'}
         </p>
       )}
+
+      <footer className="menu-footer">
+        <span />
+        <a href="https://qrmenu.bron.cafe" target="_blank" rel="noreferrer">
+          Сделано на Bron
+        </a>
+      </footer>
     </main>
   )
 }
