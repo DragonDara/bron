@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_url
 
+from ury.ury.public_menu.host_routing import get_request_tenant_slug
 from ury.ury.public_menu.payload import build_public_menu_payload
 from ury.ury.public_menu.slug import (
 	PUBLIC_MENU_ROOT_DOMAIN,
@@ -51,7 +52,7 @@ def get_context(context):
 def _get_route_slug():
 	path = frappe.local.request.path
 	if not path.startswith(MENU_ROUTE_PREFIX):
-		return ""
+		return get_request_tenant_slug() or ""
 	return path[len(MENU_ROUTE_PREFIX) :].strip("/")
 
 

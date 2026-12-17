@@ -87,6 +87,12 @@ def website_path_resolver(path):
     """
     from frappe.website.path_resolver import resolve_path
 
+    from ury.ury.public_menu.host_routing import resolve_tenant_route
+
+    tenant_route = resolve_tenant_route(path)
+    if tenant_route:
+        return resolve_path(tenant_route)
+
     if _should_redirect_to_ury_setup(path):
         frappe.local.flags.redirect_location = _setup_wizard_target()
         raise frappe.Redirect(302)
