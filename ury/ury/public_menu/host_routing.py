@@ -1,9 +1,9 @@
 """Tenant sub-domain routing for the public QR menu.
 
-Traefik rewrites `Host` to the Frappe site (`pos.bron.cafe`) and keeps the
-original host in `X-Forwarded-Host`. For `https://{slug}.qrmenu.bron.cafe/`
-the slug is read from that header. Traefik overwrites the header sent by
-clients, so it is only trusted behind the edge proxy.
+Traefik rewrites `Host` to the Frappe site (`pos.bron.cafe`) and, in the same
+middleware, sets `X-Public-Menu-Host` to the tenant host. The `pos.bron.cafe`
+router must clear that header so clients cannot spoof it. Traefik's own
+`X-Forwarded-Host` is not used: it is derived after the Host rewrite.
 """
 
 import re
@@ -14,7 +14,7 @@ from ury.ury.public_menu.slug import (
 	validate_public_slug,
 )
 
-FORWARDED_HOST_HEADER = "X-Forwarded-Host"
+FORWARDED_HOST_HEADER = "X-Public-Menu-Host"
 _TENANT_HOST_RE = re.compile(rf"^([a-z0-9-]+)\.{re.escape(PUBLIC_MENU_ROOT_DOMAIN)}$")
 
 
