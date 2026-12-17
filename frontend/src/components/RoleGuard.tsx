@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Spinner } from '@ury/ui';
 import { getLoggedUser, getUserRoles } from '@ury/core';
+import { __ } from '../i18n';
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -56,11 +57,13 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
       <div className="flex items-center justify-center min-h-screen bg-muted p-4">
         <Card className="w-full max-w-md">
           <div className="p-6 text-center">
-            <h2 className="text-lg font-semibold text-foreground mb-2">Access Denied</h2>
+            <h2 className="text-lg font-semibold text-foreground mb-2">{__('Access Denied')}</h2>
             <p className="text-muted-foreground">
-              {allowedRoles.length === 1
-                ? `You need the ${allowedRoles[0]} role to access this section.`
-                : `You need one of these roles to access this section: ${allowedRoles.join(', ')}.`}
+              {allowedRoles.length === 1 && allowedRoles[0] === 'URY Manager'
+                ? __('You need the URY Manager role to access this section.')
+                : allowedRoles.length === 1
+                  ? `You need the ${allowedRoles[0]} role to access this section.`
+                  : `You need one of these roles to access this section: ${allowedRoles.join(', ')}.`}
             </p>
           </div>
         </Card>

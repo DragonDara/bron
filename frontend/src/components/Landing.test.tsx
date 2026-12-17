@@ -1,44 +1,49 @@
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+const auth = vi.hoisted(() => ({
+  isLoading: false,
+  isManager: false,
+  roles: [] as string[],
+}));
+vi.mock('../store/useAuth', () => ({ useAuth: () => auth }));
+vi.mock('../i18n', () => ({ __: (s: string) => s }));
+
 import { Landing } from './Landing';
 
-const { useAuthMock } = vi.hoisted(() => ({
-  useAuthMock: vi.fn(),
-}));
+const renderLanding = () =>
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/dashboard" element={<div>manager dashboard</div>} />
+        <Route path="/public-menu" element={<div>public menu page</div>} />
+        <Route path="/pos/dashboard" element={<div>pos dashboard</div>} />
+      </Routes>
+    </MemoryRouter>
+  );
 
-vi.mock('../store/useAuth', () => ({
-  useAuth: useAuthMock,
-}));
-
-function LocationDisplay() {
-  const { pathname } = useLocation();
-  return <span data-testid="current-path">{pathname}</span>;
-}
-
-describe('Landing', () => {
-  beforeEach(() => {
-    useAuthMock.mockReset();
+describe('Landing while /ury/pos is blocked', () => {
+  it('shows an access message to a non-manager instead of redirecting to POS', () => {
+    auth.isManager = false;
+    auth.roles = [];
+    renderLanding();
+    expect(screen.getByText('You do not have access to this page.')).toBeInTheDocument();
+    expect(screen.queryByText('pos dashboard')).toBeNull();
   });
 
-  it('sends a dedicated public menu manager to the public menu page', async () => {
-    useAuthMock.mockReturnValue({
-      isLoading: false,
-      isManager: false,
-      roles: ['URY Public Menu Manager'],
-    });
+  it('still sends a manager to the dashboard', () => {
+    auth.isManager = true;
+    auth.roles = [];
+    renderLanding();
+    expect(screen.getByText('manager dashboard')).toBeInTheDocument();
+  });
 
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="*" element={<LocationDisplay />} />
-        </Routes>
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByTestId('current-path')).toHaveTextContent(
-      '/public-menu'
-    );
+  it('sends a dedicated public menu manager to the public menu page', () => {
+    auth.isManager = false;
+    auth.roles = ['URY Public Menu Manager'];
+    renderLanding();
+    expect(screen.getByText('public menu page')).toBeInTheDocument();
   });
 });
