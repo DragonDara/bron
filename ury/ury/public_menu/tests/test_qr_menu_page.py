@@ -71,13 +71,12 @@ class TestPublicQRMenuPage(unittest.TestCase):
 				f"{MODULE}.build_public_menu_payload",
 				return_value=payload,
 			),
-			patch(f"{MODULE}.get_url", return_value="https://site.test/files/banner.png"),
 		):
 			context = get_context({})
 
 		self.assertEqual(no_cache, 1)
 		self.assertEqual(context["canonical_url"], "https://thetoch.qrmenu.bron.cafe")
-		self.assertEqual(context["og_image"], "https://site.test/files/banner.png")
+		self.assertEqual(context["og_image"], "https://thetoch.qrmenu.bron.cafe/files/banner.png")
 		self.assertEqual(context["lang"], "ru")
 		self.assertEqual(json.loads(context["public_menu_payload_json"]), payload)
 		self.assertNotIn("</script>", context["public_menu_payload_json"].lower())

@@ -6,7 +6,6 @@ allowlisted menu by validated restaurant slug and performs no mutations.
 
 import frappe
 from frappe import _
-from frappe.utils import get_url
 
 from ury.ury.public_menu.host_routing import get_request_tenant_slug
 from ury.ury.public_menu.payload import build_public_menu_payload
@@ -39,7 +38,7 @@ def get_context(context):
 			"canonical_url": canonical_url,
 			"og_title": title,
 			"og_description": description,
-			"og_image": get_url(image) if image else None,
+			"og_image": _absolute_image_url(canonical_url, image),
 			"og_type": "website",
 			"lang": "ru",
 			"slug": restaurant["slug"],
@@ -47,6 +46,16 @@ def get_context(context):
 		}
 	)
 	return context
+
+
+def _absolute_image_url(canonical_url, image):
+	# Behind the proxy Frappe sees plain http, so build site-relative files from
+	# the tenant's https origin instead of the request URL.
+	if not image:
+		return None
+	if image.startswith("/"):
+		return f"{canonical_url}{image}"
+	return image
 
 
 def _get_route_slug():
