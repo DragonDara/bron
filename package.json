@@ -5,6 +5,7 @@
     "pos",
     "frontend",
     "self-order",
+    "qr-menu",
     "serve"
   ],
   "scripts": {
@@ -17,9 +18,10 @@
     "ury-posv2-build": "cd pos && yarn build",
     "ury-frontend-build": "cd frontend && yarn build",
     "ury-self-order-build": "cd self-order && yarn build",
+    "ury-qr-menu-build": "cd qr-menu && yarn build",
     "ury-serve-build": "cd serve && yarn build",
     "postinstall": "yarn ury-pos-install && yarn ury-mosaic-install",
-    "build": "yarn ury-pos-build && yarn ury-mosaic-build && yarn ury-posv2-build && yarn ury-frontend-build && yarn ury-self-order-build && yarn ury-serve-build"
+    "build": "yarn ury-pos-build && yarn ury-mosaic-build && yarn ury-posv2-build && yarn ury-frontend-build && yarn ury-self-order-build && yarn ury-qr-menu-build && yarn ury-serve-build"
   },
   "resolutions": {
     "vite": "^6.2.0",

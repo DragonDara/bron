@@ -30,6 +30,7 @@ vi.mock('../../services/departmentStock', () => ({
 
 vi.mock('@ury/core', () => ({
   formatCurrency: (amount: number) => String(amount),
+  resolveUryLanguage: () => 'en',
   getLoggedUser: vi.fn().mockResolvedValue('user@test.com'),
   getUserRoles: vi.fn().mockResolvedValue({
     roles: ['Stock Manager'],

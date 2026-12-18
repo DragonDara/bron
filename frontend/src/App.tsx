@@ -9,6 +9,11 @@ import { DashboardPage } from './pages/Dashboard/DashboardPage';
 import { ItemMasterPage } from './pages/Dashboard/ItemMasterPage';
 import { BomPage } from './pages/Dashboard/BomPage';
 import { MenuPage } from './pages/Dashboard/MenuPage';
+import { PublicMenuPage } from './pages/Dashboard/PublicMenuPage';
+import { PublicMenuProfilePage } from './pages/Dashboard/PublicMenuProfilePage';
+import { PublicMenuSectionsPage } from './pages/Dashboard/PublicMenuSectionsPage';
+import { PublicMenuTranslationsPage } from './pages/Dashboard/PublicMenuTranslationsPage';
+import { PublicMenuImportPage } from './pages/Dashboard/PublicMenuImportPage';
 import { TablePage } from './pages/Dashboard/TablePage';
 import { RoomPage } from './pages/Dashboard/RoomPage';
 import { PosProfilePage } from './pages/Dashboard/PosProfilePage';
@@ -90,6 +95,12 @@ const PosOpenEntries = lazy(() => import('./pages/Pos/pages/OpenEntries'));
 const CaptainRouteGuard = lazy(() => import('./pages/Pos/captain/components/CaptainRouteGuard'));
 const CaptainTables = lazy(() => import('./pages/Pos/captain/pages/CaptainTables'));
 const CaptainOrder = lazy(() => import('./pages/Pos/captain/pages/CaptainOrder'));
+const PublicMenuEditorPage = lazy(
+  () => import('./pages/Dashboard/PublicMenuEditorPage'),
+);
+const PublicMenuPreviewPage = lazy(
+  () => import('./pages/Dashboard/PublicMenuPreviewPage'),
+);
 
 function PosRouteFallback() {
   return (
@@ -217,6 +228,8 @@ function App() {
   );
 }
 
+const PUBLIC_MENU_ALLOWED_ROLES = ['URY Manager', 'URY Public Menu Manager'];
+
 function AppRoutes() {
   return (
     <>
@@ -335,6 +348,37 @@ function AppRoutes() {
           </Route>
 
         </Route>
+      </Route>
+
+      {/* Keep the dedicated role out of the broad manager-only route group. */}
+      <Route
+        element={
+          <RoleGuard allowedRoles={PUBLIC_MENU_ALLOWED_ROLES}>
+            <DashboardLayout />
+          </RoleGuard>
+        }
+      >
+        <Route path="public-menu" element={<PublicMenuPage />} />
+        <Route
+          path="public-menu/editor/:name"
+          element={
+            <Suspense fallback={<PosRouteFallback />}>
+              <PublicMenuEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="public-menu/preview/:name"
+          element={
+            <Suspense fallback={<PosRouteFallback />}>
+              <PublicMenuPreviewPage />
+            </Suspense>
+          }
+        />
+        <Route path="public-menu/profile" element={<PublicMenuProfilePage />} />
+        <Route path="public-menu/sections" element={<PublicMenuSectionsPage />} />
+        <Route path="public-menu/translations" element={<PublicMenuTranslationsPage />} />
+        <Route path="public-menu/import" element={<PublicMenuImportPage />} />
       </Route>
 
       {/*

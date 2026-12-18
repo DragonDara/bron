@@ -10,7 +10,9 @@
  "engine": "InnoDB",
  "field_order": [
   "course",
-  "icon"
+  "icon",
+  "public_cover_image",
+  "public_sort_order"
  ],
  "fields": [
   {
@@ -23,6 +25,20 @@
    "reqd": 1,
    "translatable": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "public_cover_image",
+   "fieldtype": "Attach Image",
+   "label": "Public Cover Image",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "description": "Order of this course on the public QR menu; ties are broken by name.",
+   "fieldname": "public_sort_order",
+   "fieldtype": "Int",
+   "label": "Public Sort Order",
+   "permlevel": 1
   },
   {
    "description": "Enter any Lucide icon name in PascalCase (e.g., Pizza, Coffee, Soup). See https://lucide.dev/icons for all available icons. Common choices: Apple, Banana, Beef, Beer, Blender, BottleWine, Broccoli, Hamburger, Cake, CakeSlice, Candy, CandyCane, Carrot, ChefHat, Cherry, Citrus, Coffee, Cookie, CookingPot, Croissant, CupSoda, Dessert, Donut, Drumstick, Egg, EggFried, Fish, FishSymbol, GlassWater, Grape, Hamburger, HandPlatter, Hop, IceCreamBowl, IceCreamCone, LeafyGreen, Lollipop, Martini, Milk, Microwave, Nut, PaperBag, Pizza, Popcorn, Popsicle, Refrigerator, Salad, Sandwich, Shell, Shrimp, Snail, Soup, Taco, Torus, Utensils, UtensilsCrossed, Vegan, Wheat, Wine.",

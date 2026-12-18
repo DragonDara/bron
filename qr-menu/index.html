@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="{{ lang | e }}">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/ury.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="{{ description | e }}" />
+    <link rel="canonical" href="{{ canonical_url | e }}" />
+    <meta property="og:title" content="{{ og_title | e }}" />
+    <meta property="og:description" content="{{ og_description | e }}" />
+    <meta property="og:image" content="{{ (og_image or '') | e }}" />
+    <meta property="og:type" content="{{ og_type | e }}" />
+    <title>{{ title | e }}</title>
+  </head>
+  <body>
+    <script>
+      window.publicMenuPayload = {{ public_menu_payload_json | safe }};
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

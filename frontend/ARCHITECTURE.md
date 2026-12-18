@@ -14,6 +14,13 @@ This file documents the React management application served under `/ury`. Reposi
 - `src/data/forms/` and `src/data/schemas/` are declarative setup/form definitions. Keep schema, form rendering, and backend payload names synchronized.
 - `src/context/BranchContext.tsx` is the authoritative selected-branch context for branch-aware screens.
 - Shared primitives come from `@ury/ui`; shared Frappe/client utilities come from the `@ury/core` barrel.
+- The `/public-menu` routes are separately guarded for `URY Manager` and `URY Public Menu Manager`; the dedicated role must not gain access to other management routes.
+- The public profile editor changes only public `URY Restaurant` fields; address and opening hours are read-only and sourced from the linked Address and Branch Operating Schedule.
+- The sections editor lists only courses referenced by the restaurant's active menu. Courses remain site-global; it edits public cover/order fields and translations only, never course identity or lifecycle.
+- The translations editor lists only items, variants, and courses referenced by the selected restaurant's active menu; CSV import/export uses those same scoped IDs. Shared item/course translations require access to every active restaurant that uses them.
+- `/public-menu/import` imports menu items from CSV (standard template or Kami export) via `ury.ury.api.menu_import`. It always previews first; commit re-parses the CSV server-side and is idempotent. Images are never fetched from CSV, and AI import is intentionally not implemented (customer decision).
+- `/public-menu/editor/:name` and `/public-menu/preview/:name` are lazy-loaded routes. The editor uses `@ury/menu-blocks/editor`; only `public-menu.ts` calls protected editor, theme CRUD, draft-save, and publish APIs. Draft layout/theme selection saves never update published snapshots; publishing remains an explicit backend operation.
+- `MenuPage` edits public item description, image, allergens, and manual ingredients; manual ingredients are editable only when there is no active submitted default BOM. The featured flag belongs to the `URY Menu Item` row. Variant links use only items already priced in the target menu.
 
 The production build writes to `../ury/public/ury/` and copies its HTML entry to `../ury/www/ury.html`. Never hand-edit those outputs.
 

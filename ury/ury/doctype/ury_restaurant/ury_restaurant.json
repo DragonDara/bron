@@ -23,7 +23,28 @@
   "column_break_vo5jt",
   "default_room",
   "order_type_wise_menu",
-  "order_type_menu"
+  "order_type_menu",
+  "public_menu_section",
+  "public_menu_enabled",
+  "public_slug",
+  "active_public_menu",
+  "column_break_public_1",
+  "public_description",
+  "public_banner",
+  "public_contacts_section",
+  "public_phone",
+  "public_whatsapp",
+  "public_website",
+  "column_break_public_2",
+  "public_instagram",
+  "public_facebook",
+  "public_tiktok",
+  "public_twitter",
+  "public_services_section",
+  "service_dine_in",
+  "service_takeout",
+  "service_delivery",
+  "delivery_fee"
  ],
  "fields": [
   {
@@ -31,6 +52,7 @@
    "fieldtype": "Attach Image",
    "hidden": 1,
    "label": "Image",
+   "permlevel": 1,
    "print_hide": 1
   },
   {
@@ -122,6 +144,139 @@
    "fieldtype": "Table",
    "label": "Order Type Menu",
    "options": "Order Type Menu"
+  },
+  {
+   "fieldname": "public_menu_section",
+   "fieldtype": "Section Break",
+   "label": "Public QR Menu"
+  },
+  {
+   "default": "0",
+   "fieldname": "public_menu_enabled",
+   "fieldtype": "Check",
+   "label": "Public Menu Enabled",
+   "permlevel": 1
+  },
+  {
+   "description": "Lowercase letters, digits and hyphens. Served at https://{slug}.qrmenu.bron.cafe",
+   "fieldname": "public_slug",
+   "fieldtype": "Data",
+   "label": "Public Slug",
+   "length": 63,
+   "permlevel": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "active_public_menu",
+   "fieldtype": "Link",
+   "label": "Active Public Menu",
+   "permlevel": 1,
+   "options": "URY Public Menu"
+  },
+  {
+   "fieldname": "column_break_public_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "public_description",
+   "fieldtype": "Small Text",
+   "label": "Public Description",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_banner",
+   "fieldtype": "Attach Image",
+   "label": "Public Banner",
+   "permlevel": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "public_contacts_section",
+   "fieldtype": "Section Break",
+   "label": "Public Contacts"
+  },
+  {
+   "description": "Overrides the phone of the linked Address.",
+   "fieldname": "public_phone",
+   "fieldtype": "Data",
+   "label": "Public Phone",
+   "options": "Phone",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_whatsapp",
+   "fieldtype": "Data",
+   "label": "WhatsApp",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_website",
+   "fieldtype": "Data",
+   "label": "Website",
+   "options": "URL",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_public_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "public_instagram",
+   "fieldtype": "Data",
+   "label": "Instagram",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_facebook",
+   "fieldtype": "Data",
+   "label": "Facebook",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_tiktok",
+   "fieldtype": "Data",
+   "label": "TikTok",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "public_twitter",
+   "fieldtype": "Data",
+   "label": "Twitter",
+   "permlevel": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "public_services_section",
+   "fieldtype": "Section Break",
+   "label": "Public Services"
+  },
+  {
+   "default": "0",
+   "fieldname": "service_dine_in",
+   "fieldtype": "Check",
+   "label": "Dine In",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "service_takeout",
+   "fieldtype": "Check",
+   "label": "Takeout",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "service_delivery",
+   "fieldtype": "Check",
+   "label": "Delivery",
+   "permlevel": 1
+  },
+  {
+   "depends_on": "service_delivery",
+   "fieldname": "delivery_fee",
+   "fieldtype": "Currency",
+   "label": "Delivery Fee",
+   "permlevel": 1
   }
  ],
  "image_field": "image",

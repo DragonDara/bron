@@ -31,6 +31,7 @@ vi.mock('../../services/setup', () => ({
 
 vi.mock('@ury/core', () => ({
   call: vi.fn(),
+  resolveUryLanguage: () => 'en',
 }));
 
 describe('SetupPage', () => {

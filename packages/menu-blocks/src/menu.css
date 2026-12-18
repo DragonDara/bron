@@ -1,0 +1,217 @@
+.restaurant-header {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0 1rem 1.5rem;
+  text-align: center;
+}
+
+.restaurant-hero {
+  position: relative;
+  width: calc(100% + 2rem);
+  margin: 0 -1rem -5.5rem;
+}
+
+.restaurant-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 35%,
+    var(--menu-color-surface, hsl(var(--background))) 95%
+  );
+}
+
+.restaurant-banner {
+  display: block;
+  width: 100%;
+  height: 16rem;
+  object-fit: cover;
+}
+
+.restaurant-logo {
+  position: relative;
+  z-index: 1;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.restaurant-heading {
+  position: relative;
+  z-index: 1;
+}
+
+.restaurant-heading h1,
+.restaurant-heading p {
+  margin: 0;
+}
+
+.restaurant-heading h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.restaurant-heading p {
+  margin-top: 0.25rem;
+  opacity: 0.75;
+}
+
+.restaurant-contact {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-style: normal;
+}
+
+.restaurant-contact a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.menu-content {
+  display: grid;
+  gap: 2rem;
+}
+
+.menu-layout {
+  display: grid;
+  gap: 2rem;
+  min-width: 0;
+  padding: 0 1rem;
+  border-radius: 1rem;
+}
+
+.menu-block-container {
+  display: grid;
+  gap: 2rem;
+}
+
+.menu-navigator,
+.restaurant-socials {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.menu-navigator a,
+.restaurant-socials a {
+  color: inherit;
+}
+
+.restaurant-socials a {
+  display: inline-flex;
+}
+
+.menu-custom-heading,
+.menu-custom-text {
+  white-space: pre-wrap;
+}
+
+.menu-search {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.menu-search > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.menu-course h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.course-cover {
+  width: 100%;
+  max-height: 14rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.menu-items {
+  display: grid;
+  gap: 1.25rem 1.5rem;
+}
+
+.menu-item {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.item-image {
+  width: 8rem;
+  height: 8rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.item-image-placeholder {
+  background: rgb(0 0 0 / 0.12);
+}
+
+.item-content h3,
+.item-content p {
+  margin: 0;
+}
+
+.item-content h3 {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.item-content > p {
+  margin-top: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.item-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.item-featured,
+.item-detail {
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.item-price {
+  font-weight: 500;
+}
+
+.item-variants {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-variants li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@media (min-width: 40rem) {
+  .menu-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

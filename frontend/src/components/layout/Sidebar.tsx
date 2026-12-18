@@ -7,6 +7,7 @@ import { DayStatusCard } from './DayStatusCard';
 import {
   LayoutDashboard,
   Utensils,
+  BookOpen,
   Table2,
   DoorOpen,
   SlidersHorizontal,
@@ -145,6 +146,7 @@ export const NAV_GROUPS: NavGroup[] = [
 export const SETUP_ITEMS: NavItem[] = [
   { label: __('Item'), path: '/item', icon: Package },
   { label: __('Menu'), path: '/menu', icon: Utensils },
+  { label: __('Public Menus'), path: '/public-menu', icon: BookOpen },
   { label: 'BOM', path: '/bom', icon: Layers },
   { label: __('Tables'), path: '/table', icon: Table2 },
   { label: __('Rooms'), path: '/room', icon: DoorOpen },
@@ -246,12 +248,21 @@ const GroupHeaderButton: React.FC<{
   </button>
 );
 
-const MainPanel: React.FC<{ isManager: boolean; isCollapsed: boolean }> = ({
+const MainPanel: React.FC<{
+  isManager: boolean;
+  isPublicMenuOnly: boolean;
+  isCollapsed: boolean;
+}> = ({
   isManager,
+  isPublicMenuOnly,
   isCollapsed
 }) => {
   const location = useLocation();
   const linkClass = getNavLinkClass(isCollapsed);
+  const visibleNavGroups = isPublicMenuOnly ? [] : NAV_GROUPS;
+  const visibleSetupItems = isPublicMenuOnly
+    ? SETUP_ITEMS.filter((item) => item.path === '/public-menu')
+    : SETUP_ITEMS;
 
   const isSetupPath = SETUP_ITEMS.some((item) => location.pathname.startsWith(item.path));
   const isReportsPath = location.pathname.startsWith(REPORTS_PATH_PREFIX);
@@ -288,9 +299,9 @@ const MainPanel: React.FC<{ isManager: boolean; isCollapsed: boolean }> = ({
 
   return (
     <div className="flex-1 flex flex-col overflow-y-auto">
-      <DayStatusCard isCollapsed={isCollapsed} />
+      {!isPublicMenuOnly && <DayStatusCard isCollapsed={isCollapsed} />}
       <div className={`pb-2 flex-1 space-y-0.5 ${isCollapsed ? 'px-2' : 'px-4'}`}>
-        {NAV_GROUPS.map((group) => {
+        {visibleNavGroups.map((group) => {
           const key = group.label as GroupKey;
           const isActive = group.items.some((item) => location.pathname.startsWith(item.path));
           const isOpen = isGroupOpen(key);
@@ -410,7 +421,7 @@ const MainPanel: React.FC<{ isManager: boolean; isCollapsed: boolean }> = ({
 
         {isGroupOpen('Setup') && (
           <div className={isCollapsed ? 'mt-1 space-y-0.5' : 'mt-1 space-y-0.5'}>
-            {SETUP_ITEMS.map((item) => {
+            {visibleSetupItems.map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
@@ -433,7 +444,9 @@ const MainPanel: React.FC<{ isManager: boolean; isCollapsed: boolean }> = ({
 };
 
 export const Sidebar: React.FC = () => {
-  const { isManager } = useAuth();
+  const { isManager, roles } = useAuth();
+  const isPublicMenuOnly =
+    !isManager && roles.includes('URY Public Menu Manager');
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
@@ -470,7 +483,11 @@ export const Sidebar: React.FC = () => {
           )}
         </button>
       </div>
-      <MainPanel isManager={isManager} isCollapsed={isCollapsed} />
+      <MainPanel
+        isManager={isManager}
+        isPublicMenuOnly={isPublicMenuOnly}
+        isCollapsed={isCollapsed}
+      />
     </aside>
   );
 };

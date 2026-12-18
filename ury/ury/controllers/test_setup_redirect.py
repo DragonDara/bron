@@ -7,11 +7,11 @@ from ury.ury.controllers.setup_redirect import (
 	_claim_repair,
 	_has_stale_wizard_home_page,
 	_setup_wizard_target,
-	repair_interrupted_setup,
 	_should_redirect_to_ury_setup,
 	extend_bootinfo,
 	is_ury_setup_complete,
 	on_session_creation,
+	repair_interrupted_setup,
 	website_path_resolver,
 )
 
