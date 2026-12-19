@@ -256,7 +256,7 @@ function DeviceFrame({
       data-testid="menu-device-frame"
       data-device={device}
       className={cn(
-        'mx-auto overflow-hidden bg-background text-foreground shadow-lg transition-[width] duration-200',
+        'mx-auto select-none overflow-hidden bg-background text-foreground shadow-lg transition-[width] duration-200',
         device === 'mobile'
           ? 'w-[390px] max-w-full rounded-[2rem] border-[6px] border-foreground'
           : 'w-full max-w-[64rem] rounded-lg border border-border',
