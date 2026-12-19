@@ -32,4 +32,4 @@ Recommended fix: escape formula prefixes in every text cell before `csv.DictWrit
 
 ## Status
 
-Not fixed yet; recorded for follow-up.
+Both findings are fixed: the importer only fetches from `media_base_url` and does not follow redirects, and translation exports escape formula prefixes (the import restores them).

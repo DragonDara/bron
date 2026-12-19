@@ -9,6 +9,14 @@ from ury.ury.tests.factories import make_branch, make_item
 
 
 class TestPublicMenuTranslations(FrappeTestCase):
+	def test_csv_cells_starting_with_formula_characters_are_escaped_and_restored(self):
+		for value in ("=SUM(A1)", "+1", "-1", "@cmd", "\tx"):
+			escaped = public_menu_translations._escape_cell(value)
+			self.assertEqual(escaped, "'" + value)
+			self.assertEqual(public_menu_translations._unescape_cell(escaped), value)
+		self.assertEqual(public_menu_translations._escape_cell("Soup"), "Soup")
+		self.assertEqual(public_menu_translations._unescape_cell("'quoted"), "'quoted")
+
 	def setUp(self):
 		self.original_user = frappe.session.user
 		frappe.set_user("Administrator")

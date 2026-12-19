@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import uuid
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -180,6 +181,17 @@ class TestImportBiztroBundle(FrappeTestCase):
 
 		self.assertEqual(report["images"]["failed"], 1)
 		self.assertEqual(nodes["ROOT"]["props"]["backgroundImage"], "none")
+
+	def test_absolute_storage_key_is_never_fetched(self):
+		self.bundle["mediaAssets"][0]["storageKey"] = "https://internal.example/secret"
+		with open(self.bundle_path, "w", encoding="utf-8") as handle:
+			json.dump(self.bundle, handle)
+
+		with patch("requests.get") as get:
+			report = self._run(dry_run=0, media_base_url="https://media.example")
+
+		get.assert_not_called()
+		self.assertEqual(report["images"]["failed"], 1)
 
 	def test_unsupported_locales_are_counted(self):
 		report = self._run(dry_run=0)

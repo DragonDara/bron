@@ -64,6 +64,20 @@ CSV_ALIASES = {
 }
 MAX_CSV_BYTES = 2 * 1024 * 1024
 MAX_CSV_ROWS = 5000
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+TRANSLATED_COLUMNS = ("translated_name", "translated_description")
+
+
+def _escape_cell(value):
+	text = "" if value is None else str(value)
+	# A leading apostrophe stops spreadsheets from evaluating the cell as a formula.
+	return "'" + text if text.startswith(FORMULA_PREFIXES) else text
+
+
+def _unescape_cell(value):
+	if isinstance(value, str) and value.startswith("'") and value[1:].startswith(FORMULA_PREFIXES):
+		return value[1:]
+	return value
 
 
 @frappe.whitelist()
@@ -110,10 +124,10 @@ def export_public_menu_translations(restaurant, locale):
 			{
 				"type": row["type"],
 				"id": row["id"],
-				"source_name": row["source_name"],
-				"source_description": row["source_description"],
-				"translated_name": translated.get("name", ""),
-				"translated_description": translated.get("description", ""),
+				"source_name": _escape_cell(row["source_name"]),
+				"source_description": _escape_cell(row["source_description"]),
+				"translated_name": _escape_cell(translated.get("name", "")),
+				"translated_description": _escape_cell(translated.get("description", "")),
 			}
 		)
 	return {"file_name": f"{frappe.scrub(restaurant)}-{locale}-translations.csv", "csv": "\ufeff" + output.getvalue()}
@@ -319,7 +333,7 @@ def _normalize_csv_row(raw_row):
 		if isinstance(header, str):
 			canonical = aliases.get(header.strip().lstrip("\ufeff").casefold())
 			if canonical and value is not None:
-				row[canonical] = value
+				row[canonical] = _unescape_cell(value) if canonical in TRANSLATED_COLUMNS else value
 	return row
 
 

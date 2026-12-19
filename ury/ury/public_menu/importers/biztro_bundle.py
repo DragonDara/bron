@@ -430,10 +430,9 @@ class _BundleImporter:
 			self._warn("The active Biztro menu is not published; active_public_menu left empty.")
 
 	def _asset_url(self, storage_key):
-		if not storage_key:
+		if not storage_key or storage_key.startswith(("http://", "https://", "//")):
+			# Absolute URLs from the bundle are untrusted; only media_base_url is fetched.
 			return None
-		if storage_key.startswith(("http://", "https://")):
-			return storage_key
 		if not self.options.media_base_url:
 			return None
 		return f"{self.options.media_base_url}/{storage_key.lstrip('/')}"
@@ -499,8 +498,10 @@ class _BundleImporter:
 		url = self._asset_url(asset["storageKey"])
 		if not url or urlparse(url).scheme != "https":
 			raise ValueError("no https media_base_url")
-		response = requests.get(url, timeout=20, stream=True)
+		response = requests.get(url, timeout=20, stream=True, allow_redirects=False)
 		response.raise_for_status()
+		if response.is_redirect:
+			raise ValueError("redirects are not followed")
 		content = response.raw.read(MAX_IMAGE_BYTES + 1, decode_content=True)
 		if len(content) > MAX_IMAGE_BYTES:
 			raise ValueError("image too large")
