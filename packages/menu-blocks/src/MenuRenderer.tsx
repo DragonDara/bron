@@ -5,6 +5,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import {
+  DEFAULT_MENU_LOCALE,
+  intlLocale,
+  t,
+  type MenuLocale,
+} from './i18n'
+import { localizePublicMenuPayload } from './localize'
 import type { PublicMenuPayload } from './payload'
 import { SocialIcon } from './SocialIcon'
 import './menu.css'
@@ -14,6 +21,7 @@ type MenuNode = {
   type?: { resolvedName?: string }
   props?: Record<string, unknown>
   nodes?: unknown
+  hidden?: boolean
 }
 type MenuNodeMap = Record<string, unknown>
 type MenuThemeStyle = CSSProperties & {
@@ -21,6 +29,7 @@ type MenuThemeStyle = CSSProperties & {
 }
 
 type RenderContextValue = {
+  locale: MenuLocale
   payload: PublicMenuPayload
   nodes: MenuNodeMap
   items: MenuItem[]
@@ -41,14 +50,15 @@ const SOCIAL_LABELS: Record<string, string> = {
   whatsapp: 'WhatsApp',
 }
 
-export function MenuRenderer({
-  payload,
-  toolbar,
-}: {
-  payload: PublicMenuPayload
-  toolbar?: ReactNode
-}) {
-  const nodes = payload.layout.nodes
+function buildRenderContext(
+  sourcePayload: PublicMenuPayload,
+  nodes: MenuNodeMap,
+  locale: MenuLocale | undefined,
+): RenderContextValue {
+  // Without an explicit locale (the editor canvas) the source text is shown.
+  const payload = locale
+    ? localizePublicMenuPayload(sourcePayload, locale)
+    : sourcePayload
   const itemsByCode = new Map(
     payload.catalog.items.map((item) => [item.item_code, item]),
   )
@@ -79,7 +89,8 @@ export function MenuRenderer({
     }
   }
 
-  const context: RenderContextValue = {
+  return {
+    locale: locale ?? DEFAULT_MENU_LOCALE,
     payload,
     nodes,
     items: payload.catalog.items,
@@ -89,6 +100,43 @@ export function MenuRenderer({
     representedItems,
     hasHeader,
   }
+}
+
+/**
+ * Provides the live-catalog render context for `MenuBlockContent`, so the
+ * editor canvas renders blocks exactly as the guest renderer does.
+ */
+export function MenuRenderProvider({
+  payload,
+  nodes,
+  locale,
+  children,
+}: {
+  payload: PublicMenuPayload
+  nodes: MenuNodeMap
+  locale?: MenuLocale
+  children?: ReactNode
+}) {
+  return (
+    <RenderContext.Provider value={buildRenderContext(payload, nodes, locale)}>
+      {children}
+    </RenderContext.Provider>
+  )
+}
+
+export function MenuRenderer({
+  payload: sourcePayload,
+  toolbar,
+  locale,
+}: {
+  payload: PublicMenuPayload
+  toolbar?: ReactNode
+  /** Guest locale for UI labels, number formatting, and content translations. */
+  locale?: MenuLocale
+}) {
+  const nodes = sourcePayload.layout.nodes
+  const context = buildRenderContext(sourcePayload, nodes, locale)
+  const { hasHeader, payload } = context
   const root = asNode(nodes.ROOT)
   const isContainerRoot = root?.type?.resolvedName === 'ContainerBlock'
   const rootChildren = isContainerRoot
@@ -105,22 +153,14 @@ export function MenuRenderer({
     (nodeId) =>
       asNode(nodes[nodeId])?.type?.resolvedName === 'HeaderBlock',
   )
-
-  const fallbackCourses = payload.catalog.courses.filter(
-    (course) => !representedCourses.has(course.name),
-  )
-  const ungroupedItems = payload.catalog.items.filter(
-    (item) =>
-      (!item.course || !coursesByName.has(item.course)) &&
-      !representedItems.has(item.item_code),
-  )
   const rootProps = root?.props ?? {}
 
   return (
     <RenderContext.Provider value={context}>
       <section
         className="menu-content"
-        aria-label="Меню ресторана"
+        lang={locale}
+        aria-label={t(context.locale, 'restaurantMenu')}
         style={publicMenuThemeStyles(payload.layout.themes)}
       >
         {!hasHeader && (
@@ -133,7 +173,7 @@ export function MenuRenderer({
           className="menu-layout"
           style={
             isContainerRoot
-              ? containerStyle(rootProps)
+              ? menuContainerStyle(rootProps)
               : undefined
           }
         >
@@ -147,31 +187,64 @@ export function MenuRenderer({
             </React.Fragment>
           ))}
           {hasHeader && !headerNodeId && toolbar}
-          {fallbackCourses.map((course) => (
-            <CategorySection
-              key={course.name}
-              course={course}
-              items={payload.catalog.items.filter(
-                (item) =>
-                  item.course === course.name &&
-                  !representedItems.has(item.item_code),
-              )}
-              props={{}}
-            />
-          ))}
-          {ungroupedItems.length > 0 && (
-            <section className="menu-course">
-              <h2>Другое</h2>
-              <div className="menu-items">
-                {ungroupedItems.map((item) => (
-                  <MenuItemCard item={item} key={item.item_code} />
-                ))}
-              </div>
-            </section>
-          )}
+          <MenuAutoSections />
         </div>
       </section>
     </RenderContext.Provider>
+  )
+}
+
+/** Renders the restaurant header when the layout has no Header block. */
+export function MenuImplicitHeader() {
+  const context = useContext(RenderContext)
+  if (!context || context.hasHeader) return null
+  return <RestaurantHeader restaurant={context.payload.restaurant} />
+}
+
+/**
+ * Appends live courses and ungrouped items that no layout block references,
+ * so stale layouts never hide current menu items.
+ */
+export function MenuAutoSections() {
+  const context = useContext(RenderContext)
+  if (!context) return null
+  const { payload, coursesByName, representedCourses, representedItems } =
+    context
+
+  const fallbackCourses = payload.catalog.courses.filter(
+    (course) => !representedCourses.has(course.name),
+  )
+  const ungroupedItems = payload.catalog.items.filter(
+    (item) =>
+      (!item.course || !coursesByName.has(item.course)) &&
+      !representedItems.has(item.item_code),
+  )
+
+  return (
+    <>
+      {fallbackCourses.map((course) => (
+        <CategorySection
+          key={course.name}
+          course={course}
+          items={payload.catalog.items.filter(
+            (item) =>
+              item.course === course.name &&
+              !representedItems.has(item.item_code),
+          )}
+          props={{}}
+        />
+      ))}
+      {ungroupedItems.length > 0 && (
+        <section className="menu-course">
+          <h2>{t(context.locale, 'otherSection')}</h2>
+          <div className="menu-items">
+            {ungroupedItems.map((item) => (
+              <MenuItemCard item={item} key={item.item_code} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   )
 }
 
@@ -180,7 +253,7 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
   if (!context || path.has(nodeId)) return null
 
   const node = asNode(context.nodes[nodeId])
-  if (!node) return null
+  if (!node || node.hidden) return null
 
   const nextPath = new Set(path)
   nextPath.add(nodeId)
@@ -189,13 +262,40 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
     <RenderNode key={childId} nodeId={childId} path={nextPath} />
   ))
 
-  switch (node.type?.resolvedName) {
-    case 'ContainerBlock':
-      return (
-        <div className="menu-block-container" style={containerStyle(props)}>
-          {children}
-        </div>
-      )
+  if (node.type?.resolvedName === 'ContainerBlock') {
+    return (
+      <div className="menu-block-container" style={menuContainerStyle(props)}>
+        {children}
+      </div>
+    )
+  }
+  return (
+    <MenuBlockContent name={node.type?.resolvedName} props={props}>
+      {children.length > 0 ? children : null}
+    </MenuBlockContent>
+  )
+}
+
+/**
+ * Renders one leaf block against the live catalog. `children` is the
+ * fallback for unresolved references; `empty` replaces blocks that resolve
+ * but have no visible content (the editor uses it to keep them selectable).
+ */
+export function MenuBlockContent({
+  name,
+  props,
+  children = null,
+  empty = null,
+}: {
+  name: string | undefined
+  props: Record<string, unknown>
+  children?: ReactNode
+  empty?: ReactNode
+}) {
+  const context = useContext(RenderContext)
+  if (!context) return null
+
+  switch (name) {
     case 'HeaderBlock':
       return <RestaurantHeader restaurant={context.payload.restaurant} props={props} />
     case 'CategoryBlock': {
@@ -205,17 +305,13 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
         : undefined
       if (!course) return children
 
-      return (
-        <CategorySection
-          course={course}
-          items={context.items.filter(
-            (item) =>
-              item.course === course.name &&
-              !context.representedItems.has(item.item_code),
-          )}
-          props={props}
-        />
+      const items = context.items.filter(
+        (item) =>
+          item.course === course.name &&
+          !context.representedItems.has(item.item_code),
       )
+      if (items.length === 0) return empty
+      return <CategorySection course={course} items={items} props={props} />
     }
     case 'FeaturedBlock': {
       const referencedCodes = stringList(props.item_codes)
@@ -225,7 +321,10 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
             .filter((item): item is MenuItem => Boolean(item))
         : context.items.filter((item) => item.featured)
       return items.length > 0 ? (
-        <section className="menu-course menu-featured" aria-label="Рекомендуем">
+        <section
+          className="menu-course menu-featured"
+          aria-label={t(context.locale, 'featured')}
+        >
           <div className="menu-items">
             {items.map((item) => (
               <MenuItemCard
@@ -236,15 +335,25 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
             ))}
           </div>
         </section>
-      ) : null
+      ) : (
+        empty
+      )
     }
     case 'ItemBlock': {
       const itemCode = resolveItemCode(props)
       const item = itemCode ? context.itemsByCode.get(itemCode) : undefined
       return item ? <MenuItemCard item={item} props={props} /> : children
     }
-    case 'NavigatorBlock':
-      return <CourseNavigator courses={context.payload.catalog.courses} />
+    case 'NavigatorBlock': {
+      const hasVisibleCourses = context.payload.catalog.courses.some((course) =>
+        context.items.some((item) => item.course === course.name),
+      )
+      return hasVisibleCourses ? (
+        <CourseNavigator courses={context.payload.catalog.courses} />
+      ) : (
+        empty
+      )
+    }
     case 'HeadingElement':
     case 'Heading': {
       return (
@@ -279,7 +388,7 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
       )
     }
     default:
-      return children.length > 0 ? (
+      return children ? (
         <div className="menu-unknown-block">{children}</div>
       ) : null
   }
@@ -360,6 +469,7 @@ function MenuItemCard({
 }) {
   const context = useContext(RenderContext)
   const currency = context?.payload.restaurant.currency ?? null
+  const locale = context?.locale ?? DEFAULT_MENU_LOCALE
   const showImage = props.showImage !== false
   const itemStyle: CSSProperties = {
     color: safeColor(props.itemColor) ?? 'var(--menu-color-text, inherit)',
@@ -404,19 +514,25 @@ function MenuItemCard({
       <div className="item-content">
         <div className="item-title-row">
           <h3 style={itemStyle}>{item.name}</h3>
-          {item.featured && <span className="item-featured">Рекомендуем</span>}
+          {item.featured && (
+            <span className="item-featured">{t(locale, 'featured')}</span>
+          )}
         </div>
         {item.description && (
           <p style={descriptionStyle}>{item.description}</p>
         )}
         {item.allergens && (
-          <p className="item-detail">Аллергены: {item.allergens}</p>
+          <p className="item-detail">
+            {t(locale, 'allergens', { value: item.allergens })}
+          </p>
         )}
         {item.ingredients.length > 0 && (
-          <p className="item-detail">Состав: {item.ingredients.join(', ')}</p>
+          <p className="item-detail">
+            {t(locale, 'ingredients', { value: item.ingredients.join(', ') })}
+          </p>
         )}
         <p className="item-price" style={priceStyle}>
-          {formatPrice(item.price, currency)}
+          {formatPrice(item.price, currency, locale)}
         </p>
         {item.variants.length > 0 && (
           <ul className="item-variants">
@@ -424,7 +540,7 @@ function MenuItemCard({
               <li key={variant.item_code}>
                 <span>{variant.name}</span>
                 <span style={priceStyle}>
-                  {formatPrice(variant.price, currency)}
+                  {formatPrice(variant.price, currency, locale)}
                 </span>
               </li>
             ))}
@@ -442,6 +558,7 @@ function RestaurantHeader({
   restaurant: PublicMenuPayload['restaurant']
   props?: Record<string, unknown>
 }) {
+  const locale = useContext(RenderContext)?.locale ?? DEFAULT_MENU_LOCALE
   const showAll = Object.keys(props).length === 0
   const showBanner = showAll || props.showBanner === true
   const showLogo = showAll || props.showLogo === true
@@ -513,7 +630,10 @@ function RestaurantHeader({
         />
       )}
       {showSocialMedia && (socialLinks.length > 0 || website) && (
-        <nav className="restaurant-socials" aria-label="Социальные сети">
+        <nav
+          className="restaurant-socials"
+          aria-label={t(locale, 'socialLinks')}
+        >
           {socialLinks.map((link) => (
             <a
               href={link.href}
@@ -527,7 +647,7 @@ function RestaurantHeader({
           ))}
           {website && (
             <a href={website} target="_blank" rel="noreferrer">
-              Сайт
+              {t(locale, 'website')}
             </a>
           )}
         </nav>
@@ -583,7 +703,10 @@ function CourseNavigator({ courses }: { courses: MenuCourse[] }) {
   if (visibleCourses.length === 0) return null
 
   return (
-    <nav className="menu-navigator" aria-label="Разделы меню">
+    <nav
+      className="menu-navigator"
+      aria-label={t(context.locale, 'menuSections')}
+    >
       {visibleCourses.map((course) => (
         <a href={`#${courseAnchor(course.name)}`} key={course.name}>
           {course.course}
@@ -593,7 +716,9 @@ function CourseNavigator({ courses }: { courses: MenuCourse[] }) {
   )
 }
 
-function containerStyle(props: Record<string, unknown>): CSSProperties {
+export function menuContainerStyle(
+  props: Record<string, unknown>,
+): CSSProperties {
   const backgroundColor = safeColor(props.backgroundColor)
   const backgroundImage = safeBackgroundImage(props.backgroundImage)
   return {
@@ -626,6 +751,7 @@ function asNode(value: unknown): MenuNode | undefined {
   }
   if (isRecord(value.props)) node.props = value.props
   if (Array.isArray(value.nodes)) node.nodes = value.nodes
+  if (value.hidden === true) node.hidden = true
   return node
 }
 
@@ -800,10 +926,15 @@ function courseAnchor(courseName: string): string {
   return `menu-course-${encodeURIComponent(courseName)}`
 }
 
-function formatPrice(price: number, currency: string | null): string {
+function formatPrice(
+  price: number,
+  currency: string | null,
+  locale: MenuLocale,
+): string {
+  const numberLocale = intlLocale(locale)
   if (currency) {
     try {
-      return price.toLocaleString('ru-RU', {
+      return price.toLocaleString(numberLocale, {
         style: 'currency',
         currency,
         currencyDisplay: 'narrowSymbol',
@@ -814,7 +945,7 @@ function formatPrice(price: number, currency: string | null): string {
       // Not an ISO 4217 code; fall back to the raw label below.
     }
   }
-  const formattedPrice = price.toLocaleString('ru-RU', {
+  const formattedPrice = price.toLocaleString(numberLocale, {
     maximumFractionDigits: 2,
   })
   return currency ? `${formattedPrice} ${currency}` : formattedPrice

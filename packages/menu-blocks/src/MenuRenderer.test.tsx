@@ -151,6 +151,30 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('--menu-color-surface:#ffffff')
   })
 
+  it('skips hidden blocks without re-appending their course', () => {
+    const hiddenPayload: PublicMenuPayload = {
+      ...payload,
+      layout: {
+        ...payload.layout,
+        nodes: {
+          ...payload.layout.nodes,
+          category: {
+            ...(payload.layout.nodes.category as Record<string, unknown>),
+            hidden: true,
+          },
+        },
+      },
+    }
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={hiddenPayload} />,
+    )
+
+    expect(markup).not.toContain('Dinner menu')
+    expect(markup).not.toContain('Soup')
+    expect(markup).toContain('Tea')
+  })
+
   it('does not expose unsafe theme values as CSS variables', () => {
     const unsafePayload: PublicMenuPayload = {
       ...payload,

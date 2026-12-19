@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { MenuEditor } from '@ury/menu-blocks/editor';
-import { Button, Card, Spinner, showToast } from '@ury/ui';
+import { ArrowLeft, Eye, QrCode } from 'lucide-react';
+import {
+  MenuEditor,
+  type MenuEditorTopBarControls,
+} from '@ury/menu-blocks/editor';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Select,
+  Spinner,
+  showToast,
+} from '@ury/ui';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PageToolbar } from '../../components/layout/PageToolbar';
 import {
   publicMenuService,
   type PublicMenuEditorResponse,
+  type PublicMenuRecord,
 } from '../../services/public-menu';
 import type { PublicMenuEditorThemeInput } from '@ury/menu-blocks/editor';
 import { translate } from '../../i18n/translate';
@@ -26,7 +41,27 @@ export function PublicMenuEditorPage() {
   const [publishing, setPublishing] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [error, setError] = useState('');
+  const [menus, setMenus] = useState<PublicMenuRecord[]>([]);
+  const [qrOpen, setQrOpen] = useState(false);
   const request = useRef(0);
+  const restaurantName = editorData?.payload.restaurant.name;
+
+  useEffect(() => {
+    if (!restaurantName) return;
+    let active = true;
+    // The switcher is a convenience; a failed list keeps the current menu only.
+    publicMenuService
+      .listMenus(restaurantName)
+      .then((result) => {
+        if (active) setMenus(result);
+      })
+      .catch(() => {
+        if (active) setMenus([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [restaurantName]);
 
   useEffect(() => {
     const requestId = ++request.current;
@@ -263,79 +298,114 @@ export function PublicMenuEditorPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex h-screen items-center justify-center bg-background">
         <Spinner />
       </div>
     );
   }
   if (error || !editorData) {
     return (
-      <Card className="p-6">
-        <p role="alert" className="text-sm text-destructive">
-          {error || translate('Menu editor data is unavailable.')}
-        </p>
-        <Button className="mt-4" variant="outline" onClick={() => navigate('/public-menu')}>
-          {translate('Back to public menus')}
-        </Button>
-      </Card>
+      <div className="flex h-screen items-center justify-center bg-background p-4">
+        <Card className="p-6">
+          <p role="alert" className="text-sm text-destructive">
+            {error || translate('Menu editor data is unavailable.')}
+          </p>
+          <Button className="mt-4" variant="outline" onClick={() => navigate('/public-menu')}>
+            {translate('Back to public menus')}
+          </Button>
+        </Card>
+      </div>
     );
   }
 
-  return (
-    <div className="space-y-5">
-      <PageToolbar className="flex-wrap justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{editorData.menu.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {translate('Draft editor')} · {editorData.menu.status}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => navigateAway('/public-menu')}
-          >
-            {translate('Back to public menus')}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              navigateAway(`/public-menu/preview/${encodeURIComponent(name)}`)
-            }
-          >
-            {translate('Preview')}
-          </Button>
-          <Button
-            disabled={isDirty || publishing || saving}
-            onClick={() => void publish()}
-          >
-            {publishing ? translate('Publishing…') : translate('Publish')}
-          </Button>
-        </div>
-      </PageToolbar>
+  const menuOptions = menus.some((menu) => menu.name === name)
+    ? menus
+    : [
+        {
+          name,
+          title: editorData.menu.title,
+          status: editorData.menu.status,
+          is_active: false,
+        },
+        ...menus,
+      ];
 
-      {editorData.public_url ? (
-        <Card className="flex flex-wrap items-center gap-4 p-4">
-          <QRCodeSVG value={editorData.public_url} size={112} includeMargin />
-          <div className="min-w-0">
-            <h2 className="font-medium">{translate('Public QR menu')}</h2>
-            <a
-              className="break-all text-sm text-primary underline"
-              href={editorData.public_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {editorData.public_url}
-            </a>
-          </div>
-        </Card>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {translate('Activate a published menu to get its public QR link.')}
-        </p>
+  const renderTopBar = ({ save, saving: savingDraft }: MenuEditorTopBarControls) => (
+    <header className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => navigateAway('/public-menu')}
+      >
+        <ArrowLeft aria-hidden className="size-4" />
+        {translate('Back')}
+      </Button>
+      <span aria-hidden className="h-6 w-px bg-border" />
+      <h1 className="sr-only">{editorData.menu.title}</h1>
+      <Select
+        size="sm"
+        aria-label={translate('Switch menu')}
+        className="w-56 max-w-full"
+        value={name}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (next && next !== name) {
+            navigateAway(`/public-menu/editor/${encodeURIComponent(next)}`);
+          }
+        }}
+      >
+        {menuOptions.map((menu) => (
+          <option key={menu.name} value={menu.name}>
+            {menu.title}
+          </option>
+        ))}
+      </Select>
+      <Badge variant={editorData.menu.status === 'Published' ? 'success' : 'secondary'}>
+        {translate(editorData.menu.status)}
+      </Badge>
+      {isDirty && (
+        <span className="text-xs text-muted-foreground">
+          {translate('Unsaved changes')}
+        </span>
       )}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            navigateAway(`/public-menu/preview/${encodeURIComponent(name)}`)
+          }
+        >
+          <Eye aria-hidden className="size-4" />
+          {translate('Preview')}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setQrOpen(true)}>
+          <QrCode aria-hidden className="size-4" />
+          {translate('QR code')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={savingDraft || publishing}
+          onClick={save}
+        >
+          {savingDraft ? translate('Saving…') : translate('Save draft')}
+        </Button>
+        <Button
+          size="sm"
+          disabled={isDirty || publishing || savingDraft}
+          onClick={() => void publish()}
+        >
+          {publishing ? translate('Publishing…') : translate('Publish')}
+        </Button>
+      </div>
+    </header>
+  );
 
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <MenuEditor
+        key={name}
         payload={editorData.payload}
         initialNodes={editorData.payload.layout.nodes}
         themes={editorData.themes}
@@ -347,7 +417,37 @@ export function PublicMenuEditorPage() {
         onSave={handleSave}
         onDirtyChange={setIsDirty}
         saving={saving}
+        renderTopBar={renderTopBar}
       />
+
+      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+        <DialogContent onClose={() => setQrOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>{translate('Public QR menu')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 p-6 pt-2">
+            {editorData.public_url ? (
+              <>
+                <div className="flex justify-center">
+                  <QRCodeSVG value={editorData.public_url} size={192} includeMargin />
+                </div>
+                <a
+                  className="block break-all text-center text-sm text-primary underline"
+                  href={editorData.public_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {editorData.public_url}
+                </a>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {translate('Activate a published menu to get its public QR link.')}
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -113,10 +113,19 @@ vi.mock("../../components/common/MenuBulkUpload", () => ({
 
 const callMock = vi.mocked(call);
 
+type MockCallParams = {
+  doctype?: string;
+  name?: string;
+  filters?: { name?: unknown };
+  doc?: { item_name?: string };
+};
+type MockCallImpl = (method: string, params?: MockCallParams) => Promise<{ message: unknown }>;
+const asCallImpl = (impl: MockCallImpl) => impl as unknown as typeof call;
+
 function setupCallMock() {
-  callMock.mockImplementation(((method: string, params: any) => {
+  callMock.mockImplementation(asCallImpl((method, params) => {
     if (method === "frappe.client.get" && params?.doctype === "URY Menu") {
-      const doc = MENU_DOCS[params.name];
+      const doc = MENU_DOCS[params.name ?? ""];
       return Promise.resolve({ message: doc ? { ...doc, items: [...doc.items] } : undefined });
     }
     if (method === "frappe.client.save") {
@@ -127,7 +136,7 @@ function setupCallMock() {
       return Promise.resolve({ message: { name: params?.doc?.item_name || "NEW-ITEM" } });
     }
     return Promise.resolve({ message: {} });
-  }) as any);
+  }));
 }
 
 async function openAddItemDrawer() {
@@ -293,7 +302,7 @@ describe("MenuPage", () => {
   it("saves public item fields, special dish state, and same-menu variants", async () => {
     MENU_DOCS["Menu-1"].items.push({ name: "row-2", item: "ITEM-003", item_name: "Idli", rate: 30, course: "Main-Course" });
     const baseImpl = callMock.getMockImplementation();
-    callMock.mockImplementation(((method: string, params: any) => {
+    callMock.mockImplementation(asCallImpl((method, params) => {
       if (method === "frappe.client.get" && params?.doctype === "Item") {
         return Promise.resolve({
           message: {
@@ -312,8 +321,8 @@ describe("MenuPage", () => {
       if (method === "frappe.client.get_list") {
         return Promise.resolve({ message: params?.filters?.name ? [{ name: "DOSA-BOM" }] : [] });
       }
-      return (baseImpl as any)(method, params);
-    }) as any);
+      return (baseImpl as unknown as MockCallImpl)(method, params);
+    }));
 
     const user = userEvent.setup();
     render(<MenuPage />);

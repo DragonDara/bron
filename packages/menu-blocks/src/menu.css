@@ -76,6 +76,8 @@
 .menu-content {
   display: grid;
   gap: 2rem;
+  /* Lets the editor's device frame preview the same breakpoints as guests. */
+  container-type: inline-size;
 }
 
 .menu-layout {
@@ -210,8 +212,16 @@
   gap: 1rem;
 }
 
-@media (min-width: 40rem) {
+@container (min-width: 40rem) {
   .menu-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (min-width: 40rem) {
+    .menu-items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 }

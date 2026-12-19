@@ -360,14 +360,6 @@ function AppRoutes() {
       >
         <Route path="public-menu" element={<PublicMenuPage />} />
         <Route
-          path="public-menu/editor/:name"
-          element={
-            <Suspense fallback={<PosRouteFallback />}>
-              <PublicMenuEditorPage />
-            </Suspense>
-          }
-        />
-        <Route
           path="public-menu/preview/:name"
           element={
             <Suspense fallback={<PosRouteFallback />}>
@@ -380,6 +372,18 @@ function AppRoutes() {
         <Route path="public-menu/translations" element={<PublicMenuTranslationsPage />} />
         <Route path="public-menu/import" element={<PublicMenuImportPage />} />
       </Route>
+
+      {/* The menu editor is a full-screen workspace without the dashboard chrome. */}
+      <Route
+        path="public-menu/editor/:name"
+        element={
+          <RoleGuard allowedRoles={PUBLIC_MENU_ALLOWED_ROLES}>
+            <Suspense fallback={<PosRouteFallback />}>
+              <PublicMenuEditorPage />
+            </Suspense>
+          </RoleGuard>
+        }
+      />
 
       {/*
         Phase 3 (PLAN.md tracks/sa-app-consolidation §7 Phase 3): a
