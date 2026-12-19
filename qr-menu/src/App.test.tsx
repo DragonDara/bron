@@ -1,8 +1,16 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
-afterEach(cleanup)
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ru-RU'])
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const payload = {
   restaurant: {
@@ -114,6 +122,46 @@ describe('QR menu', () => {
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Напитки' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Чай' })).toBeInTheDocument()
+  })
+
+  it('switches UI labels and dish names to the chosen language', () => {
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          translations: {
+            items: {
+              BURGER: {
+                en: { name: 'Burger' },
+                kk: { name: 'Сиыр етінен бургер' },
+              },
+            },
+            courses: {},
+            restaurant: {},
+          },
+          locales: ['en', 'kk'],
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Eng' }))
+
+    expect(screen.getByRole('heading', { name: 'Burger' })).toBeInTheDocument()
+    expect(screen.getByText('Ingredients: Говядина')).toBeInTheDocument()
+    expect(
+      screen.getByRole('radiogroup', { name: 'Menu language' }),
+    ).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
+    expect(window.localStorage.getItem('ury.qrMenu.locale')).toBe('en')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Қаз' }))
+
+    expect(screen.getByText('Құрамы: Говядина')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Сиыр етінен бургер' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Мәзірден іздеу')).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('kk')
   })
 
   it('shows an explicit state for an invalid boot payload', () => {

@@ -12,3 +12,15 @@ clients or editor code.
 
 The build writes generated assets to `../ury/public/qr-menu/` and copies the
 HTML entry to `../ury/www/qr-menu.html`. Never hand-edit those outputs.
+
+## Languages
+
+Guest labels and content support `ru`, `kk`, and `en` through the
+`@ury/menu-blocks` i18n helpers. The initial locale is the guest's stored
+choice (`localStorage` key `ury.qrMenu.locale`, allowlisted), then the browser
+languages (`ru*` → ru, `kk*`/`kz*` → kk, `en*` or any other language → en),
+then an optional `restaurant.default_locale`, then `ru`. All three locales are
+always offered in the switcher because every UI label is translated; dish,
+variant, and course text without a published translation falls back to its
+source text. The app updates `<html lang>`; server-rendered meta/OG tags stay
+in the restaurant's default language (`ru`).

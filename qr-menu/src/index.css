@@ -6,6 +6,10 @@
 @import '@fontsource/inter/cyrillic-500.css';
 @import '@fontsource/inter/cyrillic-600.css';
 @import '@fontsource/inter/cyrillic-700.css';
+@import '@fontsource/inter/cyrillic-ext-400.css';
+@import '@fontsource/inter/cyrillic-ext-500.css';
+@import '@fontsource/inter/cyrillic-ext-600.css';
+@import '@fontsource/inter/cyrillic-ext-700.css';
 @import '@ury/ui/styles/theme.css';
 
 @tailwind base;
@@ -45,6 +49,15 @@ input {
 .menu-state {
   padding: 2rem 1rem;
   text-align: center;
+}
+
+.menu-toolbar {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.menu-language {
+  justify-self: end;
 }
 
 .menu-footer {

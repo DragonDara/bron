@@ -7,6 +7,15 @@ const publicMenuTheme = z
     value: z.unknown(),
   })
   .nullable()
+const translationEntry = z.object({
+  name: z.string().optional(),
+  description: z.string().optional(),
+})
+// entity id -> locale -> translated text
+const translationMap = z.record(
+  z.string(),
+  z.record(z.string(), translationEntry),
+)
 
 export const publicMenuPayloadSchema = z.object({
   restaurant: z.object({
@@ -28,6 +37,7 @@ export const publicMenuPayloadSchema = z.object({
       .optional(),
     address: z.record(z.string(), z.unknown()),
     currency: nullableText,
+    default_locale: nullableText.optional(),
   }),
   layout: z.object({
     title: z.string(),
@@ -71,6 +81,16 @@ export const publicMenuPayloadSchema = z.object({
       }),
     ),
   }),
+  // Malformed translations must not hide the menu; the source text is used.
+  translations: z
+    .object({
+      items: translationMap.optional(),
+      courses: translationMap.optional(),
+      restaurant: translationMap.optional(),
+    })
+    .optional()
+    .catch(undefined),
+  locales: z.array(z.string()).optional().catch(undefined),
 })
 
 export type PublicMenuPayload = z.infer<typeof publicMenuPayloadSchema>
