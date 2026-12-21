@@ -46,6 +46,9 @@
     "double_click_hint": "Doble clic para opciones de personalización",
     "clear_cart": "Vaciar carrito",
     "total": "Total",
+    "apply_service_charge": "Aplicar cargo por servicio",
+    "service_charge_outside_hours": "Fuera del horario de servicio",
+    "service_charge_off": "Cargo por servicio desactivado para este pedido",
     "add_new_order": "Nuevo pedido",
     "update_order": "Actualizar pedido",
     "updating_order": "Actualizando pedido...",
@@ -69,6 +72,7 @@
   },
   "payment": {
     "title": "Pago",
+    "apply_service_charge": "Aplicar cargo por servicio",
     "apply_discount": "Aplicar descuento",
     "discount_placeholder": "Ingresa %",
     "payment_methods": "Métodos de pago",

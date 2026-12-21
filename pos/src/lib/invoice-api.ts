@@ -33,6 +33,7 @@ export interface POSInvoice {
   custom_merged_total?: number | null;
   discount_amount?: number;
   additional_discount_percentage?: number;
+  custom_apply_service_charge?: number | null;
 }
 
 export interface SplitGroupInvoice extends POSInvoice {

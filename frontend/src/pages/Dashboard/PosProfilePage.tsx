@@ -26,6 +26,20 @@ const parseFrappeError = (err: any): string => {
   return msg.replace(/<[^>]*>?/gm, '');
 };
 
+/** Frappe Time values are often "HH:MM:SS"; HTML time inputs want "HH:MM". */
+const toTimeInputValue = (value?: string | null): string => {
+  if (!value) return '';
+  return String(value).slice(0, 5);
+};
+
+/** Persist empty as blank; otherwise normalize to HH:MM:SS for Frappe Time. */
+const fromTimeInputValue = (value?: string | null): string => {
+  if (!value) return '';
+  const trimmed = String(value).trim();
+  if (!trimmed) return '';
+  return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
+};
+
 interface PosProfileRecord {
   name: string;
   branch?: string;
@@ -36,6 +50,9 @@ interface PosProfileRecord {
   customer?: string;
   custom_enable_discount?: number;
   custom_enable_service_charge?: number;
+  custom_service_charge_mode?: string;
+  custom_service_charge_start_time?: string;
+  custom_service_charge_end_time?: string;
   custom_service_charge_percentage?: number;
   custom_service_charge_order_types?: string;
   custom_service_charge_income_account?: string;
@@ -312,6 +329,9 @@ export const PosProfilePage: React.FC = () => {
         customer: profile.customer || '',
         custom_enable_discount: profile.custom_enable_discount || 0,
         custom_enable_service_charge: profile.custom_enable_service_charge || 0,
+        custom_service_charge_mode: profile.custom_service_charge_mode || 'Automatic',
+        custom_service_charge_start_time: toTimeInputValue(profile.custom_service_charge_start_time),
+        custom_service_charge_end_time: toTimeInputValue(profile.custom_service_charge_end_time),
         custom_service_charge_percentage: profile.custom_service_charge_percentage || '',
         custom_service_charge_order_types: profile.custom_service_charge_order_types || 'Dine In',
         custom_service_charge_income_account: profile.custom_service_charge_income_account || '',
@@ -388,6 +408,8 @@ export const PosProfilePage: React.FC = () => {
     }
 
     const getNormalizedProfileData = (form: Record<string, any>) => {
+      const serviceChargeMode = form.custom_service_charge_mode || 'Automatic';
+      const clearSchedule = serviceChargeMode === 'Manual';
       return {
         company: form.company || '',
         warehouse: form.warehouse || '',
@@ -396,6 +418,9 @@ export const PosProfilePage: React.FC = () => {
         customer: form.customer || '',
         custom_enable_discount: form.custom_enable_discount ? 1 : 0,
         custom_enable_service_charge: form.custom_enable_service_charge ? 1 : 0,
+        custom_service_charge_mode: serviceChargeMode,
+        custom_service_charge_start_time: clearSchedule ? '' : fromTimeInputValue(form.custom_service_charge_start_time),
+        custom_service_charge_end_time: clearSchedule ? '' : fromTimeInputValue(form.custom_service_charge_end_time),
         custom_service_charge_percentage: Number(form.custom_service_charge_percentage) || 0,
         custom_service_charge_order_types: 'Dine In',
         custom_service_charge_income_account: form.custom_service_charge_income_account || '',
@@ -434,6 +459,24 @@ export const PosProfilePage: React.FC = () => {
         (!(Number(profileForm.custom_service_charge_percentage) > 0 && Number(profileForm.custom_service_charge_percentage) <= 100)
           || !profileForm.custom_service_charge_payable_account)) {
       showToast.error('Set a waiter service percentage (1–100) and a payable account');
+      return;
+    }
+    if (
+      profileForm.custom_enable_service_charge &&
+      (profileForm.custom_service_charge_mode || 'Automatic') === 'Automatic' &&
+      Boolean(profileForm.custom_service_charge_start_time) !== Boolean(profileForm.custom_service_charge_end_time)
+    ) {
+      showToast.error('Set both Service Charge From and Until, or leave both empty for all day');
+      return;
+    }
+    if (
+      profileForm.custom_enable_service_charge &&
+      (profileForm.custom_service_charge_mode || 'Automatic') === 'Automatic' &&
+      profileForm.custom_service_charge_start_time &&
+      profileForm.custom_service_charge_end_time &&
+      profileForm.custom_service_charge_start_time === profileForm.custom_service_charge_end_time
+    ) {
+      showToast.error('Service Charge From and Until must differ, or leave both empty for all day');
       return;
     }
 
@@ -506,6 +549,15 @@ export const PosProfilePage: React.FC = () => {
           customer: profileForm.customer,
           custom_enable_discount: profileForm.custom_enable_discount,
           custom_enable_service_charge: profileForm.custom_enable_service_charge,
+          custom_service_charge_mode: profileForm.custom_service_charge_mode || 'Automatic',
+          custom_service_charge_start_time:
+            (profileForm.custom_service_charge_mode || 'Automatic') === 'Manual'
+              ? ''
+              : fromTimeInputValue(profileForm.custom_service_charge_start_time),
+          custom_service_charge_end_time:
+            (profileForm.custom_service_charge_mode || 'Automatic') === 'Manual'
+              ? ''
+              : fromTimeInputValue(profileForm.custom_service_charge_end_time),
           custom_service_charge_percentage: profileForm.custom_service_charge_percentage,
           custom_service_charge_order_types: 'Dine In',
           custom_service_charge_income_account: profileForm.custom_service_charge_income_account,
@@ -770,6 +822,30 @@ export const PosProfilePage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
+                      <label className="block font-semibold text-foreground mb-1.5">Mode</label>
+                      <select
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={!isEditMode || !profileForm.custom_enable_service_charge}
+                        value={profileForm.custom_service_charge_mode || 'Automatic'}
+                        onChange={(e) => {
+                          const mode = e.target.value;
+                          setProfileForm((p) => ({
+                            ...p,
+                            custom_service_charge_mode: mode,
+                            ...(mode === 'Manual'
+                              ? {
+                                  custom_service_charge_start_time: '',
+                                  custom_service_charge_end_time: '',
+                                }
+                              : {}),
+                          }));
+                        }}
+                      >
+                        <option value="Automatic">Automatic (by schedule)</option>
+                        <option value="Manual">Manual (POS toggle)</option>
+                      </select>
+                    </div>
+                    <div>
                       <label className="block font-semibold text-foreground mb-1.5">Percentage</label>
                       <Input
                         type="number"
@@ -782,7 +858,29 @@ export const PosProfilePage: React.FC = () => {
                         placeholder="e.g. 10"
                       />
                     </div>
-                    <div>
+                    {(profileForm.custom_service_charge_mode || 'Automatic') === 'Automatic' && (
+                      <>
+                        <div>
+                          <label className="block font-semibold text-foreground mb-1.5">From</label>
+                          <Input
+                            type="time"
+                            disabled={!isEditMode || !profileForm.custom_enable_service_charge}
+                            value={profileForm.custom_service_charge_start_time || ''}
+                            onChange={(e) => setProfileForm(p => ({ ...p, custom_service_charge_start_time: e.target.value }))}
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-foreground mb-1.5">Until</label>
+                          <Input
+                            type="time"
+                            disabled={!isEditMode || !profileForm.custom_enable_service_charge}
+                            value={profileForm.custom_service_charge_end_time || ''}
+                            onChange={(e) => setProfileForm(p => ({ ...p, custom_service_charge_end_time: e.target.value }))}
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="md:col-span-2">
                       <label className="block font-semibold text-foreground mb-1.5">Waiter Payable Account</label>
                       <SearchableSelect
                         id="custom_service_charge_payable_account"
@@ -798,7 +896,10 @@ export const PosProfilePage: React.FC = () => {
                     </div>
                   </div>
                   <p className="mt-2 text-[11px] text-muted-foreground">
-                    Added to Dine In bills after discounts and before taxes. The amount is owed to the credited waiter and excluded from ordinary commission.
+                    {(profileForm.custom_service_charge_mode || 'Automatic') === 'Automatic'
+                      ? 'Automatic: applies in the From–Until window by order creation time. Leave both times empty for all day; if Until is earlier than From, the window crosses midnight.'
+                      : 'Manual: percentage is set here; waiters turn service charge on/off in POS (default on for new orders).'}
+                    {' '}Added to Dine In bills after discounts and before taxes. The amount is owed to the credited waiter and excluded from ordinary commission.
                   </p>
                 </div>
               </div>

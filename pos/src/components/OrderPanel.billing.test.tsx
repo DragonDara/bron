@@ -24,6 +24,7 @@ vi.mock('../lib/order-api', () => ({
 
 vi.mock('../lib/pos-billing-api', () => ({
   getCartServiceChargeQuote: vi.fn(),
+  setInvoiceApplyServiceCharge: vi.fn().mockResolvedValue({ custom_apply_service_charge: 1 }),
 }));
 
 let mockPOSStoreState = {
@@ -63,6 +64,7 @@ let mockPOSStoreState = {
   noOfPax: 2,
   setNoOfPax: vi.fn(),
   lastModifiedTime: null,
+  tableOrder: null as { message?: { custom_apply_service_charge?: number | null } } | null,
 };
 
 vi.mock('../store/pos-store', () => ({
@@ -136,6 +138,7 @@ describe('OrderPanel', () => {
       noOfPax: 2,
       setNoOfPax: vi.fn(),
       lastModifiedTime: null,
+      tableOrder: null,
     };
   });
 
@@ -259,6 +262,76 @@ describe('OrderPanel', () => {
     expect(screen.queryByText('Rs. 275')).not.toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(await screen.findByText('Rs. 550')).toBeInTheDocument();
+  });
+
+  it('hides the manual toggle in Automatic mode', async () => {
+    Object.assign(mockPOSStoreState.posProfile, {
+      custom_enable_service_charge: 1,
+      custom_service_charge_mode: 'Automatic',
+      custom_service_charge_order_types: 'Dine In',
+      custom_service_charge_percentage: 10,
+    });
+    vi.mocked(getCartServiceChargeQuote).mockResolvedValue({
+      subtotal: 250, manual_discount_amount: 0, tax_amount: 0,
+      service_charge: 25, service_charge_percentage: 10,
+      grand_total: 275, rounded_total: 275, currency: 'KZT', policy: {},
+    });
+    render(<OrderPanel />);
+    expect(await screen.findByText('cart.service_charge')).toBeInTheDocument();
+    expect(screen.queryByLabelText('cart.apply_service_charge')).not.toBeInTheDocument();
+  });
+
+  it('shows the manual toggle and quotes with apply_service_charge off', async () => {
+    Object.assign(mockPOSStoreState.posProfile, {
+      custom_enable_service_charge: 1,
+      custom_service_charge_mode: 'Manual',
+      custom_service_charge_order_types: 'Dine In',
+      custom_service_charge_percentage: 10,
+    });
+    vi.mocked(getCartServiceChargeQuote).mockImplementation(async (input) => {
+      if (input.apply_service_charge === 0) {
+        return {
+          subtotal: 250, manual_discount_amount: 0, tax_amount: 0,
+          service_charge: 0, service_charge_percentage: 10,
+          service_charge_skipped_reason: 'manual_off',
+          grand_total: 250, rounded_total: 250, currency: 'KZT', policy: {},
+        };
+      }
+      return {
+        subtotal: 250, manual_discount_amount: 0, tax_amount: 0,
+        service_charge: 25, service_charge_percentage: 10,
+        grand_total: 275, rounded_total: 275, currency: 'KZT', policy: {},
+      };
+    });
+    render(<OrderPanel />);
+    const toggle = await screen.findByLabelText(/cart\.apply_service_charge/);
+    expect(toggle).toBeChecked();
+    expect(await screen.findByText('Rs. 275')).toBeInTheDocument();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(getCartServiceChargeQuote).toHaveBeenCalledWith(
+      expect.objectContaining({ apply_service_charge: 0 }),
+    ));
+    expect(await screen.findByText('cart.service_charge_off')).toBeInTheDocument();
+    expect(screen.getByText('cart.service_charge')).toBeInTheDocument();
+  });
+
+  it('shows outside-hours hint when Automatic quote skips charge', async () => {
+    Object.assign(mockPOSStoreState.posProfile, {
+      custom_enable_service_charge: 1,
+      custom_service_charge_mode: 'Automatic',
+      custom_service_charge_order_types: 'Dine In',
+      custom_service_charge_percentage: 10,
+    });
+    vi.mocked(getCartServiceChargeQuote).mockResolvedValue({
+      subtotal: 250, manual_discount_amount: 0, tax_amount: 0,
+      service_charge: 0, service_charge_percentage: 10,
+      service_charge_skipped_reason: 'outside_window',
+      grand_total: 250, rounded_total: 250, currency: 'KZT', policy: {},
+    });
+    render(<OrderPanel />);
+    expect(await screen.findByText('cart.service_charge')).toBeInTheDocument();
+    expect(screen.getByText('cart.service_charge_outside_hours')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/cart\.apply_service_charge/)).not.toBeInTheDocument();
   });
 
 });

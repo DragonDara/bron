@@ -320,7 +320,15 @@ def get_custom_fields():
 					"label": "Service Charge",
 					"insert_after": "custom_staff_discount_amount",
 					"read_only": 1,
-				}
+				},
+				{
+					"fieldname": "custom_apply_service_charge",
+					"fieldtype": "Check",
+					"default": "1",
+					"label": "Apply Service Charge",
+					"description": "Used in Manual service charge mode. Default on for new orders; can be toggled in POS.",
+					"insert_after": "custom_service_charge_amount",
+				},
 				],
 
 		"Sales Invoice": [
@@ -633,11 +641,36 @@ def get_custom_fields():
 				"insert_after": "custom_roles_allowed_for_credit",
 			},
 			{
+				"fieldname": "custom_service_charge_mode",
+				"fieldtype": "Select",
+				"options": "Automatic\nManual",
+				"default": "Automatic",
+				"label": "Service Charge Mode",
+				"description": "Automatic applies by schedule using order creation time. Manual is toggled on the POS; default on for new orders.",
+				"depends_on": "custom_enable_service_charge",
+				"insert_after": "custom_enable_service_charge",
+			},
+			{
+				"fieldname": "custom_service_charge_start_time",
+				"fieldtype": "Time",
+				"label": "Service Charge From",
+				"description": "Used only in Automatic mode. Leave empty with Until empty for all day. If Until is earlier than From, the window crosses midnight.",
+				"depends_on": "eval:doc.custom_enable_service_charge && doc.custom_service_charge_mode=='Automatic'",
+				"insert_after": "custom_service_charge_mode",
+			},
+			{
+				"fieldname": "custom_service_charge_end_time",
+				"fieldtype": "Time",
+				"label": "Service Charge Until",
+				"depends_on": "eval:doc.custom_enable_service_charge && doc.custom_service_charge_mode=='Automatic'",
+				"insert_after": "custom_service_charge_start_time",
+			},
+			{
 				"fieldname": "custom_service_charge_percentage",
 				"fieldtype": "Percent",
 				"label": "Service Charge Percentage",
 				"depends_on": "custom_enable_service_charge",
-				"insert_after": "custom_enable_service_charge",
+				"insert_after": "custom_service_charge_end_time",
 			},
 			{
 				"fieldname": "custom_service_charge_order_types",
@@ -667,7 +700,7 @@ def get_custom_fields():
 				"insert_after": "custom_service_charge_income_account",
 			},
 		],
-  
+
 		"POS Opening Entry": [
 			{
 				"fieldname": "restaurant_info",

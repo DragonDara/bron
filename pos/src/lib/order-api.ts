@@ -51,6 +51,7 @@ export interface POSInvoice {
   docstatus?: number;
   no_of_pax?: number;
   custom_comments?: string | null;
+  custom_apply_service_charge?: number | null;
   modified?: string;
 }
 
@@ -121,6 +122,8 @@ export interface SyncOrderRequest {
   room?: string;
   /** Employee the order is recorded for. `waiter` stays the operator. */
   performed_by?: string;
+  /** Manual mode: persist Apply Service Charge with the same sync save. */
+  apply_service_charge?: number;
 }
 
 /**
