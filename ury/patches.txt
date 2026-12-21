@@ -38,3 +38,5 @@ ury.patches.v3_31.refactor_wastage_doctype
 ury.patches.v3_32.add_waiter_service_payable_account
 ury.patches.v3_32.fix_stock_entry_branch_field_layout
 ury.patches.v3_33.add_pos_profile_shift_report_fields
+ury.patches.v3_45.add_pos_profile_service_charge_mode
+ury.patches.v3_46.add_pos_invoice_apply_service_charge

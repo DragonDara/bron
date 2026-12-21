@@ -5,6 +5,7 @@ import { getPOSInvoices, getPOSInvoiceItems, getSplitGroup, mapSplitGroupInvoice
 import { searchPosInvoice } from '../../lib/invoice-api';
 
 export interface POSInvoice {
+  custom_apply_service_charge?: number | null;
   name: string;
   invoice_printed: number;
   custom_printing_time?: string | null;

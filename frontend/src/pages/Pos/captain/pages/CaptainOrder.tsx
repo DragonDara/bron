@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ClipboardList, Loader2, UtensilsCrossed } from 'lucide-react';
 import { Badge, Button, Spinner, cn, showToast } from '@ury/ui';
-import { formatCurrency } from '@ury/core';
+import { formatCurrency, parseFrappeError } from '@ury/core';
+import { t } from '../../i18n';
 import { usePOSStore } from '../../store/pos-store';
 import { useRootStore, RootState } from '../../store/root-store';
 import {
@@ -27,6 +28,13 @@ import CommentDialog from '../../components/CommentDialog';
 import TableTransferDialog from '../../components/TableTransferDialog';
 import CaptainTransferDialog from '../../components/CaptainTransferDialog';
 import { CustomerSelect } from '../../components/CustomerSelect';
+import {
+  getCartServiceChargeQuote,
+  setInvoiceApplyServiceCharge,
+  type BillingQuote,
+} from '../../lib/pos-billing-api';
+import { getServiceChargeUi } from '../../lib/service-charge-ui';
+import CaptainServiceChargeFooter from '../components/CaptainServiceChargeFooter';
 
 type Mode = 'menu' | 'order';
 
@@ -74,10 +82,12 @@ export default function CaptainOrder() {
     lastModifiedTime,
     selectedRoom,
     selectedCustomer,
+    selectedPerformer,
     clearTableOrder,
     isOrderInteractionDisabled,
     selectedOrderType,
     setSelectedOrderType,
+    tableOrder,
   } = usePOSStore();
 
   // The shared pos-store's `selectedOrderType` defaults to "Take Away" (see
@@ -103,6 +113,11 @@ export default function CaptainOrder() {
   const [editingItemUniqueId, setEditingItemUniqueId] = useState<string | null>(null);
   const [noteEditingLine, setNoteEditingLine] = useState<OrderDeltaLine | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [applyServiceCharge, setApplyServiceCharge] = useState(true);
+  const [quoteResult, setQuoteResult] = useState<{
+    key: string; quote?: BillingQuote; error?: boolean;
+  } | null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
 
@@ -145,6 +160,78 @@ export default function CaptainOrder() {
 
   const total = activeOrders.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const isInteractionDisabled = isOrderInteractionDisabled() || isSubmitting;
+
+  const {
+    serviceChargeApplies,
+    showToggle: showServiceChargeToggle,
+    percentage: serviceChargePercentage,
+  } = getServiceChargeUi(posProfile, tableOrderType);
+
+  useEffect(() => {
+    const saved = tableOrder?.message?.custom_apply_service_charge;
+    if (orderId) {
+      setApplyServiceCharge(saved == null ? true : Number(saved) === 1);
+    } else if (!isUpdatingOrder) {
+      setApplyServiceCharge(true);
+    }
+  }, [orderId, isUpdatingOrder, tableOrder?.message?.custom_apply_service_charge]);
+
+  const quoteRequired = serviceChargeApplies && activeOrders.length > 0;
+  const needsPerformer = Boolean(
+    posProfile?.custom_enable_order_on_behalf &&
+    posProfile?.custom_require_performer_on_order &&
+    !selectedPerformer
+  );
+  const quoteRequestKey = JSON.stringify({
+    items: activeOrders.map((item) => ({ item: item.id, qty: item.quantity })),
+    pos_profile: posProfile?.name || '',
+    order_type: tableOrderType,
+    customer: selectedCustomer?.name || undefined,
+    table: table || undefined,
+    room: selectedRoom || undefined,
+    performed_by: selectedPerformer || undefined,
+    invoice: isUpdatingOrder ? orderId || undefined : undefined,
+    apply_service_charge: showServiceChargeToggle ? (applyServiceCharge ? 1 : 0) : undefined,
+    service_percentage: posProfile?.custom_service_charge_percentage,
+    cart_options: activeOrders.map((item) => [item.selectedVariant, item.selectedAddons]),
+  });
+  const billingQuote = quoteRequired && !needsPerformer && quoteResult?.key === quoteRequestKey ? quoteResult.quote : undefined;
+  const billingQuoteError = quoteRequired && !needsPerformer && quoteResult?.key === quoteRequestKey && Boolean(quoteResult.error);
+  const billingQuoteLoading = quoteRequired && !billingQuote && !billingQuoteError;
+  const displayTotal = quoteRequired
+    ? billingQuote?.rounded_total ?? billingQuote?.grand_total
+    : total;
+  const quoteBlocksSend = serviceChargeApplies && (billingQuoteLoading || billingQuoteError || needsPerformer);
+
+  useEffect(() => {
+    if (!quoteRequired || needsPerformer) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      const request =
+        JSON.parse(quoteRequestKey) as Parameters<typeof getCartServiceChargeQuote>[0] & {
+          service_percentage?: number; cart_options?: unknown[];
+        };
+      delete request.service_percentage;
+      delete request.cart_options;
+      getCartServiceChargeQuote(request).then((quote) => {
+        if (current) setQuoteResult({ key: quoteRequestKey, quote });
+      }).catch(() => {
+        if (current) setQuoteResult({ key: quoteRequestKey, error: true });
+      });
+    }, 150);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [quoteRequestKey, quoteRequired, needsPerformer, quoteRetry]);
+
+  const handleApplyServiceChargeChange = async (checked: boolean) => {
+    setApplyServiceCharge(checked);
+    if (!orderId || !showServiceChargeToggle) return;
+    try {
+      await setInvoiceApplyServiceCharge(orderId, checked);
+    } catch (error) {
+      setApplyServiceCharge(!checked);
+      showToast.error(parseFrappeError(error, t('cart.service_charge_quote_error')));
+    }
+  };
 
   const canView = permissions?.view ?? false;
   const canModify = permissions?.modify ?? false;
@@ -267,6 +354,9 @@ export default function CaptainOrder() {
         invoice: isUpdatingOrder ? orderId : null,
         waiter: user.name,
         comments: orderComment || undefined,
+        ...(showServiceChargeToggle
+          ? { apply_service_charge: applyServiceCharge ? 1 : 0 }
+          : {}),
       };
 
       const result = await syncOrder(orderData);
@@ -715,16 +805,35 @@ export default function CaptainOrder() {
         {/* Primary action for tablet */}
         {canModify && (
           <div className="bg-card border-t border-border p-3 mx-3 mb-3 rounded-lg">
+            <CaptainServiceChargeFooter
+              checkboxId="captain-apply-service-charge-tablet"
+              disabled={isInteractionDisabled}
+              showToggle={showServiceChargeToggle}
+              applyServiceCharge={applyServiceCharge}
+              percentage={serviceChargePercentage}
+              serviceChargeApplies={serviceChargeApplies}
+              billingQuote={billingQuote}
+              billingQuoteLoading={billingQuoteLoading}
+              billingQuoteError={billingQuoteError}
+              needsPerformer={needsPerformer}
+              onToggle={handleApplyServiceChargeChange}
+              onRetry={() => {
+                setQuoteResult(null);
+                setQuoteRetry((attempt) => attempt + 1);
+              }}
+            />
             <div className="flex items-center justify-between mb-2 px-1">
               <span className="text-sm font-semibold text-muted-foreground">Total</span>
-              <span className="text-lg font-semibold text-foreground">{formatCurrency(total)}</span>
+              <span className="text-lg font-semibold text-foreground">
+                {displayTotal === undefined ? '—' : formatCurrency(displayTotal)}
+              </span>
             </div>
             <Button
               onClick={handleSend}
               variant="default"
               size="lg"
               className="w-full h-12 text-base"
-              disabled={isInteractionDisabled || activeOrders.length === 0}
+              disabled={isInteractionDisabled || activeOrders.length === 0 || quoteBlocksSend}
             >
               {isSubmitting ? (
                 <div className="flex items-center gap-2">
@@ -744,16 +853,35 @@ export default function CaptainOrder() {
       {/* Primary action for mobile */}
       {canModify && (
         <div className="sticky bottom-0 lg:hidden bg-card border-t border-border p-3">
+          <CaptainServiceChargeFooter
+            checkboxId="captain-apply-service-charge-mobile"
+            disabled={isInteractionDisabled}
+            showToggle={showServiceChargeToggle}
+            applyServiceCharge={applyServiceCharge}
+            percentage={serviceChargePercentage}
+            serviceChargeApplies={serviceChargeApplies}
+            billingQuote={billingQuote}
+            billingQuoteLoading={billingQuoteLoading}
+            billingQuoteError={billingQuoteError}
+            needsPerformer={needsPerformer}
+            onToggle={handleApplyServiceChargeChange}
+            onRetry={() => {
+              setQuoteResult(null);
+              setQuoteRetry((attempt) => attempt + 1);
+            }}
+          />
           <div className="flex items-center justify-between mb-2 px-1">
             <span className="text-sm font-semibold text-muted-foreground">Total</span>
-            <span className="text-lg font-semibold text-foreground">{formatCurrency(total)}</span>
+            <span className="text-lg font-semibold text-foreground">
+              {displayTotal === undefined ? '—' : formatCurrency(displayTotal)}
+            </span>
           </div>
           <Button
             onClick={handleSend}
             variant="default"
             size="lg"
             className="w-full h-12 text-base"
-            disabled={isInteractionDisabled || activeOrders.length === 0}
+            disabled={isInteractionDisabled || activeOrders.length === 0 || quoteBlocksSend}
           >
             {isSubmitting ? (
               <div className="flex items-center gap-2">

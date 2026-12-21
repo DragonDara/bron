@@ -2,6 +2,7 @@ import frappe
 from frappe import _, msgprint
 from frappe.utils import flt
 
+from ury.ury.api.pos_billing import _as_time
 from ury.ury.utils.print_format_scope import (
     RECEIPT_DOCTYPE,
     SHIFT_REPORT_DOCTYPE,
@@ -30,6 +31,41 @@ def validate_service_charge(doc, method=None):
     details = frappe.db.get_value("Account", account, ["company", "root_type", "is_group"], as_dict=True) if account else None
     if not details or details.company != doc.company or details.root_type != "Liability" or details.is_group:
         frappe.throw(_("Choose a liability ledger in this POS Profile's company for waiter service payable."))
+
+    mode = doc.get("custom_service_charge_mode") or "Automatic"
+    if mode not in ("Automatic", "Manual"):
+        frappe.throw(_("Service Charge Mode must be Automatic or Manual."))
+    doc.custom_service_charge_mode = mode
+
+    # Manual: schedule is unused — clear so Desk/API stay consistent.
+    if mode == "Manual":
+        doc.custom_service_charge_start_time = None
+        doc.custom_service_charge_end_time = None
+        return
+
+    start = _as_time(doc.get("custom_service_charge_start_time"))
+    end = _as_time(doc.get("custom_service_charge_end_time"))
+
+    # Both empty = all day (legacy).
+    if start is None and end is None:
+        doc.custom_service_charge_start_time = None
+        doc.custom_service_charge_end_time = None
+        return
+
+    if start is None or end is None:
+        frappe.throw(
+            _("Set both Service Charge From and Until, or leave both empty for all day.")
+        )
+
+    # Same From/Until is ambiguous (zero-length window).
+    if start == end:
+        frappe.throw(
+            _("Service Charge From and Until must differ, or leave both empty for all day.")
+        )
+
+    # Persist normalized HH:MM:SS (overnight From > Until is allowed).
+    doc.custom_service_charge_start_time = start.strftime("%H:%M:%S")
+    doc.custom_service_charge_end_time = end.strftime("%H:%M:%S")
 
 
 def validate_print_formats(doc, method=None):

@@ -1,10 +1,53 @@
 """Server-owned POS billing adjustments and a scoped payment quote."""
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, get_datetime, get_time, now_datetime
 
 from ury.ury.doctype.staff_discount_policy.staff_discount_policy import get_applicable_policy
+
+
+def _as_time(value):
+    """Normalize Frappe Time (str / time / timedelta) or return None if empty."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, timedelta):
+        total = int(value.total_seconds()) % (24 * 3600)
+        hours, rem = divmod(total, 3600)
+        minutes, seconds = divmod(rem, 60)
+        return get_time(f"{hours:02d}:{minutes:02d}:{seconds:02d}")
+    return get_time(value)
+
+
+def _in_service_charge_window(start, end, when):
+    """Inclusive From–Until; empty both = all day; start > end = overnight."""
+    start_t = _as_time(start)
+    end_t = _as_time(end)
+    if start_t is None and end_t is None:
+        return True
+    if start_t is None or end_t is None:
+        # Invalid schedule: do not charge mid-bill.
+        return False
+    current = get_datetime(when).time()
+    if start_t <= end_t:
+        return start_t <= current <= end_t
+    return current >= start_t or current <= end_t
+
+
+def _service_charge_reference_time(invoice):
+    if invoice.get("creation"):
+        return get_datetime(invoice.creation)
+    return now_datetime()
+
+
+def _set_apply_service_charge(invoice, apply_service_charge=None):
+    """Apply optional quote override; default missing flag to on."""
+    if apply_service_charge is not None:
+        invoice.custom_apply_service_charge = 1 if cint(apply_service_charge) else 0
+    elif invoice.get("custom_apply_service_charge") is None:
+        invoice.custom_apply_service_charge = 1
 
 
 def _restore_policy_rates(invoice):
@@ -156,11 +199,33 @@ def _apply_staff_policy(invoice, lock=False):
     }
 
 
-def _service_charge(invoice, profile, *, require_waiter=True):
+def _service_charge_gate(invoice, profile):
+    """Return a skip reason, or None when charge may proceed."""
     if not cint(profile.get("custom_enable_service_charge")):
-        return 0
+        return "disabled"
     if invoice.get("order_type") != "Dine In" or profile.get("custom_service_charge_order_types") != "Dine In":
+        return "order_type"
+    mode = profile.get("custom_service_charge_mode") or "Automatic"
+    if mode == "Automatic":
+        if not _in_service_charge_window(
+            profile.get("custom_service_charge_start_time"),
+            profile.get("custom_service_charge_end_time"),
+            _service_charge_reference_time(invoice),
+        ):
+            return "outside_window"
+    elif mode == "Manual":
+        # Missing / None → default on.
+        if invoice.get("custom_apply_service_charge") in (0, "0", False):
+            return "manual_off"
+    else:
+        return "invalid_mode"
+    return None
+
+
+def _service_charge(invoice, profile, *, require_waiter=True):
+    if _service_charge_gate(invoice, profile):
         return 0
+
     percentage = flt(profile.get("custom_service_charge_percentage"))
     if percentage <= 0 or percentage > 100:
         frappe.throw(_("Set a service charge percentage between 0 and 100 in POS Profile."))
@@ -229,14 +294,67 @@ def prepare_invoice_billing(invoice, lock=False, *, require_waiter=True):
         if actual_discount > flt(policy["amount"]) + 0.005:
             frappe.throw(_("Staff discount exceeds its authorised limit after invoice recalculation."))
         invoice.custom_staff_discount_amount = policy["amount"] = actual_discount
+    gate = _service_charge_gate(invoice, profile)
     charge = _service_charge(invoice, profile, require_waiter=require_waiter)
     if charge:
         invoice.calculate_taxes_and_totals()
-    return {"policy": policy, "service_charge": charge, "service_charge_percentage": flt(profile.get("custom_service_charge_percentage")) if charge else 0}
+    ui_skip = gate if gate in ("outside_window", "manual_off") else None
+    show_percentage = gate in (None, "outside_window", "manual_off")
+    return {
+        "policy": policy,
+        "service_charge": charge,
+        "service_charge_percentage": flt(profile.get("custom_service_charge_percentage")) if show_percentage else 0,
+        "service_charge_skipped_reason": ui_skip,
+    }
 
 
 @frappe.whitelist()
-def get_invoice_billing_quote(invoice, manual_discount_percentage=None):
+def set_invoice_apply_service_charge(invoice, apply, return_quote=0):
+    """Persist Manual-mode service charge toggle on an accessible draft."""
+    if not invoice:
+        frappe.throw(_("Invoice is required."))
+    from ury.ury.doctype.ury_order.ury_order import get_order_invoice
+
+    identity = frappe.db.get_value("POS Invoice", invoice, ["order_type", "restaurant_table"], as_dict=True)
+    if not identity:
+        frappe.throw(_("Invoice not found."))
+    doc = get_order_invoice(
+        table=identity.restaurant_table,
+        invoiceNo=invoice,
+        order_type=identity.order_type,
+        is_payment="Payments",
+    )
+    if doc.name != invoice or cint(doc.docstatus):
+        frappe.throw(_("Only an accessible draft invoice can be updated."), frappe.PermissionError)
+
+    profile = frappe.get_cached_doc("POS Profile", doc.pos_profile)
+    if not cint(profile.get("custom_enable_service_charge")):
+        frappe.throw(_("Service charge is disabled on this POS Profile."))
+    mode = profile.get("custom_service_charge_mode") or "Automatic"
+    if mode != "Manual":
+        frappe.throw(_("Service charge toggle is only available in Manual mode."))
+
+    value = 1 if cint(apply) else 0
+    doc.db_set("custom_apply_service_charge", value)
+    doc.custom_apply_service_charge = value
+    payload = {"custom_apply_service_charge": value}
+    if cint(return_quote):
+        result = prepare_invoice_billing(doc, require_waiter=False)
+        payload["quote"] = {
+            **result,
+            "subtotal": flt(doc.net_total) + flt(doc.get("custom_staff_discount_amount")) + flt(doc.discount_amount),
+            "manual_discount_amount": flt(doc.discount_amount),
+            "tax_amount": flt(doc.total_taxes_and_charges) - flt(doc.get("custom_service_charge_amount")),
+            "grand_total": flt(doc.grand_total),
+            "rounded_total": flt(doc.rounded_total) or flt(doc.grand_total),
+            "currency": doc.currency,
+            "apply_service_charge": value,
+        }
+    return payload
+
+
+@frappe.whitelist()
+def get_invoice_billing_quote(invoice, manual_discount_percentage=None, apply_service_charge=None):
     """Preview the exact server-calculated amount for one accessible draft."""
     if not invoice:
         frappe.throw(_("Invoice is required."))
@@ -256,6 +374,7 @@ def get_invoice_billing_quote(invoice, manual_discount_percentage=None):
         doc.apply_discount_on = "Net Total"
     else:
         doc.discount_amount = 0
+    _set_apply_service_charge(doc, apply_service_charge)
     result = prepare_invoice_billing(doc)
     quote = {
         **result,
@@ -265,6 +384,7 @@ def get_invoice_billing_quote(invoice, manual_discount_percentage=None):
         "grand_total": flt(doc.grand_total),
         "rounded_total": flt(doc.rounded_total) or flt(doc.grand_total),
         "currency": doc.currency,
+        "apply_service_charge": cint(doc.get("custom_apply_service_charge")),
     }
     if doc.get("custom_merged_pos_invoice"):
         merged_name = doc.custom_merged_pos_invoice
@@ -287,11 +407,33 @@ def get_invoice_billing_quote(invoice, manual_discount_percentage=None):
         quote["grand_total"] += flt(merged.grand_total)
         quote["rounded_total"] += flt(merged.rounded_total) or flt(merged.grand_total)
         quote["merged_policy"] = merged_result["policy"]
+        quote["merged_service_charge"] = merged_result["service_charge"]
+        quote["merged_service_charge_skipped_reason"] = merged_result.get("service_charge_skipped_reason")
+        quote["merged_apply_service_charge"] = cint(merged.get("custom_apply_service_charge"))
+        reasons = [
+            reason
+            for reason in (
+                quote.get("service_charge_skipped_reason"),
+                merged_result.get("service_charge_skipped_reason"),
+            )
+            if reason
+        ]
+        quote["service_charge_skipped_reasons"] = reasons
     return quote
 
 
 @frappe.whitelist()
-def get_cart_service_charge_quote(items, pos_profile, order_type, customer=None, table=None, room=None, performed_by=None, invoice=None):
+def get_cart_service_charge_quote(
+    items,
+    pos_profile,
+    order_type,
+    customer=None,
+    table=None,
+    room=None,
+    performed_by=None,
+    invoice=None,
+    apply_service_charge=None,
+):
     """Read-only server quote for the current, unsaved register cart.
 
     The client sends item identities and quantities only. Prices, menu scope,
@@ -436,6 +578,7 @@ def get_cart_service_charge_quote(items, pos_profile, order_type, customer=None,
 
     invoice.set_missing_values()
     invoice.calculate_taxes_and_totals()
+    _set_apply_service_charge(invoice, apply_service_charge)
     # This unsaved preview creates no waiter payable. Saved invoices validate
     # credited employees and the profile's performer requirement separately.
     result = prepare_invoice_billing(invoice, require_waiter=False)
@@ -449,4 +592,5 @@ def get_cart_service_charge_quote(items, pos_profile, order_type, customer=None,
         "grand_total": flt(invoice.grand_total),
         "rounded_total": flt(invoice.rounded_total) or flt(invoice.grand_total),
         "currency": invoice.currency,
+        "apply_service_charge": cint(invoice.get("custom_apply_service_charge")),
     }

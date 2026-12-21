@@ -6,11 +6,21 @@ import { Button, Input, Dialog, DialogContent, showToast } from '@ury/ui';
 import { call } from '@ury/core';
 import { DEFAULT_PAYMENT_MODE } from '../data/order-types';
 import { t } from '../i18n';
-import { BillingQuote, getInvoiceBillingQuote } from '../lib/pos-billing-api';
+import {
+  BillingQuote,
+  getInvoiceBillingQuote,
+  setInvoiceApplyServiceCharge,
+} from '../lib/pos-billing-api';
+import type { POSInvoice } from '../lib/invoice-api';
+import {
+  getServiceChargeUi,
+  serviceChargeHintKey,
+  shouldShowServiceChargeRow,
+} from '../lib/service-charge-ui';
 
 
 interface PaymentDialogProps {
-  order?: (Pick<POSInvoice, 'custom_merged_pos_invoice'> & { invoice_printed?: string | number }) | null;
+  order?: (Pick<POSInvoice, 'custom_merged_pos_invoice' | 'custom_apply_service_charge' | 'order_type'> & { invoice_printed?: string | number }) | null;
   onClose: () => void;
   grandTotal: number;
   roundedTotal: number;
@@ -65,6 +75,16 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
   const [quote, setQuote] = useState<BillingQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(true);
   const [paymentInputs, setPaymentInputs] = useState<{ [mode: string]: string }>({});
+  const {
+    serviceChargeApplies,
+    showToggle: showServiceChargeToggle,
+    percentage: serviceChargePercentage,
+  } = getServiceChargeUi(storePosProfile, order?.order_type);
+  const [applyServiceCharge, setApplyServiceCharge] = useState(
+    order?.custom_apply_service_charge == null
+      ? true
+      : Number(order.custom_apply_service_charge) === 1
+  );
 
   useEffect(() => {
     fetchPaymentModes();
@@ -73,7 +93,11 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
   useEffect(() => {
     let active = true;
     setQuoteLoading(true);
-    getInvoiceBillingQuote(invoice, manualPercentage)
+    getInvoiceBillingQuote(
+      invoice,
+      manualPercentage,
+      showServiceChargeToggle ? (applyServiceCharge ? 1 : 0) : undefined,
+    )
       .then((result) => {
         if (active) {
           setQuote(result);
@@ -90,7 +114,21 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
         if (active) setQuoteLoading(false);
       });
     return () => { active = false; };
-  }, [invoice, manualPercentage]);
+  }, [invoice, manualPercentage, applyServiceCharge, showServiceChargeToggle]);
+
+  const handleApplyServiceChargeChange = async (checked: boolean) => {
+    setApplyServiceCharge(checked);
+    try {
+      const result = await setInvoiceApplyServiceCharge(invoice, checked, true);
+      if (result.quote) {
+        setQuote(result.quote);
+        setError(null);
+      }
+    } catch (err: any) {
+      setApplyServiceCharge(!checked);
+      setError(err?.message || t('cart.service_charge_quote_error'));
+    }
+  };
 
   // baseTotal represents the amount before any invoice-level discount (like pricing rule or manual discount)
   const baseTotal = grandTotal + (discountAmount || 0);
@@ -114,6 +152,8 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
   const appliedDiscount = quote?.manual_discount_amount ?? 0;
   const policyDetails = [quote?.policy, quote?.merged_policy].filter((policy) => policy?.name && (policy.amount || 0) > 0);
   const finalTotal = quote?.rounded_total ?? roundedTotal;
+  const showServiceChargeBreakdown = shouldShowServiceChargeRow(serviceChargeApplies, Boolean(quote));
+  const serviceChargeHint = serviceChargeHintKey(quote?.service_charge_skipped_reason);
 
   // Calculate split payment total
   const payments = paymentModes
@@ -326,8 +366,18 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
               {quote?.tax_amount !== undefined && quote.tax_amount !== 0 && (
                 <div className="flex justify-between"><span>{t('payment.taxes')}</span><span>{formatCurrency(quote.tax_amount)}</span></div>
               )}
-              {quote && quote.service_charge > 0 && (
-                <div className="flex justify-between"><span>{t('payment.service_charge', { percentage: quote.service_charge_percentage })}</span><span>{formatCurrency(quote.service_charge)}</span></div>
+              {showServiceChargeBreakdown && (
+                <>
+                  <div className="flex justify-between">
+                    <span>{t('payment.service_charge', {
+                      percentage: quote?.service_charge_percentage || serviceChargePercentage,
+                    })}</span>
+                    <span>{formatCurrency(quote?.service_charge || 0)}</span>
+                  </div>
+                  {serviceChargeHint && (
+                    <div className="text-xs text-amber-700">{t(serviceChargeHint)}</div>
+                  )}
+                </>
               )}
               {/* Adjustment (if any) */}
               {showFinalAdjustment && (
@@ -345,6 +395,26 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
               </div>
             </div>
           </div>
+
+          {showServiceChargeToggle && (
+            <div className="mb-4 flex items-center gap-2">
+              <input
+                id="payment-apply-service-charge"
+                type="checkbox"
+                checked={applyServiceCharge}
+                onChange={(e) => handleApplyServiceChargeChange(e.target.checked)}
+                disabled={quoteLoading || isProcessing}
+                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:cursor-not-allowed"
+              />
+              <label
+                htmlFor="payment-apply-service-charge"
+                className="text-sm text-gray-700 cursor-pointer select-none"
+              >
+                {t('payment.apply_service_charge')}
+                {serviceChargePercentage > 0 ? ` · ${serviceChargePercentage}%` : ''}
+              </label>
+            </div>
+          )}
 
           {/* Print Invoice Checkbox */}
           {enablePaymentWithoutPrinting && (
