@@ -2347,6 +2347,7 @@
   "Item \"{{value0}}\" has no Stock UOM set.": "Для позиции «{{value0}}» не указана единица измерения запасов.",
   "Menu sections": "Разделы меню",
   "Public QR menus": "Публичные QR-меню",
+  "Public Menus": "Публичные меню",
   "Manage menu drafts and choose which published menu is live.": "Управляйте черновиками и выбирайте, какое опубликованное меню показывать гостям.",
   "New menu": "Новое меню",
   "Menu title": "Название меню",
