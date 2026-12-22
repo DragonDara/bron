@@ -140,7 +140,7 @@ describe('Russian catalog', () => {
     );
     await act(async () => { await Promise.resolve(); });
     expect(screen.getByRole('heading')).toHaveTextContent('План продаж');
-    expect(screen.getByText('Публичные меню')).toBeInTheDocument();
+    expect(screen.getByText('QR Menu')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Поиск позиций меню…')).toHaveValue('My item');
     expect(screen.getByRole('combobox')).toHaveValue('Plan Controlled');
     expect(screen.getByRole('option')).toHaveTextContent('По плану');

@@ -131,7 +131,10 @@ describe('PublicMenuPage', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Публичные QR-меню' }),
+      await screen.findByRole('heading', { name: 'QR Menu' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Профиль QR Menu' }),
     ).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText('Новое меню'), {
       target: { value: 'Ужин' },
@@ -140,7 +143,7 @@ describe('PublicMenuPage', () => {
 
     await waitFor(() => {
       expect(service.createMenu).toHaveBeenCalledWith('Restaurant 1', 'Ужин');
-      expect(showToast.success).toHaveBeenCalledWith('Публичное меню создано.');
+      expect(showToast.success).toHaveBeenCalledWith('QR-меню создано.');
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Удалить «Lunch»' }));
@@ -154,7 +157,7 @@ describe('PublicMenuPage', () => {
         'PUBLIC-MENU-1',
         'Lunch (копия)',
       );
-      expect(showToast.success).toHaveBeenCalledWith('Копия публичного меню создана.');
+      expect(showToast.success).toHaveBeenCalledWith('Копия QR-меню создана.');
     });
     confirm.mockRestore();
   });
