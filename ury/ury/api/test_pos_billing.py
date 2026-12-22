@@ -11,6 +11,7 @@ from ury.ury.api.pos_billing import (
     _resolve_policy,
     get_invoice_billing_quote,
     prepare_invoice_billing,
+    set_invoice_apply_service_charge,
 )
 
 MODULE = "ury.ury.api.pos_billing"
@@ -53,13 +54,27 @@ def invoice(order_type="Dine In", manual=0):
 
 
 class TestServiceCharge(FrappeTestCase):
-    def profile(self, enabled=1):
-        return frappe._dict(
+    def profile(self, enabled=1, **overrides):
+        data = frappe._dict(
             company="Test Co", branch="Test Branch", custom_enable_service_charge=enabled,
+            custom_service_charge_mode="Automatic",
+            custom_service_charge_start_time=None,
+            custom_service_charge_end_time=None,
             custom_service_charge_order_types="Dine In", custom_service_charge_percentage=10,
             custom_service_charge_payable_account="Waiter Payable - TC", cost_center="Main - TC",
             custom_enable_order_on_behalf=1,
         )
+        data.update(overrides)
+        return data
+
+    def _charge_ok(self, doc, profile):
+        account = frappe._dict(company="Test Co", root_type="Liability", is_group=0)
+        employee = frappe._dict(status="Active", branch="Test Branch")
+        with patch(f"{MODULE}.frappe.get_cached_doc", return_value=profile), patch(
+            f"{MODULE}.frappe.db.get_value",
+            side_effect=lambda doctype, *args, **kwargs: account if doctype == "Account" else employee,
+        ), patch(f"{MODULE}._apply_staff_policy", return_value={"reason": "no_applicable_policy"}):
+            return prepare_invoice_billing(doc)
 
     def test_disabled_profile_keeps_total_unchanged(self):
         doc = invoice()
@@ -156,6 +171,55 @@ class TestServiceCharge(FrappeTestCase):
         self.assertEqual(result["service_charge"], 0)
         self.assertEqual(doc.grand_total, 100)
 
+    def test_automatic_empty_window_charges_all_day(self):
+        doc = invoice()
+        doc.creation = "2026-05-01 12:00:00"
+        result = self._charge_ok(doc, self.profile())
+        self.assertEqual(result["service_charge"], 10)
+
+    def test_automatic_outside_window_skips_charge(self):
+        doc = invoice()
+        doc.creation = "2026-05-01 12:00:00"
+        profile = self.profile(
+            custom_service_charge_start_time="18:00:00",
+            custom_service_charge_end_time="04:00:00",
+        )
+        result = self._charge_ok(doc, profile)
+        self.assertEqual(result["service_charge"], 0)
+        self.assertEqual(result["service_charge_skipped_reason"], "outside_window")
+        self.assertEqual(result["service_charge_percentage"], 10)
+        self.assertEqual(doc.grand_total, 100)
+        self.assertFalse(doc["taxes"])
+
+    def test_automatic_overnight_window_uses_creation_time(self):
+        profile = self.profile(
+            custom_service_charge_start_time="18:00:00",
+            custom_service_charge_end_time="04:00:00",
+        )
+        in_window = invoice()
+        in_window.creation = "2026-05-01 23:00:00"
+        self.assertEqual(self._charge_ok(in_window, profile)["service_charge"], 10)
+
+        out_window = invoice()
+        out_window.creation = "2026-05-01 12:00:00"
+        self.assertEqual(self._charge_ok(out_window, profile)["service_charge"], 0)
+
+    def test_manual_flag_off_skips_charge(self):
+        doc = invoice()
+        doc.custom_apply_service_charge = 0
+        result = self._charge_ok(doc, self.profile(custom_service_charge_mode="Manual"))
+        self.assertEqual(result["service_charge"], 0)
+        self.assertEqual(doc.grand_total, 100)
+
+    def test_manual_flag_on_or_missing_applies_charge(self):
+        profile = self.profile(custom_service_charge_mode="Manual")
+        on = invoice()
+        on.custom_apply_service_charge = 1
+        self.assertEqual(self._charge_ok(on, profile)["service_charge"], 10)
+
+        missing = invoice()
+        self.assertEqual(self._charge_ok(missing, profile)["service_charge"], 10)
+
     def test_direct_manual_amount_without_authorised_percentage_is_rejected(self):
         doc = invoice()
         doc.discount_amount = 50
@@ -215,8 +279,19 @@ class TestBillingQuote(FrappeTestCase):
             total_taxes_and_charges=5, custom_service_charge_amount=5,
             grand_total=55, rounded_total=55,
         )
-        main_result = {"policy": {"name": "POL-1", "amount": 10}, "service_charge": 10, "service_charge_percentage": 10}
-        second_result = {"policy": {"name": "POL-2", "amount": 5}, "service_charge": 5, "service_charge_percentage": 10}
+        main_result = {
+            "policy": {"name": "POL-1", "amount": 10},
+            "service_charge": 10,
+            "service_charge_percentage": 10,
+            "service_charge_skipped_reason": None,
+        }
+        second_result = {
+            "policy": {"name": "POL-2", "amount": 5},
+            "service_charge": 0,
+            "service_charge_percentage": 10,
+            "service_charge_skipped_reason": "manual_off",
+        }
+        second.custom_apply_service_charge = 0
         with patch(f"{MODULE}.frappe.db.get_value", return_value=frappe._dict(order_type="Dine In", restaurant_table=None)), patch(
             "ury.ury.doctype.ury_order.ury_order.get_order_invoice", side_effect=[main, second]
         ), patch(
@@ -224,9 +299,26 @@ class TestBillingQuote(FrappeTestCase):
         ), patch(f"{MODULE}.prepare_invoice_billing", side_effect=[main_result, second_result]):
             quote = get_invoice_billing_quote("MAIN", 0)
         self.assertEqual(quote["rounded_total"], 175)
-        self.assertEqual(quote["service_charge"], 15)
+        self.assertEqual(quote["service_charge"], 10)
+        self.assertEqual(quote["merged_service_charge"], 0)
+        self.assertEqual(quote["merged_service_charge_skipped_reason"], "manual_off")
+        self.assertEqual(quote["merged_apply_service_charge"], 0)
+        self.assertEqual(quote["service_charge_skipped_reasons"], ["manual_off"])
         self.assertEqual(quote["tax_amount"], 10)
         self.assertEqual(quote["merged_policy"]["name"], "POL-2")
+
+    def test_set_apply_rejects_automatic_mode(self):
+        doc = frappe._dict(
+            name="INV-1", docstatus=0, pos_profile="P1", custom_apply_service_charge=1,
+        )
+        profile = frappe._dict(
+            custom_enable_service_charge=1, custom_service_charge_mode="Automatic",
+        )
+        with patch(f"{MODULE}.frappe.db.get_value", return_value=frappe._dict(order_type="Dine In", restaurant_table=None)), patch(
+            "ury.ury.doctype.ury_order.ury_order.get_order_invoice", return_value=doc
+        ), patch(f"{MODULE}.frappe.get_cached_doc", return_value=profile):
+            with self.assertRaisesRegex(frappe.ValidationError, "Manual mode"):
+                set_invoice_apply_service_charge("INV-1", 0)
 
 
 class TestERPNextCalculator(FrappeTestCase):

@@ -2238,6 +2238,42 @@ class TestSplitBillReservations(FrappeTestCase):
     @patch("ury.ury.doctype.ury_order.ury_order.frappe.new_doc")
     @patch("ury.ury.doctype.ury_order.ury_order.frappe.get_doc")
     @patch("ury.ury.doctype.ury_order.ury_order.frappe.has_permission")
+    def test_split_bill_copies_apply_service_charge_off(
+        self,
+        mock_has_permission,
+        mock_get_doc,
+        mock_new_doc,
+        mock_get_branch,
+        mock_enforce_access,
+        mock_reconcile,
+        mock_db_set_value,
+        mock_get_all,
+    ):
+        source = self._build_source()
+        source.custom_apply_service_charge = 0
+        mock_get_doc.return_value = source
+        mock_has_permission.return_value = True
+        mock_get_branch.return_value = "Test Branch"
+
+        new_invoice = _FakeInvoice(name=None, invoice_printed=0, invoice_created=0)
+        mock_new_doc.return_value = new_invoice
+        mock_get_all.return_value = []
+
+        split_bill(
+            "POS-INV-SRC",
+            json.dumps([{"name": "ITEM-ROW-A", "qty": 2}]),
+        )
+
+        self.assertEqual(new_invoice.custom_apply_service_charge, 0)
+
+    @patch("ury.ury.doctype.ury_order.ury_order.frappe.get_all")
+    @patch("ury.ury.doctype.ury_order.ury_order.frappe.db.set_value")
+    @patch("ury.ury.doctype.ury_order.ury_order.reconcile_order_reservations")
+    @patch("ury.ury.doctype.ury_order.ury_order._enforce_order_access")
+    @patch("ury.ury.doctype.ury_order.ury_order.getBranch")
+    @patch("ury.ury.doctype.ury_order.ury_order.frappe.new_doc")
+    @patch("ury.ury.doctype.ury_order.ury_order.frappe.get_doc")
+    @patch("ury.ury.doctype.ury_order.ury_order.frappe.has_permission")
     def test_split_bill_reassigns_kot_only_when_fully_moved(
         self,
         mock_has_permission,

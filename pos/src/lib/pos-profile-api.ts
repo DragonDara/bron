@@ -81,6 +81,9 @@ export interface PosProfileFull {
   custom_roles_allowed_for_credit?: RolePermission[];
   custom_credit_mode_of_payment?: string | null;
   custom_enable_service_charge?: number;
+  custom_service_charge_mode?: string;
+  custom_service_charge_start_time?: string | null;
+  custom_service_charge_end_time?: string | null;
   custom_service_charge_percentage?: number;
   custom_service_charge_order_types?: string;
 }

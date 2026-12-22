@@ -93,3 +93,19 @@ class TestCartBillingQuote(FrappeTestCase):
     def test_non_finite_quantity_is_rejected(self):
         with self.assertRaises(frappe.ValidationError):
             get_cart_service_charge_quote([{"item": "FOOD", "qty": float("nan")}], self.profile.name, "Dine In")
+
+    def test_manual_mode_respects_apply_service_charge_override(self):
+        self.profile.custom_service_charge_mode = "Manual"
+        off = get_cart_service_charge_quote(
+            [{"item": "FOOD", "qty": 1}], self.profile.name, "Dine In", apply_service_charge=0,
+        )
+        self.assertEqual(off["service_charge"], 0)
+        self.assertEqual(off["apply_service_charge"], 0)
+        self.assertEqual(off["service_charge_skipped_reason"], "manual_off")
+        self.assertEqual(off["service_charge_percentage"], 10)
+        on = get_cart_service_charge_quote(
+            [{"item": "FOOD", "qty": 1}], self.profile.name, "Dine In", apply_service_charge=1,
+        )
+        self.assertEqual(on["service_charge"], 10)
+        self.assertEqual(on["apply_service_charge"], 1)
+        self.assertIsNone(on.get("service_charge_skipped_reason"))

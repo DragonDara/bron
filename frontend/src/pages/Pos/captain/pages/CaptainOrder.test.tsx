@@ -48,6 +48,22 @@ vi.mock("../../lib/table-api", () => ({
   getVacantTablesForBranch: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("../../lib/pos-billing-api", () => ({
+  getCartServiceChargeQuote: vi.fn().mockResolvedValue({
+    subtotal: 250,
+    discount_amount: 0,
+    manual_discount_amount: 0,
+    tax_amount: 0,
+    service_charge: 25,
+    service_charge_percentage: 10,
+    grand_total: 275,
+    rounded_total: 275,
+    currency: "KZT",
+    policy: {},
+  }),
+  setInvoiceApplyServiceCharge: vi.fn().mockResolvedValue({ custom_apply_service_charge: 1 }),
+}));
+
 vi.mock("@ury/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@ury/ui")>();
   return {
@@ -267,5 +283,27 @@ describe("CaptainOrder", () => {
 
     const menus = screen.queryAllByTestId("captain-menu");
     expect(menus.length === 0).toBe(true);
+  });
+
+  it("shows the Manual service charge toggle on a dine-in table", async () => {
+    mockUsePOSStore.mockReturnValue({
+      ...mockPOSStore,
+      activeOrders: [{ id: "ITEM-1", name: "Biryani", price: 250, quantity: 1 }],
+      posProfile: {
+        ...mockPOSStore.posProfile,
+        custom_enable_service_charge: 1,
+        custom_service_charge_mode: "Manual",
+        custom_service_charge_order_types: "Dine In",
+        custom_service_charge_percentage: 10,
+      },
+    });
+
+    render(
+      <BrowserRouter>
+        <CaptainOrder />
+      </BrowserRouter>
+    );
+
+    expect(await screen.findAllByLabelText(/cart\.apply_service_charge|Apply service charge/)).not.toHaveLength(0);
   });
 });

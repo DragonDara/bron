@@ -17,7 +17,16 @@ import { showToast } from '@ury/ui';
 import { DINE_IN } from '../data/order-types';
 import { t } from '../i18n';
 import { useCartAvailability, cartQtyForItem, remainingHeadroom } from '../lib/cart-capacity';
-import { getCartServiceChargeQuote, type BillingQuote } from '../lib/pos-billing-api';
+import {
+  getCartServiceChargeQuote,
+  setInvoiceApplyServiceCharge,
+  type BillingQuote,
+} from '../lib/pos-billing-api';
+import {
+  getServiceChargeUi,
+  serviceChargeHintKey,
+  shouldShowServiceChargeRow,
+} from '../lib/service-charge-ui';
 
 const OrderPanel = () => {
   const { 
@@ -43,12 +52,14 @@ const OrderPanel = () => {
     setOrderComment,
     noOfPax,
     setNoOfPax,
-    lastModifiedTime
+    lastModifiedTime,
+    tableOrder,
   } = usePOSStore();
   const user = useRootStore((state: RootState) => state.user);
   const [editingItem, setEditingItem] = useState<typeof activeOrders[0] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCommentDialog, setShowCommentDialog] = useState(false);
+  const [applyServiceCharge, setApplyServiceCharge] = useState(true);
   const [quoteResult, setQuoteResult] = useState<{
     key: string; quote?: BillingQuote; error?: boolean;
   } | null>(null);
@@ -74,11 +85,20 @@ const OrderPanel = () => {
     0
   );
 
-  const serviceChargeApplies = Boolean(
-    Number(posProfile?.custom_enable_service_charge) === 1 &&
-    selectedOrderType === DINE_IN &&
-    posProfile?.custom_service_charge_order_types === DINE_IN
-  );
+  const {
+    serviceChargeApplies,
+    showToggle: showServiceChargeToggle,
+    percentage: serviceChargePercentage,
+  } = getServiceChargeUi(posProfile, selectedOrderType);
+
+  useEffect(() => {
+    const saved = tableOrder?.message?.custom_apply_service_charge;
+    if (orderId) {
+      setApplyServiceCharge(saved == null ? true : Number(saved) === 1);
+    } else if (!isUpdatingOrder) {
+      setApplyServiceCharge(true);
+    }
+  }, [orderId, isUpdatingOrder, tableOrder?.message?.custom_apply_service_charge]);
 
   const quoteRequired = serviceChargeApplies && activeOrders.length > 0;
   const needsPerformer = Boolean(
@@ -95,6 +115,7 @@ const OrderPanel = () => {
       room: selectedRoom || undefined,
       performed_by: selectedPerformer || undefined,
       invoice: isUpdatingOrder ? orderId || undefined : undefined,
+      apply_service_charge: showServiceChargeToggle ? (applyServiceCharge ? 1 : 0) : undefined,
       service_percentage: posProfile?.custom_service_charge_percentage,
       cart_options: activeOrders.map((item) => [item.selectedVariant, item.selectedAddons]),
   });
@@ -121,7 +142,23 @@ const OrderPanel = () => {
     return () => { current = false; window.clearTimeout(timer); };
   }, [quoteRequestKey, quoteRequired, needsPerformer, quoteRetry]);
 
+  const handleApplyServiceChargeChange = async (checked: boolean) => {
+    setApplyServiceCharge(checked);
+    if (!orderId || !showServiceChargeToggle) return;
+    try {
+      await setInvoiceApplyServiceCharge(orderId, checked);
+    } catch (error) {
+      setApplyServiceCharge(!checked);
+      showToast.error(t('cart.service_charge_quote_error'));
+    }
+  };
+
   const quotedServiceCharge = billingQuote?.service_charge || 0;
+  const serviceChargeHint = serviceChargeHintKey(billingQuote?.service_charge_skipped_reason);
+  const showServiceChargeBreakdown = shouldShowServiceChargeRow(
+    serviceChargeApplies,
+    Boolean(billingQuote),
+  );
   const displayTotal = quoteRequired
     ? billingQuote?.rounded_total ?? billingQuote?.grand_total
     : total;
@@ -200,7 +237,10 @@ const OrderPanel = () => {
         invoice: isUpdatingOrder ? orderId : null,
         waiter: user.name,
         performed_by: selectedPerformer || undefined,
-        comments: orderComment || undefined
+        comments: orderComment || undefined,
+        ...(showServiceChargeToggle
+          ? { apply_service_charge: applyServiceCharge ? 1 : 0 }
+          : {}),
       };
 
       const result = await syncOrder(orderData);
@@ -422,7 +462,23 @@ const OrderPanel = () => {
           </div>
           
           <div className="p-4 border-t border-border flex-shrink-0 bg-card">
-            {serviceChargeApplies && billingQuote && (
+            {showServiceChargeToggle && (
+              <div className="mb-3 flex items-center gap-2">
+                <input
+                  id="cart-apply-service-charge"
+                  type="checkbox"
+                  checked={applyServiceCharge}
+                  onChange={(e) => handleApplyServiceChargeChange(e.target.checked)}
+                  disabled={isInteractionDisabled}
+                  className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
+                />
+                <label htmlFor="cart-apply-service-charge" className="text-sm text-foreground">
+                  {t('cart.apply_service_charge')}
+                  {serviceChargePercentage > 0 ? ` · ${serviceChargePercentage}%` : ''}
+                </label>
+              </div>
+            )}
+            {showServiceChargeBreakdown && billingQuote && (
               <div className="mb-3 space-y-1 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>{t('cart.subtotal_excluding_service')}</span>
@@ -441,9 +497,14 @@ const OrderPanel = () => {
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>{t('cart.service_charge', { percentage: billingQuote.service_charge_percentage })}</span>
+                  <span>{t('cart.service_charge', {
+                    percentage: billingQuote.service_charge_percentage || serviceChargePercentage,
+                  })}</span>
                   <span className="font-mono tabular-nums">{formatCurrency(quotedServiceCharge)}</span>
                 </div>
+                {serviceChargeHint && (
+                  <p className="text-xs text-amber-700">{t(serviceChargeHint)}</p>
+                )}
               </div>
             )}
             <div className="flex items-center py-1.5 last:border-0 text-[12.5px] font-[550] text-foreground">

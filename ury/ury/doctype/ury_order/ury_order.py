@@ -657,6 +657,7 @@ def split_bill(source_invoice, items_to_move, customer=None):
         "currency",
         "conversion_rate",
         "price_list_currency",
+        "custom_apply_service_charge",
     ]
     for field in header_fields:
         if source.get(field) is not None:
@@ -1913,7 +1914,8 @@ def sync_order(
     aggregator_id=None,
     room=None,
     merged_tables=None,
-    performed_by=None
+    performed_by=None,
+    apply_service_charge=None,
 ):
     
     user_role = frappe.get_roles()
@@ -2272,6 +2274,13 @@ def sync_order(
     invoice.items = []
     for item_dict in priced_items:
         invoice.append("items", item_dict)
+
+    # Manual service charge toggle: persist with the same save as the cart.
+    # Missing / None keeps the existing invoice value, or defaults to on.
+    if apply_service_charge is not None:
+        invoice.custom_apply_service_charge = 1 if cint(apply_service_charge) else 0
+    elif invoice.get("custom_apply_service_charge") is None:
+        invoice.custom_apply_service_charge = 1
 
     try:
         invoice.save()

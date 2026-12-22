@@ -43,3 +43,5 @@ ury.patches.v3_35.add_public_menu_manager_role
 ury.patches.v3_35.grant_public_menu_manager_restaurant_write
 ury.patches.v3_35.grant_public_menu_manager_sections
 ury.patches.v3_36.snapshot_public_menu_themes
+ury.patches.v3_45.add_pos_profile_service_charge_mode
+ury.patches.v3_46.add_pos_invoice_apply_service_charge
