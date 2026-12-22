@@ -164,6 +164,54 @@ describe('QR menu', () => {
     expect(document.documentElement.lang).toBe('kk')
   })
 
+  it('opens accessible item details and shows public services and hours', () => {
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          restaurant: {
+            ...payload.restaurant,
+            services: { dine_in: true, takeout: true, delivery: true },
+            delivery_fee: 750,
+            opening_hours: {
+              timezone: 'Asia/Almaty',
+              days: {
+                monday: [
+                  {
+                    service: 'All day',
+                    opens: '09:00:00',
+                    closes: '22:00:00',
+                  },
+                ],
+              },
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByText('В зале')).toBeInTheDocument()
+    expect(screen.getByText('Самовывоз')).toBeInTheDocument()
+    expect(screen.getByText(/Стоимость доставки:/)).toBeInTheDocument()
+    expect(screen.getByText('Часы работы')).toBeInTheDocument()
+    expect(screen.getByText('Понедельник')).toBeInTheDocument()
+    expect(screen.getByText(/09:00–22:00/)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Bron/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Подробнее о блюде: Бургер' }))
+    const dialog = screen.getByRole('dialog', { name: 'Бургер' })
+    expect(dialog).toHaveTextContent('Говядина и овощи')
+    expect(dialog).toHaveTextContent('Состав: Говядина')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Подробнее о блюде: Бургер' }),
+    ).toHaveFocus()
+  })
+
   it('shows an explicit state for an invalid boot payload', () => {
     render(<App rawPayload={{ restaurant: {} }} />)
 

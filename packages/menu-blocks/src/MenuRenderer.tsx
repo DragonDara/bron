@@ -2,6 +2,9 @@ import * as React from 'react'
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
 } from 'react'
@@ -17,6 +20,15 @@ import { SocialIcon } from './SocialIcon'
 import './menu.css'
 type MenuCourse = PublicMenuPayload['catalog']['courses'][number]
 type MenuItem = PublicMenuPayload['catalog']['items'][number]
+const OPENING_WEEKDAYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const
 type MenuNode = {
   type?: { resolvedName?: string }
   props?: Record<string, unknown>
@@ -38,6 +50,7 @@ type RenderContextValue = {
   representedCourses: Set<string>
   representedItems: Set<string>
   hasHeader: boolean
+  onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void
 }
 
 const RenderContext = createContext<RenderContextValue | null>(null)
@@ -54,6 +67,7 @@ function buildRenderContext(
   sourcePayload: PublicMenuPayload,
   nodes: MenuNodeMap,
   locale: MenuLocale | undefined,
+  onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void,
 ): RenderContextValue {
   // Without an explicit locale (the editor canvas) the source text is shown.
   const payload = locale
@@ -99,6 +113,7 @@ function buildRenderContext(
     representedCourses,
     representedItems,
     hasHeader,
+    onItemSelect,
   }
 }
 
@@ -135,7 +150,44 @@ export function MenuRenderer({
   locale?: MenuLocale
 }) {
   const nodes = sourcePayload.layout.nodes
-  const context = buildRenderContext(sourcePayload, nodes, locale)
+  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const wasDialogOpen = useRef(false)
+  const closeDetails = () => setSelectedItem(null)
+  const context = buildRenderContext(
+    sourcePayload,
+    nodes,
+    locale,
+    (item, trigger) => {
+      triggerRef.current = trigger
+      setSelectedItem(item)
+    },
+  )
+
+  useEffect(() => {
+    if (selectedItem) {
+      wasDialogOpen.current = true
+      closeButtonRef.current?.focus()
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          closeDetails()
+        } else if (event.key === 'Tab') {
+          event.preventDefault()
+          closeButtonRef.current?.focus()
+        }
+      }
+      document.addEventListener('keydown', handleKeyDown)
+      return () => document.removeEventListener('keydown', handleKeyDown)
+    }
+
+    if (wasDialogOpen.current) {
+      triggerRef.current?.focus()
+      wasDialogOpen.current = false
+    }
+  }, [selectedItem])
+
   const { hasHeader, payload } = context
   const root = asNode(nodes.ROOT)
   const isContainerRoot = root?.type?.resolvedName === 'ContainerBlock'
@@ -190,6 +242,15 @@ export function MenuRenderer({
           <MenuAutoSections />
         </div>
       </section>
+      {selectedItem && (
+        <ItemDetailsDialog
+          item={selectedItem}
+          locale={context.locale}
+          currency={payload.restaurant.currency}
+          closeButtonRef={closeButtonRef}
+          onClose={closeDetails}
+        />
+      )}
     </RenderContext.Provider>
   )
 }
@@ -513,7 +574,23 @@ function MenuItemCard({
         ))}
       <div className="item-content">
         <div className="item-title-row">
-          <h3 style={itemStyle}>{item.name}</h3>
+          <h3 style={itemStyle}>
+            {context?.onItemSelect ? (
+              <button
+                type="button"
+                className="item-title-button"
+                aria-label={t(locale, 'itemDetails', { name: item.name })}
+                aria-haspopup="dialog"
+                onClick={(event) =>
+                  context.onItemSelect?.(item, event.currentTarget)
+                }
+              >
+                {item.name}
+              </button>
+            ) : (
+              item.name
+            )}
+          </h3>
           {item.featured && (
             <span className="item-featured">{t(locale, 'featured')}</span>
           )}
@@ -548,6 +625,86 @@ function MenuItemCard({
         )}
       </div>
     </article>
+  )
+}
+
+function ItemDetailsDialog({
+  item,
+  locale,
+  currency,
+  closeButtonRef,
+  onClose,
+}: {
+  item: MenuItem
+  locale: MenuLocale
+  currency: string | null
+  closeButtonRef: React.RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
+  return (
+    <div
+      className="menu-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="menu-item-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="menu-item-dialog-title"
+        onKeyDown={(event) => {
+          if (event.key === 'Tab') {
+            event.preventDefault()
+            closeButtonRef.current?.focus()
+          }
+        }}
+      >
+        <button
+          ref={closeButtonRef}
+          className="menu-dialog-close"
+          type="button"
+          aria-label={t(locale, 'closeDetails')}
+          onClick={onClose}
+        >
+          ×
+        </button>
+        {item.image && (
+          <img
+            className="menu-dialog-image"
+            src={item.image}
+            alt=""
+            width="720"
+            height="480"
+          />
+        )}
+        <h2 id="menu-item-dialog-title">{item.name}</h2>
+        {item.description && <p>{item.description}</p>}
+        {item.allergens && (
+          <p className="item-detail">
+            {t(locale, 'allergens', { value: item.allergens })}
+          </p>
+        )}
+        {item.ingredients.length > 0 && (
+          <p className="item-detail">
+            {t(locale, 'ingredients', { value: item.ingredients.join(', ') })}
+          </p>
+        )}
+        <p className="item-price">
+          {formatPrice(item.price, currency, locale)}
+        </p>
+        {item.variants.length > 0 && (
+          <ul className="item-variants">
+            {item.variants.map((variant) => (
+              <li key={variant.item_code}>
+                <span>{variant.name}</span>
+                <span>{formatPrice(variant.price, currency, locale)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -629,6 +786,7 @@ function RestaurantHeader({
           address={restaurant.address}
         />
       )}
+      <RestaurantInformation restaurant={restaurant} />
       {showSocialMedia && (socialLinks.length > 0 || website) && (
         <nav
           className="restaurant-socials"
@@ -653,6 +811,77 @@ function RestaurantHeader({
         </nav>
       )}
     </header>
+  )
+}
+
+function RestaurantInformation({
+  restaurant,
+}: {
+  restaurant: PublicMenuPayload['restaurant']
+}) {
+  const locale = useContext(RenderContext)?.locale ?? DEFAULT_MENU_LOCALE
+  const activeServices = [
+    restaurant.services?.dine_in ? t(locale, 'dineIn') : null,
+    restaurant.services?.takeout ? t(locale, 'takeout') : null,
+    restaurant.services?.delivery ? t(locale, 'delivery') : null,
+  ].filter((service): service is string => service !== null)
+  const hasDelivery = restaurant.services?.delivery === true
+  const openingDays = restaurant.opening_hours?.days
+  const visibleDays = openingDays
+    ? OPENING_WEEKDAYS.filter((day) => (openingDays[day]?.length ?? 0) > 0)
+    : []
+
+  if (
+    activeServices.length === 0 &&
+    visibleDays.length === 0
+  ) {
+    return null
+  }
+
+  return (
+    <div className="restaurant-information">
+      {activeServices.length > 0 && (
+        <section aria-label={t(locale, 'services')}>
+          <h2>{t(locale, 'services')}</h2>
+          <ul className="restaurant-services">
+            {activeServices.map((service) => (
+              <li key={service}>{service}</li>
+            ))}
+          </ul>
+          {hasDelivery && restaurant.delivery_fee !== undefined && (
+            <p>
+              {t(locale, 'deliveryFee', {
+                value: formatPrice(
+                  restaurant.delivery_fee,
+                  restaurant.currency,
+                  locale,
+                ),
+              })}
+            </p>
+          )}
+        </section>
+      )}
+      {visibleDays.length > 0 && openingDays && (
+        <section aria-label={t(locale, 'openingHours')}>
+          <h2>{t(locale, 'openingHours')}</h2>
+          <ul className="restaurant-opening-hours">
+            {visibleDays.map((day) => (
+              <li key={day}>
+                <span>{t(locale, day)}</span>
+                <span>
+                  {openingDays[day]
+                    .map(
+                      ({ service, opens, closes }) =>
+                        `${service ? `${service}: ` : ''}${formatTime(opens)}–${formatTime(closes)}`,
+                    )
+                    .join(', ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -741,6 +970,11 @@ function textStyle(props: Record<string, unknown>): CSSProperties {
     textAlign: safeTextAlign(props.textAlign),
     margin: '0.5rem 1rem',
   }
+}
+
+function formatTime(value: string): string {
+  const [hours, minutes] = value.split(':')
+  return hours && minutes ? `${hours}:${minutes}` : value
 }
 
 function asNode(value: unknown): MenuNode | undefined {

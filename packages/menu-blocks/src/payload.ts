@@ -11,6 +11,19 @@ const translationEntry = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
 })
+const openingHours = z.object({
+  timezone: z.string().nullable().optional(),
+  days: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        service: z.string().nullable(),
+        opens: z.string(),
+        closes: z.string(),
+      }),
+    ),
+  ),
+})
 // entity id -> locale -> translated text
 const translationMap = z.record(
   z.string(),
@@ -38,6 +51,15 @@ export const publicMenuPayloadSchema = z.object({
     address: z.record(z.string(), z.unknown()),
     currency: nullableText,
     default_locale: nullableText.optional(),
+    services: z
+      .object({
+        dine_in: z.boolean(),
+        takeout: z.boolean(),
+        delivery: z.boolean(),
+      })
+      .optional(),
+    delivery_fee: z.number().optional(),
+    opening_hours: openingHours.nullable().optional(),
   }),
   layout: z.object({
     title: z.string(),

@@ -204,4 +204,34 @@ describe('MenuRenderer', () => {
     expect(markup).not.toContain('expression(')
     expect(markup).not.toContain('--menu-font-text:Arial')
   })
+
+  it('renders service availability and opening hours from the public profile', () => {
+    const profilePayload: PublicMenuPayload = {
+      ...payload,
+      restaurant: {
+        ...payload.restaurant,
+        services: { dine_in: true, takeout: false, delivery: true },
+        delivery_fee: 1200,
+        opening_hours: {
+          timezone: 'Asia/Almaty',
+          days: {
+            monday: [
+              { service: 'All day', opens: '09:00:00', closes: '22:00:00' },
+            ],
+          },
+        },
+      },
+    }
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={profilePayload} locale="en" />,
+    )
+
+    expect(markup).toContain('Dine in')
+    expect(markup).toContain('Delivery')
+    expect(markup).toContain('Delivery fee:')
+    expect(markup).toContain('Opening hours')
+    expect(markup).toContain('Monday')
+    expect(markup).toContain('09:00–22:00')
+  })
 })

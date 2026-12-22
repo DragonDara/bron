@@ -59,22 +59,3 @@ input {
 .menu-language {
   justify-self: end;
 }
-
-.menu-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem;
-  font-size: 0.75rem;
-  opacity: 0.8;
-}
-
-.menu-footer a {
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.55);
-  color: #fff;
-  text-decoration: none;
-}

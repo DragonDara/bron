@@ -97,12 +97,6 @@ function App({ rawPayload }: AppProps) {
         </p>
       )}
 
-      <footer className="menu-footer">
-        <span />
-        <a href="https://qrmenu.bron.cafe" target="_blank" rel="noreferrer">
-          {t(locale, 'poweredBy')}
-        </a>
-      </footer>
     </main>
   )
 }

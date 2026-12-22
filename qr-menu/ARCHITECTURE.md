@@ -24,3 +24,8 @@ always offered in the switcher because every UI label is translated; dish,
 variant, and course text without a published translation falls back to its
 source text. The app updates `<html lang>`; server-rendered meta/OG tags stay
 in the restaurant's default language (`ru`).
+
+Item titles open an accessible detail dialog with the item's public
+description, allergens, ingredients, price, image, and variants. Public
+restaurant services, delivery fee, and configured opening-hour windows are
+rendered from the sanitized boot payload.

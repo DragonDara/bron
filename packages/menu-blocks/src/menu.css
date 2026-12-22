@@ -73,6 +73,38 @@
   text-underline-offset: 2px;
 }
 
+.restaurant-information {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.restaurant-information h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.restaurant-services,
+.restaurant-opening-hours {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.restaurant-opening-hours li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.restaurant-information p {
+  margin: 0.25rem 0 0;
+}
+
 .menu-content {
   display: grid;
   gap: 2rem;
@@ -174,6 +206,82 @@
 .item-content h3 {
   font-size: 1.05rem;
   font-weight: 500;
+}
+
+.item-title-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.item-title-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.item-title-button:focus-visible,
+.menu-dialog-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.menu-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.menu-item-dialog {
+  position: relative;
+  width: min(100%, 36rem);
+  max-height: min(90vh, 52rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--menu-color-surface, white);
+  color: var(--menu-color-text, inherit);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.25);
+}
+
+.menu-item-dialog h2 {
+  margin: 0 2rem 0.75rem 0;
+  font-family: var(--menu-font-display, inherit);
+}
+
+.menu-item-dialog p {
+  margin: 0.5rem 0;
+}
+
+.menu-dialog-close {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--menu-color-surface, white);
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.menu-dialog-image {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
 }
 
 .item-content > p {
