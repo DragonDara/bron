@@ -113,10 +113,19 @@ vi.mock("../../components/common/MenuBulkUpload", () => ({
 
 const callMock = vi.mocked(call);
 
+type MockCallParams = {
+  doctype?: string;
+  name?: string;
+  filters?: { name?: unknown };
+  doc?: { item_name?: string };
+};
+type MockCallImpl = (method: string, params?: MockCallParams) => Promise<{ message: unknown }>;
+const asCallImpl = (impl: MockCallImpl) => impl as unknown as typeof call;
+
 function setupCallMock() {
-  callMock.mockImplementation(((method: string, params: any) => {
+  callMock.mockImplementation(asCallImpl((method, params) => {
     if (method === "frappe.client.get" && params?.doctype === "URY Menu") {
-      const doc = MENU_DOCS[params.name];
+      const doc = MENU_DOCS[params.name ?? ""];
       return Promise.resolve({ message: doc ? { ...doc, items: [...doc.items] } : undefined });
     }
     if (method === "frappe.client.save") {
@@ -127,7 +136,7 @@ function setupCallMock() {
       return Promise.resolve({ message: { name: params?.doc?.item_name || "NEW-ITEM" } });
     }
     return Promise.resolve({ message: {} });
-  }) as any);
+  }));
 }
 
 async function openAddItemDrawer() {
@@ -288,5 +297,61 @@ describe("MenuPage", () => {
     expect(screen.getByDisplayValue("Dosa")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
     expect(screen.queryByTestId("ss-item-select")).not.toBeInTheDocument();
+  });
+
+  it("saves public item fields, special dish state, and same-menu variants", async () => {
+    MENU_DOCS["Menu-1"].items.push({ name: "row-2", item: "ITEM-003", item_name: "Idli", rate: 30, course: "Main-Course" });
+    const baseImpl = callMock.getMockImplementation();
+    callMock.mockImplementation(asCallImpl((method, params) => {
+      if (method === "frappe.client.get" && params?.doctype === "Item") {
+        return Promise.resolve({
+          message: {
+            doctype: "Item",
+            name: "ITEM-001",
+            item_name: "Dosa",
+            standard_rate: 50,
+            description: "Original description",
+            custom_allergens: "Nuts",
+            custom_ingredients: "Existing manual ingredients",
+            default_bom: "DOSA-BOM",
+            custom_pos_item_variants: [],
+          },
+        });
+      }
+      if (method === "frappe.client.get_list") {
+        return Promise.resolve({ message: params?.filters?.name ? [{ name: "DOSA-BOM" }] : [] });
+      }
+      return (baseImpl as unknown as MockCallImpl)(method, params);
+    }));
+
+    const user = userEvent.setup();
+    render(<MenuPage />);
+    const row = (await screen.findByText("Dosa")).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button"));
+
+    const description = await screen.findByLabelText("Description");
+    expect(screen.getByLabelText("Allergens")).toHaveValue("Nuts");
+    expect(screen.queryByLabelText("Manual Ingredients")).not.toBeInTheDocument();
+    await user.clear(description);
+    await user.type(description, "Fresh dosa");
+    await user.clear(screen.getByLabelText("Allergens"));
+    await user.type(screen.getByLabelText("Allergens"), "Milk");
+    await user.click(screen.getByLabelText("Special Dish"));
+    await user.click(screen.getByRole("checkbox", { name: /Idli/ }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(savedDocs).toHaveLength(2));
+    const savedItem = savedDocs.find((doc) => doc.doctype === "Item");
+    const savedMenu = savedDocs.find((doc) => doc.name === "Menu-1");
+    expect(savedItem).toMatchObject({
+      description: "Fresh dosa",
+      custom_allergens: "Milk",
+      custom_ingredients: "Existing manual ingredients",
+      custom_pos_item_variants: [{ item: "ITEM-003" }],
+    });
+    expect(savedMenu?.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ item: "ITEM-001", special_dish: 1 })]),
+    );
+    MENU_DOCS["Menu-1"].items.pop();
   });
 });

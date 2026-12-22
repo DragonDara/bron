@@ -1,0 +1,31 @@
+# QR Menu Frontend
+
+The guest app is served by Frappe at `/menu/<slug>` and receives its sanitized
+public-menu payload in the server-rendered HTML. It makes no API calls and
+does not determine prices, restaurant scope, or publication state.
+
+The guest UI renders published Craft.js layout blocks through the shared,
+read-only `@ury/menu-blocks` package. Block references are resolved against
+the current allowlisted Frappe catalog, and active courses missing from an old
+snapshot are appended from that catalog. The package does not import Frappe
+clients or editor code.
+
+The build writes generated assets to `../ury/public/qr-menu/` and copies the
+HTML entry to `../ury/www/qr-menu.html`. Never hand-edit those outputs.
+
+## Languages
+
+Guest labels and content support `ru`, `kk`, and `en` through the
+`@ury/menu-blocks` i18n helpers. The initial locale is the guest's stored
+choice (`localStorage` key `ury.qrMenu.locale`, allowlisted), then the browser
+languages (`ru*` → ru, `kk*`/`kz*` → kk, `en*` or any other language → en),
+then an optional `restaurant.default_locale`, then `ru`. All three locales are
+always offered in the switcher because every UI label is translated; dish,
+variant, and course text without a published translation falls back to its
+source text. The app updates `<html lang>`; server-rendered meta/OG tags stay
+in the restaurant's default language (`ru`).
+
+Item titles open an accessible detail dialog with the item's public
+description, allergens, ingredients, price, image, and variants. Public
+restaurant services, delivery fee, and configured opening-hour windows are
+rendered from the sanitized boot payload.

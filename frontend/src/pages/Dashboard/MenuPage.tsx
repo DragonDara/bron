@@ -1,9 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBranchContext } from '../../context/BranchContext';
 import { useCurrency, withCurrencyLabel } from '../../context/CurrencyContext';
 import { Utensils, Search, Plus, LayoutGrid, List, Edit2, Check, X, Trash2 } from 'lucide-react';
-import { Card, Button, Badge, Input, Spinner, showToast, DataTable, type DataTableColumn } from '@ury/ui';
+import {
+  Card,
+  Button,
+  Badge,
+  Checkbox,
+  Input,
+  Spinner,
+  Textarea,
+  showToast,
+  DataTable,
+  type DataTableColumn,
+} from '@ury/ui';
 import { formatCurrency, call } from '@ury/core';
 import { dashboardService } from '../../services/dashboard';
 import SideDrawer from '../../components/layout/SideDrawer';
@@ -19,6 +30,7 @@ interface URYMenuRecord {
 
 interface MenuItemRecord {
   name?: string;
+  parent_menu?: string;
   item: string;
   item_name: string;
   course?: string;
@@ -33,6 +45,38 @@ interface MenuItemRow {
   item: string;
   item_name: string;
   price: number | '';
+  special_dish?: boolean;
+}
+
+interface ItemDocument {
+  doctype?: string;
+  name: string;
+  item_name?: string | null;
+  standard_rate?: number | null;
+  custom_course?: string | null;
+  image?: string | null;
+  description?: string | null;
+  custom_allergens?: string | null;
+  custom_ingredients?: string | null;
+  default_bom?: string | null;
+  custom_pos_item_variants?: Array<{ item?: string | null }> | null;
+}
+
+interface BOMRecord {
+  name: string;
+}
+
+interface URYMenuDocument {
+  items?: MenuItemRecord[];
+}
+
+type FrappeResponse<T> = T | { message: T };
+
+function unwrapFrappeMessage<T>(result: FrappeResponse<T>): T {
+  if (typeof result === 'object' && result !== null && 'message' in result) {
+    return (result as { message: T }).message;
+  }
+  return result as T;
 }
 
 type DrawerMode = 'none' | 'add-item' | 'edit-item' | 'add-menu' | 'add-course';
@@ -53,6 +97,9 @@ export const MenuPage: React.FC = () => {
 
   const [drawerMode, setDrawerMode] = useState<DrawerMode>('none');
   const [editingItem, setEditingItem] = useState<MenuItemRecord | null>(null);
+  const [loadingItemDetails, setLoadingItemDetails] = useState(false);
+  const [itemVariantOptions, setItemVariantOptions] = useState<MenuItemRecord[]>([]);
+  const itemDetailsRequest = useRef(0);
 
   // Saving state for three handlers
   const [savingItem, setSavingItem] = useState<boolean>(false);
@@ -71,6 +118,11 @@ export const MenuPage: React.FC = () => {
     course: '',
     image: '',
     image_name: '',
+    description: '',
+    allergens: '',
+    ingredients: '',
+    has_active_bom: false,
+    variant_items: [] as string[],
     new_course_name: '',
     is_adding_new_course: false,
     target_menu: '',
@@ -100,6 +152,7 @@ export const MenuPage: React.FC = () => {
     item: '',
     item_name: '',
     price: '',
+    special_dish: false,
   });
 
   const fetchMenus = async () => {
@@ -130,11 +183,16 @@ export const MenuPage: React.FC = () => {
       if (menuName === 'all') {
         const allMenuDocs = await Promise.all(
           menus.map((m) =>
-            call<any>('frappe.client.get', {
+            call<FrappeResponse<URYMenuDocument>>('frappe.client.get', {
               doctype: 'URY Menu',
               name: m.name,
             })
-              .then((res) => (res.message || res)?.items || [])
+              .then(res =>
+                (unwrapFrappeMessage(res).items || []).map(row => ({
+                  ...row,
+                  parent_menu: m.name,
+                })),
+              )
               .catch(() => [])
           )
         );
@@ -194,7 +252,10 @@ export const MenuPage: React.FC = () => {
   }, [selectedMenu, menus.length]);
 
   const openAddItemDrawer = () => {
+    itemDetailsRequest.current += 1;
     setEditingItem(null);
+    setLoadingItemDetails(false);
+    setItemVariantOptions([]);
     setPreviewImageUrl(null);
     setNewItem({
       item: '',
@@ -203,6 +264,11 @@ export const MenuPage: React.FC = () => {
       course: '',
       image: '',
       image_name: '',
+      description: '',
+      allergens: '',
+      ingredients: '',
+      has_active_bom: false,
+      variant_items: [],
       new_course_name: '',
       is_adding_new_course: false,
       target_menu: selectedMenu === 'all' ? (menus[0]?.name || '') : selectedMenu,
@@ -212,8 +278,12 @@ export const MenuPage: React.FC = () => {
     setDrawerMode('add-item');
   };
 
-  const openEditItemDrawer = (item: MenuItemRecord) => {
+  const openEditItemDrawer = async (item: MenuItemRecord) => {
+    const request = ++itemDetailsRequest.current;
+    const targetMenu =
+      item.parent_menu || (selectedMenu === 'all' ? (menus[0]?.name || '') : selectedMenu);
     setEditingItem(item);
+    setLoadingItemDetails(true);
     setPreviewImageUrl(null);
     const matchedItem = allItems.find(i => i.name === item.item);
     const initialImage = item.image || matchedItem?.image || '';
@@ -232,13 +302,99 @@ export const MenuPage: React.FC = () => {
       course: item.course || '',
       image: initialImage,
       image_name: initialImageName,
+      description: '',
+      allergens: '',
+      ingredients: '',
+      has_active_bom: false,
+      variant_items: [],
       new_course_name: '',
       is_adding_new_course: false,
-      target_menu: selectedMenu === 'all' ? (menus[0]?.name || '') : selectedMenu,
+      target_menu: targetMenu,
       special_dish: !!item.special_dish,
       disabled: !!item.disabled,
     });
     setDrawerMode('edit-item');
+
+    try {
+      const [itemResult, menuResult] = await Promise.all([
+        call<FrappeResponse<ItemDocument>>('frappe.client.get', {
+          doctype: 'Item',
+          name: item.item,
+        }),
+        call<FrappeResponse<URYMenuDocument>>('frappe.client.get', {
+          doctype: 'URY Menu',
+          name: targetMenu,
+        }),
+      ]);
+      if (request !== itemDetailsRequest.current) return;
+
+      const itemDoc = unwrapFrappeMessage(itemResult);
+      const menuDoc = unwrapFrappeMessage(menuResult);
+      const linkedBomRequest: Promise<FrappeResponse<BOMRecord[]>> = itemDoc.default_bom
+        ? call<FrappeResponse<BOMRecord[]>>('frappe.client.get_list', {
+            doctype: 'BOM',
+            filters: {
+              item: item.item,
+              is_active: 1,
+              docstatus: 1,
+              name: itemDoc.default_bom,
+            },
+            fields: ['name'],
+            limit_page_length: 1,
+          })
+        : Promise.resolve([]);
+      const [linkedBomResult, defaultBomResult] = await Promise.all([
+        linkedBomRequest,
+        call<FrappeResponse<BOMRecord[]>>('frappe.client.get_list', {
+          doctype: 'BOM',
+          filters: {
+            item: item.item,
+            is_active: 1,
+            is_default: 1,
+            docstatus: 1,
+          },
+          fields: ['name'],
+          limit_page_length: 1,
+        }),
+      ]);
+      if (request !== itemDetailsRequest.current) return;
+
+      const linkedBoms = unwrapFrappeMessage(linkedBomResult);
+      const defaultBoms = unwrapFrappeMessage(defaultBomResult);
+      const hasActiveBom = linkedBoms.length > 0 || defaultBoms.length > 0;
+      setItemVariantOptions(
+        (menuDoc.items || []).filter(
+          row => row.item && row.item !== item.item && !row.disabled,
+        ),
+      );
+      setNewItem(current => ({
+        ...current,
+        item_name: itemDoc.item_name || item.item_name || '',
+        rate: itemDoc.standard_rate?.toString() || item.rate?.toString() || '',
+        course: itemDoc.custom_course || item.course || '',
+        image: itemDoc.image || initialImage,
+        description: itemDoc.description || '',
+        allergens: itemDoc.custom_allergens || '',
+        ingredients: itemDoc.custom_ingredients || '',
+        has_active_bom: hasActiveBom,
+        variant_items: Array.from(
+          new Set(
+            (itemDoc.custom_pos_item_variants || [])
+              .map(variant => variant.item)
+              .filter((variant): variant is string => typeof variant === 'string'),
+          ),
+        ),
+      }));
+    } catch (err) {
+      if (request === itemDetailsRequest.current) {
+        console.error('Failed to load Item details', err);
+        showToast.error('Failed to load item details');
+        setDrawerMode('none');
+        setEditingItem(null);
+      }
+    } finally {
+      if (request === itemDetailsRequest.current) setLoadingItemDetails(false);
+    }
   };
 
   const handleAddItemSelect = (_id: string, value: string) => {
@@ -368,6 +524,10 @@ export const MenuPage: React.FC = () => {
   };
 
   const openAddMenuDrawer = () => {
+    itemDetailsRequest.current += 1;
+    setEditingItem(null);
+    setLoadingItemDetails(false);
+    setItemVariantOptions([]);
     setNewMenu({
       menu_name: '',
       branch: activeBranchId !== 'all' ? activeBranchId : '',
@@ -386,6 +546,10 @@ export const MenuPage: React.FC = () => {
   };
 
   const closeDrawer = () => {
+    if (drawerMode === 'edit-item') {
+      itemDetailsRequest.current += 1;
+      setLoadingItemDetails(false);
+    }
     setPreviewImageUrl(null);
     if (returnToAddItemFromCourse) {
       setReturnToAddItemFromCourse(false);
@@ -400,7 +564,7 @@ export const MenuPage: React.FC = () => {
 
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newItem.rate) return;
+    if (loadingItemDetails || !newItem.rate) return;
     if (creatingItemForRowIndex === null && !newItem.target_menu) return;
     if (!editingItem && creatingItemForRowIndex === null && !newItem.item) return;
     if ((editingItem || creatingItemForRowIndex !== null) && !newItem.item_name) return;
@@ -433,38 +597,47 @@ export const MenuPage: React.FC = () => {
       }
 
       if (editingItem) {
-        const res = await call<any>('frappe.client.get', { doctype: 'URY Menu', name: newItem.target_menu });
-        const menuDoc = res.message || res;
-        const rowIndex = menuDoc.items.findIndex((row: any) => row.name === editingItem.name);
+        const [itemResult, menuResult] = await Promise.all([
+          call<FrappeResponse<ItemDocument>>('frappe.client.get', {
+            doctype: 'Item',
+            name: editingItem.item,
+          }),
+          call<FrappeResponse<URYMenuDocument>>('frappe.client.get', {
+            doctype: 'URY Menu',
+            name: newItem.target_menu,
+          }),
+        ]);
+        const itemDoc = unwrapFrappeMessage(itemResult);
+        const menuDoc = unwrapFrappeMessage(menuResult);
+        const menuItems = menuDoc.items || [];
+        const rowIndex = menuItems.findIndex(row => row.name === editingItem.name);
         if (rowIndex === -1) {
           showToast.error(__('Could not find the item to update'));
           return;
         }
-        menuDoc.items[rowIndex].item_name = newItem.item_name;
-        menuDoc.items[rowIndex].rate = parseFloat(newItem.rate);
-        menuDoc.items[rowIndex].course = resolvedCourse;
-        menuDoc.items[rowIndex].image = sanitizedImage || undefined;
-        menuDoc.items[rowIndex].special_dish = newItem.special_dish ? 1 : 0;
-        menuDoc.items[rowIndex].disabled = newItem.disabled ? 1 : 0;
-        await call('frappe.client.save', { doc: menuDoc });
 
-        if (editingItem.item) {
-          try {
-            await call('frappe.client.set_value', {
-              doctype: 'Item',
-              name: editingItem.item,
-              fieldname: {
-                image: sanitizedImage,
-                custom_course: resolvedCourse,
-                standard_rate: parseFloat(newItem.rate),
-              },
-            });
-          } catch (err) {
-            console.error('Failed to update Item doc image', err);
-          }
+        itemDoc.item_name = newItem.item_name;
+        itemDoc.standard_rate = parseFloat(newItem.rate);
+        itemDoc.custom_course = resolvedCourse;
+        itemDoc.image = sanitizedImage;
+        itemDoc.description = newItem.description;
+        itemDoc.custom_allergens = newItem.allergens;
+        if (!newItem.has_active_bom) {
+          itemDoc.custom_ingredients = newItem.ingredients;
         }
+        itemDoc.custom_pos_item_variants = newItem.variant_items.map(item => ({ item }));
+        await call('frappe.client.save', { doc: itemDoc });
+
+        menuItems[rowIndex].item_name = newItem.item_name;
+        menuItems[rowIndex].rate = parseFloat(newItem.rate);
+        menuItems[rowIndex].course = resolvedCourse;
+        menuItems[rowIndex].image = sanitizedImage || undefined;
+        menuItems[rowIndex].special_dish = newItem.special_dish ? 1 : 0;
+        menuItems[rowIndex].disabled = newItem.disabled ? 1 : 0;
+        menuDoc.items = menuItems;
+        await call('frappe.client.save', { doc: menuDoc });
       } else if (creatingItemForRowIndex !== null) {
-        const insertRes = await call<any>('frappe.client.insert', {
+        const insertRes = await call<FrappeResponse<{ name: string; item_name?: string }>>('frappe.client.insert', {
           doc: {
             doctype: 'Item',
             item_code: newItem.item_name,
@@ -476,9 +649,12 @@ export const MenuPage: React.FC = () => {
             is_stock_item: 0,
             custom_course: resolvedCourse,
             image: sanitizedImage || undefined,
+            description: newItem.description,
+            custom_allergens: newItem.allergens,
+            custom_ingredients: newItem.ingredients,
           },
         });
-        const createdItem = insertRes.message || insertRes;
+        const createdItem = unwrapFrappeMessage(insertRes);
 
         await fetchAllItems();
 
@@ -488,6 +664,7 @@ export const MenuPage: React.FC = () => {
           item: createdItem.name,
           item_name: newItem.item_name,
           price: parseFloat(newItem.rate) || 0,
+          special_dish: newItem.special_dish,
         };
         setNewMenuRows(updatedRows);
 
@@ -558,6 +735,7 @@ export const MenuPage: React.FC = () => {
           item_name: row.item_name || (matchedItem ? matchedItem.item_name : ''),
           rate: parseFloat(row.price as any) || 0,
           course: matchedItem?.custom_course || undefined,
+          special_dish: row.special_dish ? 1 : 0,
         };
       });
 
@@ -965,6 +1143,12 @@ export const MenuPage: React.FC = () => {
         onClose={closeDrawer}
         title={drawerTitle}
       >
+        {loadingItemDetails ? (
+          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            Loading item details...
+          </div>
+        ) : (
         <form onSubmit={handleSaveItem} className="space-y-5 text-sm">
           {creatingItemForRowIndex === null && (
             <div>
@@ -974,6 +1158,7 @@ export const MenuPage: React.FC = () => {
                 value={newItem.target_menu}
                 onChange={(_, value) => setNewItem({ ...newItem, target_menu: value })}
                 options={menus.map(m => ({ value: m.name, label: m.menu_name || m.name }))}
+                disabled={Boolean(editingItem)}
               />
             </div>
           )}
@@ -1066,6 +1251,91 @@ export const MenuPage: React.FC = () => {
           </div>
           )}
 
+          <div>
+            <label htmlFor="item-description" className="mb-1.5 block font-semibold text-foreground">
+              Description
+            </label>
+            <Textarea
+              id="item-description"
+              value={newItem.description}
+              onChange={e => setNewItem({ ...newItem, description: e.target.value })}
+              rows={3}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="item-allergens" className="mb-1.5 block font-semibold text-foreground">
+              Allergens
+            </label>
+            <Textarea
+              id="item-allergens"
+              value={newItem.allergens}
+              onChange={e => setNewItem({ ...newItem, allergens: e.target.value })}
+              rows={2}
+            />
+          </div>
+
+          {!newItem.has_active_bom && (
+            <div>
+              <label htmlFor="item-ingredients" className="mb-1.5 block font-semibold text-foreground">
+                Manual Ingredients
+              </label>
+              <Textarea
+                id="item-ingredients"
+                value={newItem.ingredients}
+                onChange={e => setNewItem({ ...newItem, ingredients: e.target.value })}
+                rows={3}
+              />
+            </div>
+          )}
+
+          {editingItem && (
+            <div className="space-y-2">
+              <div>
+                <p className="font-semibold text-foreground">Variants</p>
+                <p className="text-xs text-muted-foreground">
+                  Select variant items already priced in this menu.
+                </p>
+              </div>
+              {itemVariantOptions.length > 0 ? (
+                <div className="space-y-2">
+                  {itemVariantOptions.map((variant, index) => (
+                    <label
+                      key={variant.item}
+                      htmlFor={`item-variant-${index}`}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={`item-variant-${index}`}
+                        checked={newItem.variant_items.includes(variant.item)}
+                        onChange={e => {
+                          const variantItems = new Set(newItem.variant_items);
+                          if (e.target.checked) {
+                            variantItems.add(variant.item);
+                          } else {
+                            variantItems.delete(variant.item);
+                          }
+                          setNewItem({
+                            ...newItem,
+                            variant_items: Array.from(variantItems),
+                          });
+                        }}
+                      />
+                      <span>{variant.item_name || variant.item}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatCurrency(variant.rate || 0)}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No other items are available in this menu.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Course field */}
           <div>
             <label className="block font-semibold text-foreground mb-1.5">{__('Course')}</label>
@@ -1127,11 +1397,12 @@ export const MenuPage: React.FC = () => {
 
           <div className="pt-6 flex justify-end gap-3 border-t mt-8 border-border">
             <Button type="button" variant="outline" onClick={closeDrawer} className="font-semibold" disabled={savingItem}>{__('Cancel')}</Button>
-            <Button type="submit" disabled={savingItem} className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-xs flex items-center gap-2">
+            <Button type="submit" disabled={savingItem || loadingItemDetails} className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-xs flex items-center gap-2">
               {editingItem ? __('Save Changes') : creatingItemForRowIndex !== null ? __('Create Item') : __('Add to Menu')}
             </Button>
           </div>
         </form>
+        )}
       </SideDrawer>
 
       {/* Add New Menu Drawer */}
@@ -1197,6 +1468,10 @@ export const MenuPage: React.FC = () => {
                         placeholder={__('Select Item...')}
                         onChange={(_, value) => {
                           if (value === 'CREATE_NEW_ITEM') {
+                            itemDetailsRequest.current += 1;
+                            setEditingItem(null);
+                            setLoadingItemDetails(false);
+                            setItemVariantOptions([]);
                             setCreatingItemForRowIndex(index);
                             setNewItem({
                               item: '',
@@ -1205,6 +1480,11 @@ export const MenuPage: React.FC = () => {
                               course: '',
                               image: '',
                               image_name: '',
+                              description: '',
+                              allergens: '',
+                              ingredients: '',
+                              has_active_bom: false,
+                              variant_items: [],
                               new_course_name: '',
                               is_adding_new_course: false,
                               target_menu: '',
@@ -1226,6 +1506,7 @@ export const MenuPage: React.FC = () => {
                               item: value,
                               item_name: selectedItem ? selectedItem.item_name : '',
                               price: selectedItem?.standard_rate || '',
+                              special_dish: false,
                             };
                             setNewMenuRows(updatedRows);
                           }

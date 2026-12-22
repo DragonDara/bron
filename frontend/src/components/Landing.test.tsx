@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const auth = vi.hoisted(() => ({ isLoading: false, isManager: false }));
+const auth = vi.hoisted(() => ({
+  isLoading: false,
+  isManager: false,
+  roles: [] as string[],
+}));
 vi.mock('../store/useAuth', () => ({ useAuth: () => auth }));
 vi.mock('../i18n', () => ({ __: (s: string) => s }));
 
@@ -14,6 +18,7 @@ const renderLanding = () =>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/dashboard" element={<div>manager dashboard</div>} />
+        <Route path="/public-menu" element={<div>public menu page</div>} />
         <Route path="/pos/dashboard" element={<div>pos dashboard</div>} />
       </Routes>
     </MemoryRouter>
@@ -22,6 +27,7 @@ const renderLanding = () =>
 describe('Landing while /ury/pos is blocked', () => {
   it('shows an access message to a non-manager instead of redirecting to POS', () => {
     auth.isManager = false;
+    auth.roles = [];
     renderLanding();
     expect(screen.getByText('You do not have access to this page.')).toBeInTheDocument();
     expect(screen.queryByText('pos dashboard')).toBeNull();
@@ -29,7 +35,15 @@ describe('Landing while /ury/pos is blocked', () => {
 
   it('still sends a manager to the dashboard', () => {
     auth.isManager = true;
+    auth.roles = [];
     renderLanding();
     expect(screen.getByText('manager dashboard')).toBeInTheDocument();
+  });
+
+  it('sends a dedicated public menu manager to the public menu page', () => {
+    auth.isManager = false;
+    auth.roles = ['URY Public Menu Manager'];
+    renderLanding();
+    expect(screen.getByText('public menu page')).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import TableLayoutView from "./TableLayoutView";
 vi.mock("@ury/core", () => ({
   formatInvoiceTime: (time: string) => new Date(time).toLocaleString(),
   call: vi.fn(),
+  resolveUryLanguage: () => "en",
 }));
 
 const mockTables = [

@@ -11,15 +11,16 @@ import { NoAccess } from './NoAccess';
  * non-manager (e.g. a cashier) the way `RoleGuard`'s "Access Denied" card
  * does. It only decides WHICH area of the app to send the user into —
  * `/dashboard` (manager-oriented `RoleGuard`-protected area) for
- * manager-ish roles per `useAuth`'s `isManager`, otherwise `/pos/dashboard`
- * for everyone else (cashier/waiter/captain, assumed POS-Profile-driven
- * access). It does NOT perform the real permission check for either area —
+ * manager-ish roles per `useAuth`'s `isManager`, `/public-menu` for the
+ * dedicated public-menu manager, otherwise `/pos/dashboard` for everyone
+ * else (cashier/waiter/captain, assumed POS-Profile-driven access). It does
+ * NOT perform the real permission check for any area —
  * `RoleGuard` still guards the manager routes and pos/'s own `AuthGuard`
  * still guards the POS routes; this component is purely a routing
  * convenience for whoever lands on "/" without a more specific URL.
  */
 export function Landing() {
-  const { isLoading, isManager } = useAuth();
+  const { isLoading, isManager, roles } = useAuth();
 
   if (isLoading) {
     return (
@@ -34,6 +35,10 @@ export function Landing() {
 
   if (isManager) {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  if (roles.includes('URY Public Menu Manager')) {
+    return <Navigate to="/public-menu" replace />;
   }
 
   // BLOCKED FOR NOW: non-managers (e.g. a cashier opening the URY app from /desk) used to be

@@ -1049,6 +1049,25 @@ def get_custom_fields():
 			},
 		],
 
+		"Item": [
+			{
+				"fieldname": "custom_allergens",
+				"fieldtype": "Small Text",
+				"label": "Allergens",
+				"description": "Shown to guests on the public QR menu.",
+				"insert_after": "description",
+				"translatable": 0,
+			},
+			{
+				"fieldname": "custom_ingredients",
+				"fieldtype": "Small Text",
+				"label": "Ingredients",
+				"description": "Public QR menu fallback, used only when the item has no active default BOM.",
+				"insert_after": "custom_allergens",
+				"translatable": 0,
+			},
+		],
+
     }
  
 def delete_custom_fields(custom_fields):

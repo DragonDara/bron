@@ -1,0 +1,62 @@
+import unittest
+
+from ury.ury.public_menu.importers.biztro_snapshot import convert_snapshot
+
+
+def _node(name, parent=None, nodes=None, **props):
+	return {"type": {"resolvedName": name}, "props": props, "parent": parent, "nodes": nodes or []}
+
+
+class TestConvertSnapshot(unittest.TestCase):
+	def setUp(self):
+		self.nodes = {
+			"ROOT": _node("ContainerBlock", nodes=["h", "c1", "c2", "i1", "s"]),
+			"h": _node("HeaderBlock", "ROOT", organization={"id": "o"}, location={"id": "l"}, color="x"),
+			"c1": _node("CategoryBlock", "ROOT", data={"id": "cat1", "name": "Old", "menuItems": [1]}),
+			"c2": _node("CategoryBlock", "ROOT", data={"id": "gone"}),
+			"i1": _node("ItemBlock", "ROOT", item={"id": "it1"}),
+			"s": _node("MenuSectionBlock", "ROOT", nodes=["c3"]),
+			"c3": _node("CategoryBlock", "s", data={"id": "cat2"}),
+		}
+		self.out, self.report = convert_snapshot(
+			self.nodes, {"cat1": "Salads", "cat2": "Soups"}, {"it1": "ITEM-1"}
+		)
+
+	def test_catalog_data_is_replaced_by_frappe_names(self):
+		self.assertEqual(self.out["c1"]["props"], {"course": "Salads"})
+		self.assertEqual(self.out["i1"]["props"], {"item_code": "ITEM-1"})
+		self.assertNotIn("organization", self.out["h"]["props"])
+		self.assertEqual(self.out["h"]["props"]["color"], "x")
+
+	def test_unknown_category_is_pruned(self):
+		self.assertNotIn("c2", self.out)
+		self.assertNotIn("c2", self.out["ROOT"]["nodes"])
+		self.assertEqual(self.report["pruned"], ["category gone"])
+
+	def test_menu_section_is_flattened_into_parent(self):
+		self.assertNotIn("s", self.out)
+		self.assertEqual(self.out["ROOT"]["nodes"], ["h", "c1", "i1", "c3"])
+		self.assertEqual(self.out["c3"]["parent"], "ROOT")
+		self.assertEqual(self.out["c3"]["props"], {"course": "Soups"})
+
+	def test_input_is_not_mutated(self):
+		self.assertIn("data", self.nodes["c1"]["props"])
+
+	def test_external_background_is_replaced_or_dropped(self):
+		nodes = {
+			"ROOT": _node("ContainerBlock", backgroundImage="https://r2media.example/bg?v=1"),
+		}
+		replaced, _ = convert_snapshot(nodes, {}, {}, background_image="/files/bg.jpg")
+		dropped, report = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(replaced["ROOT"]["props"]["backgroundImage"], "/files/bg.jpg")
+		self.assertEqual(dropped["ROOT"]["props"]["backgroundImage"], "none")
+		self.assertEqual(report["backgrounds_dropped"], 1)
+
+	def test_container_without_background_is_untouched(self):
+		nodes = {"ROOT": _node("ContainerBlock", backgroundImage="none", backgroundMode="none")}
+
+		out, report = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(out["ROOT"]["props"]["backgroundImage"], "none")
+		self.assertEqual(report["backgrounds_dropped"], 0)

@@ -1,0 +1,335 @@
+.restaurant-header {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0 1rem 1.5rem;
+  text-align: center;
+}
+
+.restaurant-hero {
+  position: relative;
+  width: calc(100% + 2rem);
+  margin: 0 -1rem -5.5rem;
+}
+
+.restaurant-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 35%,
+    var(--menu-color-surface, hsl(var(--background))) 95%
+  );
+}
+
+.restaurant-banner {
+  display: block;
+  width: 100%;
+  height: 16rem;
+  object-fit: cover;
+}
+
+.restaurant-logo {
+  position: relative;
+  z-index: 1;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.restaurant-heading {
+  position: relative;
+  z-index: 1;
+}
+
+.restaurant-heading h1,
+.restaurant-heading p {
+  margin: 0;
+}
+
+.restaurant-heading h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.restaurant-heading p {
+  margin-top: 0.25rem;
+  opacity: 0.75;
+}
+
+.restaurant-contact {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-style: normal;
+}
+
+.restaurant-contact a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.restaurant-information {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.restaurant-information h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.restaurant-services,
+.restaurant-opening-hours {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.restaurant-opening-hours li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.restaurant-information p {
+  margin: 0.25rem 0 0;
+}
+
+.menu-content {
+  display: grid;
+  gap: 2rem;
+  /* Lets the editor's device frame preview the same breakpoints as guests. */
+  container-type: inline-size;
+}
+
+.menu-layout {
+  display: grid;
+  gap: 2rem;
+  min-width: 0;
+  padding: 0 1rem;
+  border-radius: 1rem;
+}
+
+.menu-block-container {
+  display: grid;
+  gap: 2rem;
+}
+
+.menu-navigator,
+.restaurant-socials {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.menu-navigator a,
+.restaurant-socials a {
+  color: inherit;
+}
+
+.restaurant-socials a {
+  display: inline-flex;
+}
+
+.menu-custom-heading,
+.menu-custom-text {
+  white-space: pre-wrap;
+}
+
+.menu-search {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.menu-search > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.menu-course h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.course-cover {
+  width: 100%;
+  max-height: 14rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.menu-items {
+  display: grid;
+  gap: 1.25rem 1.5rem;
+}
+
+.menu-item {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.item-image {
+  width: 8rem;
+  height: 8rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.item-image-placeholder {
+  background: rgb(0 0 0 / 0.12);
+}
+
+.item-content h3,
+.item-content p {
+  margin: 0;
+}
+
+.item-content h3 {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.item-title-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.item-title-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.item-title-button:focus-visible,
+.menu-dialog-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.menu-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.menu-item-dialog {
+  position: relative;
+  width: min(100%, 36rem);
+  max-height: min(90vh, 52rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--menu-color-surface, white);
+  color: var(--menu-color-text, inherit);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.25);
+}
+
+.menu-item-dialog h2 {
+  margin: 0 2rem 0.75rem 0;
+  font-family: var(--menu-font-display, inherit);
+}
+
+.menu-item-dialog p {
+  margin: 0.5rem 0;
+}
+
+.menu-dialog-close {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--menu-color-surface, white);
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.menu-dialog-image {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.item-content > p {
+  margin-top: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.item-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.item-featured,
+.item-detail {
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.item-price {
+  font-weight: 500;
+}
+
+.item-variants {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-variants li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@container (min-width: 40rem) {
+  .menu-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (min-width: 40rem) {
+    .menu-items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

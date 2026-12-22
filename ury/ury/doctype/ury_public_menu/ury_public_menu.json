@@ -1,0 +1,171 @@
+{
+ "actions": [],
+ "autoname": "format:PUBMENU-{#####}",
+ "creation": "2026-12-15 18:00:00.000000",
+ "default_view": "List",
+ "doctype": "DocType",
+ "document_type": "Setup",
+ "engine": "InnoDB",
+ "field_order": [
+  "restaurant",
+  "title",
+  "status",
+  "column_break_1",
+  "snapshot_version",
+  "published_at",
+  "themes_section",
+  "font_theme",
+  "color_theme",
+  "column_break_2",
+  "published_font_theme",
+  "published_color_theme",
+  "published_font_theme_json",
+  "published_color_theme_json",
+  "layout_section",
+  "serial_data",
+  "published_data"
+ ],
+ "fields": [
+  {
+   "fieldname": "restaurant",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Restaurant",
+   "options": "URY Restaurant",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nPublished",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "2",
+   "description": "Layout snapshot format. Version 2 references Frappe item codes and course names.",
+   "fieldname": "snapshot_version",
+   "fieldtype": "Int",
+   "label": "Snapshot Version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_at",
+   "fieldtype": "Datetime",
+   "label": "Published At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "themes_section",
+   "fieldtype": "Section Break",
+   "label": "Themes"
+  },
+  {
+   "fieldname": "font_theme",
+   "fieldtype": "Data",
+   "label": "Font Theme"
+  },
+  {
+   "fieldname": "color_theme",
+   "fieldtype": "Data",
+   "label": "Color Theme"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "published_font_theme",
+   "fieldtype": "Data",
+   "label": "Published Font Theme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_color_theme",
+   "fieldtype": "Data",
+   "label": "Published Color Theme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_font_theme_json",
+   "fieldtype": "Long Text",
+   "label": "Published Font Theme Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_color_theme_json",
+   "fieldtype": "Long Text",
+   "label": "Published Color Theme Snapshot",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "layout_section",
+   "fieldtype": "Section Break",
+   "label": "Layout"
+  },
+  {
+   "description": "Draft layout snapshot (JSON). Layout only; the catalog is read live from the active URY Menu.",
+   "fieldname": "serial_data",
+   "fieldtype": "Long Text",
+   "label": "Draft Layout"
+  },
+  {
+   "fieldname": "published_data",
+   "fieldtype": "Long Text",
+   "label": "Published Layout",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-15 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "URY",
+ "name": "URY Public Menu",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "URY Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

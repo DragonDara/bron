@@ -22,10 +22,12 @@ ury/                          ← repo root
 ├── ury/                      ← Frappe app Python package (main backend)
 ├── packages/                 ← Shared frontend packages (Yarn workspaces)
 │   ├── core/                 ← @ury/core: Frappe client, auth/roles, storage, formatting, validation, QZ transport
-│   └── ui/                   ← @ury/ui: shared React components, theme.css, Tailwind preset
+│   ├── ui/                   ← @ury/ui: shared React components, theme.css, Tailwind preset
+│   └── menu-blocks/          ← @ury/menu-blocks: shared read-only public-menu snapshot renderer
 ├── pos/                      ← React 19 POS v2 + mobile captain UI, served at /pos
 ├── frontend/                 ← React 19 URY management/setup/reporting UI, served at /ury
 ├── self-order/               ← React 19 QR/tablet/kiosk ordering UI, served at /order
+├── qr-menu/                  ← React 19 public guest QR menu, served at /menu/<slug>
 ├── mosaic/                   ← Vue 3 KOT kitchen display app
 ├── urypos/                   ← Vue 3 POS v1 (legacy)
 ├── DEMO/                     ← Demo screenshots/assets
@@ -35,7 +37,7 @@ ury/                          ← repo root
 └── FEATURES.md / README.md   ← Human-readable product documentation
 ```
 
-Root `package.json` defines Yarn classic workspaces for `packages/*`, `pos`, `frontend`, and `self-order` with one root `yarn.lock` and hoisted `node_modules`. The Vue apps (`urypos/`, `mosaic/`) are not workspace members; they keep their own lockfiles and are installed by the root `postinstall` script. Shared packages are source-linked and compiled by the consuming React apps.
+Root `package.json` defines Yarn classic workspaces for `packages/*`, `pos`, `frontend`, `self-order`, `qr-menu`, and `serve`. The Vue apps (`urypos/`, `mosaic/`) are not workspace members; they keep their own lockfiles and are installed by the root `postinstall` script. Shared packages are source-linked and compiled by the consuming React apps.
 
 ---
 
@@ -180,6 +182,7 @@ Scheduler: `ury.ury.api.ury_kot_validation.kotValidationThread` runs every minut
 - `/pos` — React POS v2 and captain workflow; see `pos/ARCHITECTURE.md`.
 - `/ury` — React management/setup/reporting; see `frontend/ARCHITECTURE.md`.
 - `/order` — React QR/tablet/kiosk self-ordering; see `self-order/ARCHITECTURE.md`.
+- `/menu/<slug>` — public QR menu bootstrapped by Frappe; see `qr-menu/ARCHITECTURE.md`. The public subdomain edge route is separate deployment work.
 - `/mosaic/<production_unit>` — Vue KDS; see `mosaic/ARCHITECTURE.md`.
 - `/urypos` — legacy Vue POS v1.
 
@@ -207,6 +210,7 @@ All applications are served as Frappe web pages. Route rules in `ury/hooks.py` h
 | POS v2 | `pos/src/` | `ury/public/pos/`, `ury/www/pos.html` | `/pos` |
 | URY management | `frontend/src/` | `ury/public/ury/`, `ury/www/ury.html` | `/ury` |
 | Self ordering | `self-order/src/` | `ury/public/order/`, `ury/www/order.html` | `/order` |
+| Public QR menu | `qr-menu/src/` | `ury/public/qr-menu/`, `ury/www/qr-menu.html` | `/menu/<slug>` |
 | KDS | `mosaic/src/` | `ury/public/mosaic/`, `ury/www/mosaic.html` | `/mosaic/<unit>` |
 | POS v1 legacy | `urypos/src/` | `ury/public/urypos/`, `ury/www/urypos.html` | `/urypos` |
 
@@ -214,6 +218,7 @@ Shared React code:
 
 - `@ury/ui`: components, theme tokens, Tailwind preset. Consumers import from `@ury/ui`, not internal paths.
 - `@ury/core`: Frappe client, auth/role helpers, storage, validation, formatting, and QZ transport. Consumers import from the `@ury/core` barrel.
+- `@ury/menu-blocks`: read-only rendering of published public-menu layout blocks against the live Frappe catalog; it has no editor or network dependencies.
 
 Build commands:
 
@@ -222,13 +227,17 @@ yarn install
 yarn build
 yarn workspace @ury/core typecheck
 yarn workspace @ury/ui typecheck
+yarn workspace @ury/menu-blocks test
 yarn workspace pos lint
 yarn workspace frontend typecheck
+yarn workspace qr-menu typecheck
+yarn workspace qr-menu lint
+yarn workspace qr-menu build
 cd mosaic && yarn build
 cd urypos && yarn build
 ```
 
-The root build produces all five frontends. Run targeted builds during development; run `bench build --app ury` when the bench asset pipeline must be refreshed.
+The root build produces all frontend apps. Run targeted builds during development; run `bench build --app ury` when the bench asset pipeline must be refreshed.
 
 ---
 
@@ -240,9 +249,13 @@ The root build produces all five frontends. Run targeted builds during developme
 
 **Customer QR/kiosk/tablet ordering:** work in `self-order/`; read `self-order/ARCHITECTURE.md` and inspect `ury/ury/api/self_ordering.py`.
 
+**Guest QR menu:** work in `qr-menu/`; read `qr-menu/ARCHITECTURE.md`. The app uses the server-injected public payload and makes no guest RPC calls.
+
 **Shared Frappe client, auth/roles, storage, formatting, QZ transport:** work in `packages/core/`; read `packages/core/ARCHITECTURE.md`. Changes can affect all React apps.
 
 **Shared React components/theme/Tailwind:** work in `packages/ui/`; read `packages/ui/ARCHITECTURE.md`. Verify every affected React consumer.
+
+**Published QR menu blocks:** work in `packages/menu-blocks/`; read `packages/menu-blocks/ARCHITECTURE.md`. Keep rendering read-only and resolve block references against the live public catalog.
 
 **KDS behavior:** work in `mosaic/`; read `mosaic/ARCHITECTURE.md`.
 
@@ -256,7 +269,7 @@ The root build produces all five frontends. Run targeted builds during developme
 
 **Never:**
 
-- Hand-edit generated files under `ury/public/pos/`, `ury/public/ury/`, `ury/public/order/`, `ury/public/mosaic/`, `ury/public/urypos/`, or generated `ury/www/*.html`.
+- Hand-edit generated files under `ury/public/pos/`, `ury/public/ury/`, `ury/public/order/`, `ury/public/qr-menu/`, `ury/public/mosaic/`, `ury/public/urypos/`, or generated `ury/www/*.html`.
 - Put business logic in `ury/hooks.py` or `ury/www/*.py`.
 - Rename legacy API methods, stored values, routes, fieldnames, or realtime channels without a migration/compatibility plan.
 - Commit private keys, PINs, QR/session/device tokens, payment secrets, or production data.

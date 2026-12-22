@@ -1,0 +1,206 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { PublicMenuEditorPage } from './PublicMenuEditorPage';
+
+const { service, showToast } = vi.hoisted(() => ({
+  service: {
+    getEditorPayload: vi.fn(),
+    listMenus: vi.fn(),
+    saveDraft: vi.fn(),
+    saveTheme: vi.fn(),
+    deleteTheme: vi.fn(),
+    publishMenu: vi.fn(),
+  },
+  showToast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock('../../services/public-menu', () => ({
+  publicMenuService: service,
+}));
+
+vi.mock('@ury/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@ury/ui')>();
+  return { ...actual, showToast };
+});
+
+const editorResponse = {
+  menu: {
+    name: 'PUBLIC-MENU-1',
+    title: 'Lunch',
+    status: 'Draft' as const,
+    snapshot_version: 2,
+    font_theme: null,
+    color_theme: null,
+    modified: '2026-01-01 12:00:00',
+  },
+  payload: {
+    restaurant: {
+      name: 'Restaurant',
+      slug: 'restaurant',
+      description: null,
+      logo: null,
+      banner: null,
+      phone: null,
+      address: {},
+      currency: null,
+    },
+    layout: { title: 'Lunch', version: 2, nodes: {} },
+    catalog: { courses: [], items: [] },
+  },
+  themes: [],
+  public_url: null,
+};
+
+function renderEditor() {
+  return render(
+    <MemoryRouter initialEntries={['/public-menu/editor/PUBLIC-MENU-1']}>
+      <Routes>
+        <Route path="/public-menu/editor/:name" element={<PublicMenuEditorPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('PublicMenuEditorPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service.listMenus.mockResolvedValue([]);
+    service.getEditorPayload.mockResolvedValue(editorResponse);
+    service.saveTheme.mockResolvedValue({
+      id: 'FONT-THEME-1',
+      name: 'SERIF',
+      type: 'FONT',
+      editable: true,
+      value: { fontDisplay: 'Georgia', fontText: 'Arial' },
+    });
+    service.saveDraft.mockResolvedValue({
+      name: 'PUBLIC-MENU-1',
+      title: 'Lunch',
+      status: 'Draft',
+      modified: '2026-01-01 12:01:00',
+      is_active: false,
+    });
+    service.publishMenu.mockResolvedValue({
+      name: 'PUBLIC-MENU-1',
+      title: 'Lunch',
+      status: 'Published',
+      is_active: false,
+    });
+  });
+
+  it('saves the Craft snapshot before allowing explicit publish', async () => {
+    renderEditor();
+
+    expect(await screen.findByRole('heading', { name: 'Menu layout' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    });
+    const [menuName, serialData, fontTheme, colorTheme] =
+      service.saveDraft.mock.calls[0];
+    expect(menuName).toBe('PUBLIC-MENU-1');
+    expect(JSON.parse(serialData).ROOT).toBeDefined();
+    expect(fontTheme).toBeNull();
+    expect(colorTheme).toBeNull();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => {
+      expect(service.publishMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
+    });
+  });
+
+  it('creates a restaurant-scoped theme and marks the draft dirty', async () => {
+    renderEditor();
+
+    await screen.findByRole('heading', { name: 'Menu layout' });
+    fireEvent.click(screen.getByRole('button', { name: 'New font theme' }));
+    fireEvent.change(screen.getByLabelText('Theme name'), {
+      target: { value: 'SERIF' },
+    });
+    fireEvent.change(screen.getByLabelText('Heading font'), {
+      target: { value: 'Georgia' },
+    });
+    fireEvent.change(screen.getByLabelText('Body font'), {
+      target: { value: 'Arial' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save theme' }));
+
+    await waitFor(() => {
+      expect(service.saveTheme).toHaveBeenCalledWith('Restaurant', {
+        id: undefined,
+        name: 'SERIF',
+        type: 'FONT',
+        value: { fontDisplay: 'Georgia', fontText: 'Arial' },
+      });
+    });
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  });
+
+  it('undoes and redoes block insertion from the floating bar', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    expect(undo).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await waitFor(() => expect(undo).toBeEnabled());
+
+    fireEvent.click(undo);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    });
+    expect(redo).toBeEnabled();
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    });
+  });
+
+  it('switches the canvas between mobile and desktop frames', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+    const frame = screen.getByTestId('menu-device-frame');
+    expect(frame).toHaveAttribute('data-device', 'mobile');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desktop' }));
+    expect(frame).toHaveAttribute('data-device', 'desktop');
+    expect(screen.getByRole('button', { name: 'Desktop' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('shows selected block settings in the right design panel', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+    const design = screen.getByRole('complementary', { name: 'Design' });
+    expect(within(design).getByText('Select a component to edit.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+
+    const settings = await within(design).findByRole('region', {
+      name: 'Block settings',
+    });
+    expect(within(settings).getByLabelText('Text')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Menu content' })).queryByRole(
+        'region',
+        { name: 'Block settings' },
+      ),
+    ).not.toBeInTheDocument();
+  });
+});

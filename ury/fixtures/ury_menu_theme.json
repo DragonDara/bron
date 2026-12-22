@@ -1,0 +1,740 @@
+[
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-01-DEFAULT",
+    "theme_name": "DEFAULT",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Inter\",\"fontText\":\"Inter\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-02-MONACO",
+    "theme_name": "MONACO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"DM Serif Display\",\"fontText\":\"DM Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-03-PORTLAND",
+    "theme_name": "PORTLAND",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Quicksand\",\"fontText\":\"Quicksand\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-04-BERLIN",
+    "theme_name": "BERLIN",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Work Sans\",\"fontText\":\"Merriweather\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-05-AMSTERDAM",
+    "theme_name": "AMSTERDAM",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Playfair Display\",\"fontText\":\"Lato\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-06-GAZA",
+    "theme_name": "GAZA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Yeseva One\",\"fontText\":\"Josefin Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-07-OSLO",
+    "theme_name": "OSLO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Raleway\",\"fontText\":\"Libre Baskerville\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-08-ROMA",
+    "theme_name": "ROMA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Cinzel\",\"fontText\":\"Fauna One\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-09-PARIS",
+    "theme_name": "PARIS",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Poiret One\",\"fontText\":\"Montserrat\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-10-KIEV",
+    "theme_name": "KIEV",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Montserrat\",\"fontText\":\"Open Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-11-TUCSON",
+    "theme_name": "TUCSON",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Outfit\",\"fontText\":\"Outfit\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-12-CHICAGO",
+    "theme_name": "CHICAGO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Oswald\",\"fontText\":\"Merriweather\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-13-ORLANDO",
+    "theme_name": "ORLANDO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Bubblegum Sans\",\"fontText\":\"Open Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-14-MADRID",
+    "theme_name": "MADRID",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Bungee\",\"fontText\":\"Outfit\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-15-FLORENCIA",
+    "theme_name": "FLORENCIA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Caveat\",\"fontText\":\"Lato\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-16-LISBOA",
+    "theme_name": "LISBOA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Pacifico\",\"fontText\":\"Quicksand\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-17-MILAN",
+    "theme_name": "MILAN",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Orelega One\",\"fontText\":\"Merriweather\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-18-ALAMO",
+    "theme_name": "ALAMO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Rye\",\"fontText\":\"Lora\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-19-SACRAMENTO",
+    "theme_name": "SACRAMENTO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Dancing Script\",\"fontText\":\"Playfair Display\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-20-MICHIGAN",
+    "theme_name": "MICHIGAN",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Arvo\",\"fontText\":\"Montserrat\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-21-GOTHAM",
+    "theme_name": "GOTHAM",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Satisfy\",\"fontText\":\"Open Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-22-AUSTIN",
+    "theme_name": "AUSTIN",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Unica One\",\"fontText\":\"Crimson Text\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-23-SEATTLE",
+    "theme_name": "SEATTLE",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Mulish\",\"fontText\":\"Space Mono\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-24-OAKLAND",
+    "theme_name": "OAKLAND",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Teko\",\"fontText\":\"Montserrat\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-25-ATLANTICO",
+    "theme_name": "ATLANTICO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Goldman\",\"fontText\":\"Source Sans 3\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-26-NOMADA",
+    "theme_name": "NOMADA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Unbounded\",\"fontText\":\"Space Grotesk\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-27-BOSQUE",
+    "theme_name": "BOSQUE",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Cormorant Garamond\",\"fontText\":\"Spectral\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-28-LUMEN",
+    "theme_name": "LUMEN",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Kaushan Script\",\"fontText\":\"Manrope\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-29-COSTA",
+    "theme_name": "COSTA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Rufina\",\"fontText\":\"Cabin\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-30-DESIERTO",
+    "theme_name": "DESIERTO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Alegreya SC\",\"fontText\":\"IBM Plex Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-31-VERANO",
+    "theme_name": "VERANO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Bebas Neue\",\"fontText\":\"Assistant\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-32-POLAR",
+    "theme_name": "POLAR",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Righteous\",\"fontText\":\"Fira Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-33-ALDEA",
+    "theme_name": "ALDEA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Aleo\",\"fontText\":\"Poppins\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-34-LAGO",
+    "theme_name": "LAGO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Koulen\",\"fontText\":\"Noto Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-35-RIO",
+    "theme_name": "RIO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Julius Sans One\",\"fontText\":\"Krub\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-36-VIENNA",
+    "theme_name": "VIENNA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Abril Fatface\",\"fontText\":\"Lora\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-37-ROCKET",
+    "theme_name": "ROCKET",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Fredoka\",\"fontText\":\"Nunito\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-38-SOHO",
+    "theme_name": "SOHO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Syne\",\"fontText\":\"DM Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-39-NAPA",
+    "theme_name": "NAPA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Playfair Display SC\",\"fontText\":\"Source Serif 4\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-40-OAXACA",
+    "theme_name": "OAXACA",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Archivo Black\",\"fontText\":\"Source Sans 3\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-41-LYON",
+    "theme_name": "LYON",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Fraunces\",\"fontText\":\"Commissioner\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-42-TOKIO",
+    "theme_name": "TOKIO",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Noto Serif Display\",\"fontText\":\"Plus Jakarta Sans\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-FONT-43-MEMPHIS",
+    "theme_name": "MEMPHIS",
+    "restaurant": null,
+    "theme_type": "FONT",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"fontDisplay\":\"Alfa Slab One\",\"fontText\":\"Bitter\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-01-DEFAULT",
+    "theme_name": "Default",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#ffffff\",\"brandColor\":\"#131313\",\"accentColor\":\"#424242\",\"textColor\":\"#131313\",\"mutedColor\":\"#636363\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-02-TERRA",
+    "theme_name": "Terra",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fff8f6\",\"brandColor\":\"#231917\",\"accentColor\":\"#8f4c38\",\"textColor\":\"#231917\",\"mutedColor\":\"#6f5600\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-03-TERRA-OSCURO",
+    "theme_name": "Terra oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#271d1b\",\"brandColor\":\"#f1dfda\",\"accentColor\":\"#ffb5a0\",\"textColor\":\"#f1dfda\",\"mutedColor\":\"#f5e1a7\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-04-FLORA",
+    "theme_name": "Flora",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#f9faef\",\"brandColor\":\"#1a1c16\",\"accentColor\":\"#4c662b\",\"textColor\":\"#1a1c16\",\"mutedColor\":\"#006c65\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-05-FLORA-OSCURO",
+    "theme_name": "Flora oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#1e201a\",\"brandColor\":\"#e2e3d8\",\"accentColor\":\"#b1d18a\",\"textColor\":\"#e2e3d8\",\"mutedColor\":\"#bcece7\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-06-AZURE",
+    "theme_name": "Azure",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#f9f9ff\",\"brandColor\":\"#191c20\",\"accentColor\":\"#415f91\",\"textColor\":\"#191c20\",\"mutedColor\":\"#6a327a\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-07-AZURE-OSCURO",
+    "theme_name": "Azure oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#1d2024\",\"brandColor\":\"#dedee4\",\"accentColor\":\"#aac7ff\",\"textColor\":\"#dedee4\",\"mutedColor\":\"#fad8fd\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-08-HELIOS",
+    "theme_name": "Helios",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fff9ee\",\"brandColor\":\"#1e1b13\",\"accentColor\":\"#6d5e0f\",\"textColor\":\"#1e1b13\",\"mutedColor\":\"#365944\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-09-HELIOS-OSCURO",
+    "theme_name": "Helios oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#222017\",\"brandColor\":\"#e8e2d4\",\"accentColor\":\"#dbc66e\",\"textColor\":\"#e8e2d4\",\"mutedColor\":\"#bce3c6\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-10-FUEGO",
+    "theme_name": "Fuego",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fffaf5\",\"brandColor\":\"#1a0a00\",\"accentColor\":\"#ff6b00\",\"textColor\":\"#1a0a00\",\"mutedColor\":\"#994d1a\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-11-FUEGO-OSCURO",
+    "theme_name": "Fuego oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#0d0906\",\"brandColor\":\"#fff5eb\",\"accentColor\":\"#ff8c00\",\"textColor\":\"#fff5eb\",\"mutedColor\":\"#ffb366\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-12-CARMESI",
+    "theme_name": "Carmesí",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fff5f5\",\"brandColor\":\"#2d0a0a\",\"accentColor\":\"#dc2626\",\"textColor\":\"#2d0a0a\",\"mutedColor\":\"#991b1b\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-13-CARMESI-OSCURO",
+    "theme_name": "Carmesi oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#1a0505\",\"brandColor\":\"#fef2f2\",\"accentColor\":\"#ef4444\",\"textColor\":\"#fef2f2\",\"mutedColor\":\"#fca5a5\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-14-OCEANO",
+    "theme_name": "Océano",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#f0fdfa\",\"brandColor\":\"#042f2e\",\"accentColor\":\"#0d9488\",\"textColor\":\"#042f2e\",\"mutedColor\":\"#115e59\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-15-OCEANO-OSCURO",
+    "theme_name": "Oceano oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#021716\",\"brandColor\":\"#f0fdfa\",\"accentColor\":\"#2dd4bf\",\"textColor\":\"#f0fdfa\",\"mutedColor\":\"#5eead4\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-16-NEON",
+    "theme_name": "Neon",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fafafa\",\"brandColor\":\"#0a0a0a\",\"accentColor\":\"#a855f7\",\"textColor\":\"#0a0a0a\",\"mutedColor\":\"#7c3aed\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-17-NEON-OSCURO",
+    "theme_name": "Neon oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#09090b\",\"brandColor\":\"#fafafa\",\"accentColor\":\"#c084fc\",\"textColor\":\"#fafafa\",\"mutedColor\":\"#e879f9\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-18-ESMERALDA",
+    "theme_name": "Esmeralda",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#ecfdf5\",\"brandColor\":\"#022c22\",\"accentColor\":\"#059669\",\"textColor\":\"#022c22\",\"mutedColor\":\"#047857\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-19-ESMERALDA-OSCURO",
+    "theme_name": "Esmeralda oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#021a14\",\"brandColor\":\"#ecfdf5\",\"accentColor\":\"#34d399\",\"textColor\":\"#ecfdf5\",\"mutedColor\":\"#6ee7b7\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-20-MOSTAZA",
+    "theme_name": "Mostaza",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fefce8\",\"brandColor\":\"#1c1a00\",\"accentColor\":\"#ca8a04\",\"textColor\":\"#1c1a00\",\"mutedColor\":\"#a16207\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-21-MOSTAZA-OSCURO",
+    "theme_name": "Mostaza oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#0f0e00\",\"brandColor\":\"#fefce8\",\"accentColor\":\"#facc15\",\"textColor\":\"#fefce8\",\"mutedColor\":\"#fde047\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-22-RUBI",
+    "theme_name": "Rubí",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fff1f2\",\"brandColor\":\"#1f0506\",\"accentColor\":\"#e11d48\",\"textColor\":\"#1f0506\",\"mutedColor\":\"#be123c\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-23-RUBI-OSCURO",
+    "theme_name": "Rubi oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#120304\",\"brandColor\":\"#fff1f2\",\"accentColor\":\"#fb7185\",\"textColor\":\"#fff1f2\",\"mutedColor\":\"#fda4af\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-24-COBALTO",
+    "theme_name": "Cobalto",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#eff6ff\",\"brandColor\":\"#0c1929\",\"accentColor\":\"#2563eb\",\"textColor\":\"#0c1929\",\"mutedColor\":\"#1d4ed8\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-25-COBALTO-OSCURO",
+    "theme_name": "Cobalto oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#030712\",\"brandColor\":\"#f8fafc\",\"accentColor\":\"#3b82f6\",\"textColor\":\"#f8fafc\",\"mutedColor\":\"#60a5fa\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-26-CITRICO",
+    "theme_name": "Cítrico",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fefffe\",\"brandColor\":\"#132a00\",\"accentColor\":\"#65a30d\",\"textColor\":\"#132a00\",\"mutedColor\":\"#4d7c0f\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-27-CITRICO-OSCURO",
+    "theme_name": "Citrico oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#0a1500\",\"brandColor\":\"#f7fee7\",\"accentColor\":\"#84cc16\",\"textColor\":\"#f7fee7\",\"mutedColor\":\"#a3e635\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-28-MAGENTA",
+    "theme_name": "Magenta",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fdf4ff\",\"brandColor\":\"#270033\",\"accentColor\":\"#d946ef\",\"textColor\":\"#270033\",\"mutedColor\":\"#a21caf\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-29-MAGENTA-OSCURO",
+    "theme_name": "Magenta oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#120016\",\"brandColor\":\"#fdf4ff\",\"accentColor\":\"#e879f9\",\"textColor\":\"#fdf4ff\",\"mutedColor\":\"#f0abfc\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-30-CACAO",
+    "theme_name": "Cacao",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fdf8f3\",\"brandColor\":\"#2c1810\",\"accentColor\":\"#8b5a3c\",\"textColor\":\"#2c1810\",\"mutedColor\":\"#6b4c3b\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-31-CACAO-OSCURO",
+    "theme_name": "Cacao oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#1a110c\",\"brandColor\":\"#f0e4d8\",\"accentColor\":\"#c68b59\",\"textColor\":\"#f0e4d8\",\"mutedColor\":\"#d4a574\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-32-NOIR",
+    "theme_name": "Noir",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fafaf8\",\"brandColor\":\"#0a0a0a\",\"accentColor\":\"#b8860b\",\"textColor\":\"#0a0a0a\",\"mutedColor\":\"#6b6b6b\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-33-NOIR-OSCURO",
+    "theme_name": "Noir oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#0a0a0a\",\"brandColor\":\"#f5f5f0\",\"accentColor\":\"#d4a843\",\"textColor\":\"#f5f5f0\",\"mutedColor\":\"#c9b458\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-34-PASTEL",
+    "theme_name": "Pastel",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#fef7f5\",\"brandColor\":\"#3d2020\",\"accentColor\":\"#d4848a\",\"textColor\":\"#3d2020\",\"mutedColor\":\"#a66e72\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-35-PASTEL-OSCURO",
+    "theme_name": "Pastel oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#1f1216\",\"brandColor\":\"#f5e0e4\",\"accentColor\":\"#e8a0a8\",\"textColor\":\"#f5e0e4\",\"mutedColor\":\"#d4b0b8\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-36-CARBON",
+    "theme_name": "Carbon",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#f7f5f2\",\"brandColor\":\"#1c1917\",\"accentColor\":\"#c2710c\",\"textColor\":\"#1c1917\",\"mutedColor\":\"#78716c\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-37-CARBON-OSCURO",
+    "theme_name": "Carbon oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#131210\",\"brandColor\":\"#f5f2ed\",\"accentColor\":\"#e09422\",\"textColor\":\"#f5f2ed\",\"mutedColor\":\"#d4a86a\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-38-OLIVA",
+    "theme_name": "Oliva",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#f8f6f0\",\"brandColor\":\"#1a2118\",\"accentColor\":\"#5c7a3a\",\"textColor\":\"#1a2118\",\"mutedColor\":\"#7a8a5c\"}"
+  },
+  {
+    "doctype": "URY Menu Theme",
+    "name": "URY-PRESET-COLOR-39-OLIVA-OSCURO",
+    "theme_name": "Oliva oscuro",
+    "restaurant": null,
+    "theme_type": "COLOR",
+    "scope": "GLOBAL_PRESET",
+    "theme_json": "{\"surfaceColor\":\"#141a12\",\"brandColor\":\"#ede8dc\",\"accentColor\":\"#9ab060\",\"textColor\":\"#ede8dc\",\"mutedColor\":\"#b8c488\"}"
+  }
+]

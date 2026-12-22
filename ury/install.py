@@ -28,14 +28,17 @@ def ensure_role_permissions():
 	Long-lived dev benches never showed this: they installed URY before these
 	patches existed, so `bench migrate` ran them for real.
 
-	Re-running both patch bodies here (they are idempotent) gives a fresh
-	install the same permission state a migrated one has.
+	Re-running the patch bodies here (they are idempotent) gives a fresh
+	install the same permission state a migrated one has, including the
+	dedicated public-menu role.
 	"""
 	from ury.patches.v2_0 import default_permissions
 	from ury.patches.v3_26 import grant_item_yield_standard_permlevel
+	from ury.patches.v3_35 import add_public_menu_manager_role
 
 	default_permissions.execute()
 	grant_item_yield_standard_permlevel.execute()
+	add_public_menu_manager_role.execute()
 	frappe.db.commit()
 
 
