@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PublicMenuPage } from './PublicMenuPage';
@@ -43,7 +43,12 @@ vi.mock('@ury/ui', async (importOriginal) => {
 });
 
 describe('PublicMenuPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
+    localStorage.clear();
     vi.clearAllMocks();
     service.listRestaurants.mockResolvedValue([
       {
@@ -113,5 +118,47 @@ describe('PublicMenuPage', () => {
       expect(service.createMenu).toHaveBeenCalledWith('Restaurant 1', 'Dinner');
       expect(showToast.success).toHaveBeenCalledWith('Public menu created.');
     });
+  });
+
+  it('localizes menu actions and confirmation copy in Russian', async () => {
+    localStorage.setItem('ury_language', 'ru');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'QR Menu' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Профиль QR Menu' }),
+    ).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('Новое меню'), {
+      target: { value: 'Ужин' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
+
+    await waitFor(() => {
+      expect(service.createMenu).toHaveBeenCalledWith('Restaurant 1', 'Ужин');
+      expect(showToast.success).toHaveBeenCalledWith('QR-меню создано.');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить «Lunch»' }));
+    expect(confirm).toHaveBeenCalledWith(
+      'Удалить «Lunch»? Это действие нельзя отменить.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Создать копию «Lunch»' }));
+    await waitFor(() => {
+      expect(service.duplicateMenu).toHaveBeenCalledWith(
+        'PUBLIC-MENU-1',
+        'Lunch (копия)',
+      );
+      expect(showToast.success).toHaveBeenCalledWith('Копия QR-меню создана.');
+    });
+    confirm.mockRestore();
   });
 });

@@ -50,7 +50,9 @@ export function PublicMenuPage() {
       );
     } catch (error) {
       if (request === restaurantRequest.current) {
-        setRestaurantError(errorMessage(error, 'Failed to load restaurants.'));
+        setRestaurantError(
+          errorMessage(error, translate('Failed to load restaurants.')),
+        );
       }
     } finally {
       if (request === restaurantRequest.current) setRestaurantLoading(false);
@@ -74,7 +76,7 @@ export function PublicMenuPage() {
       if (request === menuRequest.current) setMenus(results);
     } catch (error) {
       if (request === menuRequest.current) {
-        setMenusError(errorMessage(error, 'Failed to load public menus.'));
+        setMenusError(errorMessage(error, translate('Failed to load public menus.')));
       }
     } finally {
       if (request === menuRequest.current) setMenusLoading(false);
@@ -95,7 +97,7 @@ export function PublicMenuPage() {
       setMenus(updatedMenus);
       setMenusError('');
     } catch (error) {
-      setMenusError(errorMessage(error, 'Failed to refresh public menus.'));
+      setMenusError(errorMessage(error, translate('Failed to refresh public menus.')));
     }
   };
 
@@ -109,9 +111,9 @@ export function PublicMenuPage() {
       await publicMenuService.createMenu(selectedRestaurant, title);
       setNewTitle('');
       await refreshMenus();
-      showToast.success('Public menu created.');
+      showToast.success(translate('Public menu created.'));
     } catch (error) {
-      showToast.error(errorMessage(error, 'Failed to create public menu.'));
+      showToast.error(errorMessage(error, translate('Failed to create public menu.')));
     } finally {
       setCreating(false);
     }
@@ -126,10 +128,10 @@ export function PublicMenuPage() {
     try {
       await action();
       await refreshMenus();
-      showToast.success(successMessage);
+      showToast.success(translate(successMessage));
       return true;
     } catch (error) {
-      showToast.error(errorMessage(error, 'Failed to update public menu.'));
+      showToast.error(errorMessage(error, translate('Failed to update public menu.')));
       return false;
     } finally {
       setPendingMenu('');
@@ -139,7 +141,7 @@ export function PublicMenuPage() {
   const handleRename = async (menu: PublicMenuRecord) => {
     const title = editingTitle.trim();
     if (!title) {
-      showToast.error('Menu title is required.');
+      showToast.error(translate('Menu title is required.'));
       return;
     }
 
@@ -157,12 +159,24 @@ export function PublicMenuPage() {
   const handleDuplicate = (menu: PublicMenuRecord) =>
     runMenuAction(
       menu,
-      () => publicMenuService.duplicateMenu(menu.name, `${menu.title} (copy)`),
+      () =>
+        publicMenuService.duplicateMenu(
+          menu.name,
+          translate('{{title}} (copy)', { title: menu.title }),
+        ),
       'Public menu duplicated.',
     );
 
   const handleDelete = (menu: PublicMenuRecord) => {
-    if (!window.confirm(`Delete "${menu.title}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        translate('Delete "{{title}}"? This cannot be undone.', {
+          title: menu.title,
+        }),
+      )
+    ) {
+      return;
+    }
     return runMenuAction(
       menu,
       () => publicMenuService.deleteMenu(menu.name),
@@ -182,9 +196,11 @@ export function PublicMenuPage() {
     <div className="space-y-6">
       <PageToolbar className="justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Public QR menus</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            {translate('Public QR menus')}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage menu drafts and choose which published menu is live.
+            {translate('Manage menu drafts and choose which published menu is live.')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -219,7 +235,7 @@ export function PublicMenuPage() {
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-2">
             <label htmlFor="public-menu-restaurant" className="text-sm font-medium">
-              Restaurant
+              {translate('Restaurant')}
             </label>
             {restaurantLoading ? (
               <Spinner />
@@ -228,7 +244,7 @@ export function PublicMenuPage() {
                 id="public-menu-restaurant"
                 value={selectedRestaurant}
                 options={restaurantOptions}
-                placeholder="Select a restaurant"
+                placeholder={translate('Select a restaurant')}
                 strict
                 disabled={restaurants.length === 0}
                 onChange={(_, value) => setSelectedRestaurant(value)}
@@ -241,7 +257,7 @@ export function PublicMenuPage() {
             )}
             {!restaurantLoading && !restaurantError && restaurants.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No manageable restaurants are available for this branch.
+                {translate('No manageable restaurants are available for this branch.')}
               </p>
             )}
           </div>
@@ -249,13 +265,13 @@ export function PublicMenuPage() {
           <form onSubmit={handleCreate} className="flex items-end gap-2">
             <div className="min-w-0 flex-1 space-y-2">
               <label htmlFor="new-public-menu-title" className="text-sm font-medium">
-                New menu
+                {translate('New menu')}
               </label>
               <Input
                 id="new-public-menu-title"
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
-                placeholder="Menu title"
+                placeholder={translate('Menu title')}
                 maxLength={140}
                 disabled={!selectedRestaurant || creating}
               />
@@ -265,7 +281,7 @@ export function PublicMenuPage() {
               disabled={!selectedRestaurant || !newTitle.trim() || creating}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Create
+              {translate('Create')}
             </Button>
           </form>
         </div>
@@ -273,19 +289,23 @@ export function PublicMenuPage() {
 
       {selectedRestaurantRecord && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>Public URL status:</span>
+          <span>{translate('Public URL status:')}</span>
           <Badge variant={selectedRestaurantRecord.public_menu_enabled ? 'success' : 'secondary'}>
-            {selectedRestaurantRecord.public_menu_enabled ? 'Enabled' : 'Disabled'}
+            {translate(selectedRestaurantRecord.public_menu_enabled ? 'Enabled' : 'Disabled')}
           </Badge>
           {selectedRestaurantRecord.public_slug && (
-            <span>Slug: {selectedRestaurantRecord.public_slug}</span>
+            <span>
+              {translate('Slug: {{slug}}', {
+                slug: selectedRestaurantRecord.public_slug,
+              })}
+            </span>
           )}
         </div>
       )}
 
       <section aria-labelledby="public-menu-list-heading" className="space-y-3">
         <h2 id="public-menu-list-heading" className="text-lg font-semibold">
-          Menus
+          {translate('Menus')}
         </h2>
         {menusLoading ? (
           <div className="flex justify-center py-8">
@@ -297,7 +317,7 @@ export function PublicMenuPage() {
           </p>
         ) : menus.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">
-            No public menus yet. Create a menu to start a draft.
+            {translate('No public menus yet. Create a menu to start a draft.')}
           </Card>
         ) : (
           <div className="space-y-3">
@@ -310,7 +330,9 @@ export function PublicMenuPage() {
                     {isEditing ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <Input
-                          aria-label={`New title for ${menu.title}`}
+                          aria-label={translate('New title for {{title}}', {
+                            title: menu.title,
+                          })}
                           value={editingTitle}
                           onChange={(event) => setEditingTitle(event.target.value)}
                           maxLength={140}
@@ -322,7 +344,7 @@ export function PublicMenuPage() {
                           disabled={isPending || !editingTitle.trim()}
                           onClick={() => void handleRename(menu)}
                         >
-                          Save
+                          {translate('Save')}
                         </Button>
                         <Button
                           size="sm"
@@ -333,21 +355,27 @@ export function PublicMenuPage() {
                             setEditingTitle('');
                           }}
                         >
-                          Cancel
+                          {translate('Cancel')}
                         </Button>
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-medium text-foreground">{menu.title}</h3>
                         <Badge variant={menu.status === 'Published' ? 'success' : 'secondary'}>
-                          {menu.status}
+                          {translate(menu.status)}
                         </Badge>
-                        {menu.is_active && <Badge variant="outline">Active</Badge>}
+                        {menu.is_active && (
+                          <Badge variant="outline">{translate('Active')}</Badge>
+                        )}
                       </div>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {menu.name}
-                      {menu.published_at ? ` · Published ${menu.published_at}` : ''}
+                      {menu.published_at
+                        ? ` · ${translate('Published {{value}}', {
+                            value: menu.published_at,
+                          })}`
+                        : ''}
                     </p>
                   </div>
 
@@ -373,20 +401,24 @@ export function PublicMenuPage() {
                           setEditingMenu(menu.name);
                           setEditingTitle(menu.title);
                         }}
-                        aria-label={`Rename ${menu.title}`}
+                        aria-label={translate('Rename {{title}}', {
+                          title: menu.title,
+                        })}
                       >
                         <Pencil className="mr-1.5 h-4 w-4" />
-                        Rename
+                        {translate('Rename')}
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={isPending}
                         onClick={() => void handleDuplicate(menu)}
-                        aria-label={`Duplicate ${menu.title}`}
+                        aria-label={translate('Duplicate {{title}}', {
+                          title: menu.title,
+                        })}
                       >
                         <Copy className="mr-1.5 h-4 w-4" />
-                        Duplicate
+                        {translate('Duplicate')}
                       </Button>
                       {menu.status === 'Published' ? (
                         <>
@@ -403,7 +435,7 @@ export function PublicMenuPage() {
                                 )
                               }
                             >
-                              Set active
+                              {translate('Set active')}
                             </Button>
                           )}
                           <Button
@@ -418,7 +450,7 @@ export function PublicMenuPage() {
                               )
                             }
                           >
-                            Unpublish
+                            {translate('Unpublish')}
                           </Button>
                         </>
                       ) : (
@@ -434,7 +466,7 @@ export function PublicMenuPage() {
                             )
                           }
                         >
-                          Publish
+                          {translate('Publish')}
                         </Button>
                       )}
                       <Button
@@ -442,10 +474,12 @@ export function PublicMenuPage() {
                         variant="outline"
                         disabled={isPending || menu.is_active}
                         onClick={() => void handleDelete(menu)}
-                        aria-label={`Delete ${menu.title}`}
+                        aria-label={translate('Delete {{title}}', {
+                          title: menu.title,
+                        })}
                       >
                         <Trash2 className="mr-1.5 h-4 w-4" />
-                        Delete
+                        {translate('Delete')}
                       </Button>
                     </div>
                   )}

@@ -130,6 +130,7 @@ describe('Russian catalog', () => {
     const { rerender } = render(
       <div>
         <h1>Sales Plan</h1>
+        <p>Public Menus</p>
         <input aria-label="Requested quantity" placeholder="Search menu items..." defaultValue="My item" />
         <select aria-label="Policy" defaultValue="Plan Controlled">
           <option value="Plan Controlled">Plan Controlled</option>
@@ -139,6 +140,7 @@ describe('Russian catalog', () => {
     );
     await act(async () => { await Promise.resolve(); });
     expect(screen.getByRole('heading')).toHaveTextContent('План продаж');
+    expect(screen.getByText('QR Menu')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Поиск позиций меню…')).toHaveValue('My item');
     expect(screen.getByRole('combobox')).toHaveValue('Plan Controlled');
     expect(screen.getByRole('option')).toHaveTextContent('По плану');
