@@ -111,8 +111,16 @@ def list_public_menus(restaurant):
 		fields=["name", "title", "status", "published_at", "modified"],
 		order_by="modified desc",
 	)
+	with_layout = set(
+		frappe.get_list(
+			"URY Public Menu",
+			filters={"restaurant": restaurant_doc.name},
+			or_filters={"serial_data": ["is", "set"], "published_data": ["is", "set"]},
+			pluck="name",
+		)
+	)
 	active_menu = restaurant_doc.active_public_menu
-	return [_serialize_menu(menu, active_menu) for menu in menus]
+	return [{**_serialize_menu(menu, active_menu), "has_layout": menu.name in with_layout} for menu in menus]
 
 
 @frappe.whitelist()
@@ -296,14 +304,22 @@ def delete_public_menu(name):
 @frappe.whitelist(methods=["POST"])
 def publish_public_menu(name):
 	menu, restaurant = _get_menu(name, "write")
-	_parse_layout(menu.serial_data)
+	# Imported menus may carry only a published snapshot; the editor shows it as the draft.
+	layout_source = menu.serial_data or menu.published_data
+	if not layout_source:
+		frappe.throw(
+			_("Open the menu editor and save a layout before publishing."),
+			frappe.ValidationError,
+		)
+	_parse_layout(layout_source)
 	if cint(menu.snapshot_version) != SNAPSHOT_VERSION:
 		frappe.throw(_("This public menu snapshot version is not supported."), frappe.ValidationError)
 	font_theme = _validate_theme_selection(menu.font_theme, "FONT", restaurant.name)
 	color_theme = _validate_theme_selection(menu.color_theme, "COLOR", restaurant.name)
 	themes = get_public_menu_theme_values(font_theme, color_theme, restaurant.name)
 
-	menu.published_data = menu.serial_data
+	menu.serial_data = layout_source
+	menu.published_data = layout_source
 	menu.status = "Published"
 	menu.published_at = now_datetime()
 	menu.font_theme = font_theme
@@ -658,4 +674,5 @@ def _serialize_menu(menu, active_menu):
 		"published_at": menu.get("published_at"),
 		"modified": menu.get("modified"),
 		"is_active": menu.name == active_menu,
+		"has_layout": bool(menu.get("serial_data") or menu.get("published_data")),
 	}

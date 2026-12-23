@@ -222,8 +222,30 @@ class TestPublicMenuAdmin(FrappeTestCase):
 
 	def test_publishing_requires_a_non_empty_object_snapshot(self):
 		created = public_menu_admin.create_public_menu(self.restaurant.name, "Empty layout")
-		with self.assertRaises(frappe.ValidationError):
+		self.assertFalse(created["has_layout"])
+		listed = {row["name"]: row for row in public_menu_admin.list_public_menus(self.restaurant.name)}
+		self.assertFalse(listed[created["name"]]["has_layout"])
+		with self.assertRaisesRegex(frappe.ValidationError, "save a layout before publishing"):
 			public_menu_admin.publish_public_menu(created["name"])
+
+	def test_publishing_falls_back_to_imported_published_snapshot(self):
+		created = public_menu_admin.create_public_menu(self.restaurant.name, "Imported")
+		layout = json.dumps({"ROOT": {"type": {"resolvedName": "ContainerBlock"}}})
+		frappe.db.set_value(
+			"URY Public Menu",
+			created["name"],
+			{"serial_data": None, "published_data": layout},
+		)
+
+		listed = {row["name"]: row for row in public_menu_admin.list_public_menus(self.restaurant.name)}
+		self.assertTrue(listed[created["name"]]["has_layout"])
+		published = public_menu_admin.publish_public_menu(created["name"])
+
+		self.assertEqual(published["status"], "Published")
+		self.assertEqual(
+			frappe.db.get_value("URY Public Menu", created["name"], "serial_data"),
+			layout,
+		)
 
 	def test_editor_payload_contains_live_catalog_and_draft_layout(self):
 		created = public_menu_admin.create_public_menu(self.restaurant.name, "Editor menu")

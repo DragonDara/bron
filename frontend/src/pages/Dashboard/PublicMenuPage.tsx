@@ -457,7 +457,12 @@ export function PublicMenuPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={isPending}
+                          disabled={isPending || menu.has_layout === false}
+                          title={
+                            menu.has_layout === false
+                              ? translate('Open the menu editor and save a layout before publishing.')
+                              : undefined
+                          }
                           onClick={() =>
                             void runMenuAction(
                               menu,

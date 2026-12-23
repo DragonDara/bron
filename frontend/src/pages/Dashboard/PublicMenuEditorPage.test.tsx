@@ -155,18 +155,30 @@ describe('PublicMenuEditorPage', () => {
     expect(undo).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     await waitFor(() => expect(undo).toBeEnabled());
 
     fireEvent.click(undo);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+      expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
     });
     expect(redo).toBeEnabled();
 
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    });
+  });
+
+  it('requires saving a layout before a new menu can be published', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     });
   });
 

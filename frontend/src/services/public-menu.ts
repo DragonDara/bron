@@ -117,6 +117,7 @@ export interface PublicMenuRecord {
   published_at?: string | null;
   modified?: string;
   is_active: boolean;
+  has_layout?: boolean;
 }
 
 export interface PublicMenuEditorResponse {
