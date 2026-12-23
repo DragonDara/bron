@@ -7,7 +7,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from ury.ury.public_menu.importers.biztro_bundle import import_biztro_bundle
+from ury.ury.public_menu.importers.biztro_bundle import (
+	import_biztro_bundle,
+	import_biztro_item_photos,
+)
 from ury.ury.tests.factories import make_branch, make_item
 
 PNG = bytes.fromhex(
@@ -29,6 +32,7 @@ class TestImportBiztroBundle(FrappeTestCase):
 		self.addCleanup(self.tmp.cleanup)
 
 		branch = make_branch(branch=f"BZ-{self.suffix}")
+		self.branch = branch
 		room = frappe.get_doc(
 			{"doctype": "URY Room", "name": f"BZ-ROOM-{self.suffix}", "branch": branch.name, "room_type": "AC"}
 		).insert(ignore_permissions=True, ignore_mandatory=True)
@@ -197,3 +201,65 @@ class TestImportBiztroBundle(FrappeTestCase):
 		report = self._run(dry_run=0)
 
 		self.assertEqual(report["skipped_locales"], {"de": 1})
+
+	def _photo_fixture(self):
+		plain = make_item(
+			item_code=f"BZ-PLAIN-{self.suffix}", item_name=f"Ёжик  в ТУМАНЕ {self.suffix}", is_stock_item=0
+		)
+		framed = make_item(
+			item_code=f"BZ-FRAMED-{self.suffix}", item_name=f"Tea {self.suffix}", is_stock_item=0
+		)
+		frappe.db.set_value("Item", framed.name, "image", "/files/existing.png")
+		menu = frappe.get_doc(
+			{
+				"doctype": "URY Menu",
+				"name": f"BZ-MENU-{self.suffix}",
+				"branch": self.branch.name,
+				"items": [{"item": plain.name, "rate": 5}, {"item": framed.name, "rate": 3}],
+			}
+		).insert(ignore_permissions=True, ignore_mandatory=True)
+		frappe.db.set_value("URY Restaurant", self.restaurant.name, "active_menu", menu.name)
+
+		photo_key = "orgs/o1/items/i3/image"
+		os.makedirs(os.path.dirname(os.path.join(self.media_dir, *photo_key.split("/"))))
+		with open(os.path.join(self.media_dir, *photo_key.split("/")), "wb") as handle:
+			handle.write(PNG)
+		self.bundle["mediaAssets"] += [
+			{"id": "a3", "storageKey": photo_key, "contentType": "image/png"},
+			{"id": "a4", "storageKey": "orgs/o1/items/i4/image", "contentType": "image/png"},
+			{"id": "a5", "storageKey": "orgs/o1/items/i5/image", "contentType": "image/png"},
+		]
+		self.bundle["items"] += [
+			{"id": "i3", "name": f"ежик в тумане {self.suffix}", "imageAssetId": "a3"},
+			{"id": "i4", "name": f"Tea {self.suffix}", "imageAssetId": "a4"},
+			{"id": "i5", "name": f"Unknown {self.suffix}", "imageAssetId": "a5"},
+		]
+		with open(self.bundle_path, "w", encoding="utf-8") as handle:
+			json.dump(self.bundle, handle)
+		return plain, framed
+
+	def test_item_photos_dry_run_only_reports(self):
+		self._photo_fixture()
+
+		report = import_biztro_item_photos(
+			self.bundle_path, self.restaurant.name, dry_run=1, media_dir=self.media_dir
+		)
+
+		self.assertTrue(report["dry_run"])
+		self.assertEqual(report["photos"]["matched"], 1)
+		self.assertEqual(report["images"], {"downloaded": 0, "failed": 0, "pending": 1})
+
+	def test_item_photos_fill_only_matching_items_without_image(self):
+		plain, framed = self._photo_fixture()
+
+		report = import_biztro_item_photos(
+			self.bundle_path, self.restaurant.name, dry_run=0, media_dir=self.media_dir
+		)
+
+		self.assertEqual(report["photos"]["matched"], 1)
+		self.assertEqual(report["photos"]["already_set"], 1)
+		self.assertEqual(report["photos"]["unmatched"], [f"Unknown {self.suffix}"])
+		self.assertEqual(report["images"]["downloaded"], 1)
+		self.assertTrue(frappe.db.get_value("Item", plain.name, "image").startswith("/files/"))
+		self.assertEqual(frappe.db.get_value("Item", framed.name, "image"), "/files/existing.png")
+		self.assertFalse(frappe.db.exists("Item", f"Unknown {self.suffix}"))
