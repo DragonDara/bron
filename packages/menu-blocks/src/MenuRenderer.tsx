@@ -15,7 +15,7 @@ import {
   type MenuLocale,
 } from './i18n'
 import { AllergenList } from './Allergens'
-import { menuPatternUrl } from './backgrounds'
+import { menuPatternUrl, menuPhoto } from './backgrounds'
 import { normalizeMenuDescription, normalizeMenuLabel } from './casing'
 import { FeaturedCarousel } from './FeaturedCarousel'
 import { collectMenuFonts, useMenuFonts } from './fonts'
@@ -949,7 +949,8 @@ export function menuContainerStyle(
 /** An uploaded page photo stays behind the menu while the guest scrolls. */
 export function MenuBackdrop({ props }: { props: Record<string, unknown> }) {
   const context = useContext(RenderContext)
-  const image = safeBackgroundImage(props.backgroundImage)
+  const photo = menuPhoto(props.backgroundImage)
+  const image = photo?.url ?? safeBackgroundImage(props.backgroundImage)
   if (!image) return null
 
   const themeColors = asRecord(context?.payload.layout.themes?.color?.value)
@@ -963,7 +964,10 @@ export function MenuBackdrop({ props }: { props: Record<string, unknown> }) {
             ? 'menu-backdrop-image menu-backdrop-dark'
             : 'menu-backdrop-image menu-backdrop-light'
         }
-        style={{ backgroundImage: `url(${JSON.stringify(image)})` }}
+        style={{
+          backgroundImage: `url(${JSON.stringify(image)})`,
+          backgroundPosition: photo?.position,
+        }}
       />
     </div>
   )
