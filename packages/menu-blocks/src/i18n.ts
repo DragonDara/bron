@@ -18,7 +18,6 @@ const INTL_LOCALES: Record<MenuLocale, string> = {
 const RU_MESSAGES = {
   restaurantMenu: 'Меню ресторана',
   featured: 'Рекомендуем',
-  otherSection: 'Другое',
   allergens: 'Аллергены: {value}',
   ingredients: 'Состав: {value}',
   socialLinks: 'Социальные сети',
@@ -58,7 +57,6 @@ export const MENU_MESSAGES: Record<
   kk: {
     restaurantMenu: 'Мейрамхана мәзірі',
     featured: 'Ұсынамыз',
-    otherSection: 'Басқа',
     allergens: 'Аллергендер: {value}',
     ingredients: 'Құрамы: {value}',
     socialLinks: 'Әлеуметтік желілер',
@@ -90,7 +88,6 @@ export const MENU_MESSAGES: Record<
   en: {
     restaurantMenu: 'Restaurant menu',
     featured: 'Recommended',
-    otherSection: 'Other',
     allergens: 'Allergens: {value}',
     ingredients: 'Ingredients: {value}',
     socialLinks: 'Social media',
