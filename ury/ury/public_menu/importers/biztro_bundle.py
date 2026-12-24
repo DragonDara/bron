@@ -496,12 +496,21 @@ class _BundleImporter:
 
 		for menu in self.bundle["menus"]:
 			background = self._menu_background_url(menu)
+			section_covers = self._section_cover_urls()
 			draft, draft_report = convert_snapshot(
-				menu.get("serialJson"), categories, items, background_image=background
+				menu.get("serialJson"),
+				categories,
+				items,
+				background_image=background,
+				section_covers=section_covers,
 			)
 			published, published_report = (
 				convert_snapshot(
-					menu["publishedJson"], categories, items, background_image=background
+					menu["publishedJson"],
+					categories,
+					items,
+					background_image=background,
+					section_covers=section_covers,
 				)
 				if menu.get("publishedJson")
 				else (None, {"pruned": [], "backgrounds_dropped": 0})
@@ -546,6 +555,22 @@ class _BundleImporter:
 		if not self.options.media_base_url:
 			return None
 		return f"{self.options.media_base_url}/{storage_key.lstrip('/')}"
+
+	def _section_cover_urls(self):
+		"""Frappe URLs of Biztro menu section covers, keyed by section id."""
+		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
+		covers = {}
+		for section in self.bundle.get("sections") or []:
+			asset = assets.get(section.get("coverImageAssetId"))
+			if not asset:
+				continue
+			if not self.options.fetch_images:
+				self.report["images"]["pending"] += 1
+				continue
+			file_url = self._store_image("URY Restaurant", self.restaurant.name, asset)
+			if file_url:
+				covers[section["id"]] = file_url
+		return covers
 
 	def _menu_background_url(self, menu):
 		"""Frappe URL of the menu's background image, downloading it when allowed."""

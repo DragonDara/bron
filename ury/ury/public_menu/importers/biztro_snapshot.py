@@ -10,14 +10,22 @@ import copy
 SNAPSHOT_VERSION = 2
 
 
-def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, background_image=None):
+def convert_snapshot(
+	nodes,
+	course_names_by_category_id,
+	item_codes_by_item_id,
+	background_image=None,
+	section_covers=None,
+):
 	"""Return (v2 nodes, report). `nodes` is not mutated.
 
-	`background_image` is the Frappe URL of the migrated menu background. Biztro
-	storage URLs are never kept, since that storage is deleted after cutover.
+	`background_image` and `section_covers` (by Biztro section id) are Frappe URLs of
+	migrated images. Biztro storage URLs are never kept, since that storage is
+	deleted after cutover.
 	"""
 	nodes = copy.deepcopy(nodes or {})
-	report = {"pruned": [], "sections_flattened": 0, "backgrounds_dropped": 0}
+	report = {"pruned": [], "backgrounds_dropped": 0}
+	section_covers = section_covers or {}
 
 	for key in list(nodes):
 		node = nodes.get(key)
@@ -57,8 +65,11 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 			props.pop("item", None)
 			props["item_code"] = item_code
 		elif name == "MenuSectionBlock":
-			_flatten(nodes, key)
-			report["sections_flattened"] += 1
+			data = props.get("data") or {}
+			node["props"] = {
+				"title": data.get("name") or "",
+				"coverImage": section_covers.get(data.get("id")),
+			}
 
 	_drop_missing_children(nodes)
 	return nodes, report
@@ -90,18 +101,3 @@ def _prune(nodes, key, report, reason):
 		if current:
 			stack.extend(current.get("nodes", []))
 	report["pruned"].append(reason)
-
-
-def _flatten(nodes, key):
-	"""Replace a MenuSectionBlock by its children in the same parent."""
-	node = nodes[key]
-	parent = nodes.get(node.get("parent"))
-	children = node.get("nodes", [])
-	if parent:
-		siblings = parent.get("nodes", [])
-		index = siblings.index(key) if key in siblings else len(siblings)
-		parent["nodes"] = siblings[:index] + children + siblings[index + 1 :]
-		for child in children:
-			if child in nodes:
-				nodes[child]["parent"] = node.get("parent")
-	del nodes[key]

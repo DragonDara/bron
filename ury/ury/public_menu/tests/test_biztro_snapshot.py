@@ -33,11 +33,18 @@ class TestConvertSnapshot(unittest.TestCase):
 		self.assertNotIn("c2", self.out["ROOT"]["nodes"])
 		self.assertEqual(self.report["pruned"], ["category gone"])
 
-	def test_menu_section_is_flattened_into_parent(self):
-		self.assertNotIn("s", self.out)
-		self.assertEqual(self.out["ROOT"]["nodes"], ["h", "c1", "i1", "c3"])
-		self.assertEqual(self.out["c3"]["parent"], "ROOT")
-		self.assertEqual(self.out["c3"]["props"], {"course": "Soups"})
+	def test_menu_section_keeps_its_title_and_migrated_cover(self):
+		nodes = {
+			"ROOT": _node("ContainerBlock", nodes=["s"]),
+			"s": _node("MenuSectionBlock", "ROOT", nodes=["c"], data={"id": "sec", "name": "Bar"}),
+			"c": _node("CategoryBlock", "s", data={"id": "cat"}),
+		}
+
+		out, _ = convert_snapshot(nodes, {"cat": "Drinks"}, {}, section_covers={"sec": "/files/bar.jpg"})
+
+		self.assertEqual(out["s"]["props"], {"title": "Bar", "coverImage": "/files/bar.jpg"})
+		self.assertEqual(out["s"]["nodes"], ["c"])
+		self.assertEqual(out["c"]["props"], {"course": "Drinks"})
 
 	def test_input_is_not_mutated(self):
 		self.assertIn("data", self.nodes["c1"]["props"])
