@@ -23,7 +23,6 @@ import {
 import { type ReactNode, useCallback, useState } from 'react'
 import { Button, cn } from '@ury/ui'
 import { blockLabel, isRecord, useEditorPayload } from './editor-context'
-import { PanelHeading } from './EditorSidebar'
 
 const LAYER_ICONS: Record<string, LucideIcon> = {
   ContainerBlock: LayoutTemplate,
@@ -41,11 +40,9 @@ const LAYER_ICONS: Record<string, LucideIcon> = {
 
 export function LayersPanel() {
   return (
-    <section aria-label="Layers" data-tour="layers" className="space-y-2">
-      <PanelHeading title="Layers" hint="Drag layers to reorder blocks." />
-      <div className="rounded-md border border-border bg-background py-1 text-sm">
-        <Layers expandRootOnLoad renderLayer={EditorLayer} />
-      </div>
+    <section aria-label="Layers" data-tour="layers" className="-mx-3 border-t border-border pt-2 text-sm">
+      <h2 className="sr-only">Layers</h2>
+      <Layers expandRootOnLoad renderLayer={EditorLayer} />
     </section>
   )
 }
