@@ -1,18 +1,17 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
 import {
-  CircleHelp,
+  Clipboard,
   ClipboardPaste,
   Lock,
+  LockOpen,
   Monitor,
-  Paintbrush,
   Redo2,
-  Smartphone,
+  TabletSmartphone,
   Undo2,
-  Unlock,
   type LucideIcon,
 } from 'lucide-react'
 import { useContext, useEffect } from 'react'
-import { Button, cn } from '@ury/ui'
+import { Button } from '@ury/ui'
 import { isRecord, StyleClipboardContext } from './editor-context'
 import { styleProps } from './style-options'
 
@@ -29,11 +28,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export function FloatingBar({
   device,
   onDeviceChange,
-  onHelp,
 }: {
   device: EditorDevice
   onDeviceChange: (device: EditorDevice) => void
-  onHelp: () => void
 }) {
   const clipboard = useContext(StyleClipboardContext)
   const { actions, canUndo, canRedo, enabled, selected } = useEditor(
@@ -100,25 +97,18 @@ export function FloatingBar({
       role="toolbar"
       aria-label="Editor tools"
       data-tour="toolbar"
-      className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border bg-card p-1 text-card-foreground shadow-lg"
+      className="pointer-events-auto flex h-12 min-w-[200px] items-center justify-between rounded-full bg-foreground px-1 text-background shadow-lg"
     >
       <BarButton icon={Undo2} label="Undo" shortcut="Control+Z" disabled={!enabled || !canUndo} onClick={undo} />
       <BarButton icon={Redo2} label="Redo" shortcut="Control+Shift+Z Control+Y" disabled={!enabled || !canRedo} onClick={redo} />
       <Divider />
       <BarButton
-        icon={Smartphone}
-        label="Mobile"
-        pressed={device === 'mobile'}
-        onClick={() => onDeviceChange('mobile')}
-      />
-      <BarButton
-        icon={Monitor}
-        label="Desktop"
-        pressed={device === 'desktop'}
-        onClick={() => onDeviceChange('desktop')}
+        icon={device === 'mobile' ? Monitor : TabletSmartphone}
+        label={device === 'mobile' ? 'Switch to desktop' : 'Switch to mobile'}
+        onClick={() => onDeviceChange(device === 'mobile' ? 'desktop' : 'mobile')}
       />
       <Divider />
-      <BarButton icon={Paintbrush} label="Copy style" disabled={!enabled || !selected} onClick={copy} />
+      <BarButton icon={Clipboard} label="Copy style" disabled={!enabled || !selected} onClick={copy} />
       <BarButton
         icon={ClipboardPaste}
         label="Paste style"
@@ -127,18 +117,17 @@ export function FloatingBar({
       />
       <Divider />
       <BarButton
-        icon={enabled ? Unlock : Lock}
+        icon={enabled ? LockOpen : Lock}
         label={enabled ? 'Lock editing' : 'Unlock editing'}
         pressed={!enabled}
         onClick={toggleLock}
       />
-      <BarButton icon={CircleHelp} label="Show tour" onClick={onHelp} />
     </div>
   )
 }
 
 function Divider() {
-  return <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
+  return <span aria-hidden className="mx-1 h-6 w-px bg-background/30" />
 }
 
 function BarButton({
@@ -161,7 +150,7 @@ function BarButton({
       type="button"
       size="icon"
       variant="ghost"
-      className={cn('size-8 rounded-full', pressed && 'bg-muted text-primary')}
+      className="size-10 rounded-full text-background hover:bg-background/15 hover:text-background disabled:opacity-40"
       title={label}
       aria-label={label}
       aria-keyshortcuts={shortcut}

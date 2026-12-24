@@ -401,12 +401,10 @@ describe('PublicMenuEditorPage', () => {
     const frame = screen.getByTestId('menu-device-frame');
     expect(frame).toHaveAttribute('data-device', 'mobile');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Desktop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to desktop' }));
     expect(frame).toHaveAttribute('data-device', 'desktop');
-    expect(screen.getByRole('button', { name: 'Desktop' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to mobile' }));
+    expect(frame).toHaveAttribute('data-device', 'mobile');
   });
 
   it('shows selected block settings in the right design panel', async () => {

@@ -55,6 +55,8 @@ export interface MenuEditorTopBarControls {
   /** Resolves to false when the draft could not be saved. */
   save: () => Promise<boolean>
   saving: boolean
+  /** Opens the editor tour from the page's help button. */
+  showTour: () => void
 }
 
 export interface MenuEditorProps {
@@ -257,10 +259,6 @@ function EditorWorkspace({
     font: fontValue,
     color: colorValue,
   })
-  const controls: MenuEditorTopBarControls = {
-    save: () => saveRef.current(),
-    saving: isSaving,
-  }
   const [copiedStyle, setCopiedStyle] = useState<Record<string, unknown> | null>(null)
   const clipboard = useMemo(
     () => ({ copied: copiedStyle, copy: setCopiedStyle }),
@@ -275,6 +273,11 @@ function EditorWorkspace({
     setTourOpen(false)
     if (tourStorageKey) window.localStorage.setItem(tourStorageKey, 'done')
   }, [tourStorageKey])
+  const controls: MenuEditorTopBarControls = {
+    save: () => saveRef.current(),
+    saving: isSaving,
+    showTour: () => setTourOpen(true),
+  }
 
   return (
     <StyleClipboardContext.Provider value={clipboard}>
@@ -346,12 +349,8 @@ function EditorWorkspace({
               themeStyles={themeStyles}
             />
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-            <FloatingBar
-              device={device}
-              onDeviceChange={setDevice}
-              onHelp={() => setTourOpen(true)}
-            />
+          <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center">
+            <FloatingBar device={device} onDeviceChange={setDevice} />
           </div>
         </section>
         <PanelResizer
