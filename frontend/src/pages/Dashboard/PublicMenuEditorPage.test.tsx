@@ -163,7 +163,11 @@ describe('PublicMenuEditorPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Elements' })).getByRole('button', {
+        name: 'Text',
+      }),
+    );
     await act(async () => {
       finishSave({ name: 'PUBLIC-MENU-1', title: 'Lunch', status: 'Draft' });
     });
