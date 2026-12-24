@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@ury/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@ury/core')>()),
+vi.mock('@ury/core', () => ({
   call: { get: vi.fn(), post: vi.fn() },
   storage: { setItem: vi.fn(), getItem: vi.fn() },
   getCurrencyCode: () => '',
@@ -123,8 +122,8 @@ describe('pos-store default customer', () => {
   it('resetOrderState returns to the default for the default order type', () => {
     usePOSStore.getState().setSelectedCustomer(PICKED);
     usePOSStore.getState().resetOrderState();
-    // DEFAULT_ORDER_TYPE is Dine In, which has no map entry: the profile default applies.
-    expect(usePOSStore.getState().selectedCustomer).toEqual(REGULAR);
+    // DEFAULT_ORDER_TYPE is Take Away
+    expect(usePOSStore.getState().selectedCustomer).toEqual(WALK_IN);
     expect(usePOSStore.getState().customerSource).toBe('auto');
   });
 

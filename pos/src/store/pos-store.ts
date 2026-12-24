@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { getCurrencyCode, getCurrencySymbol, setCurrency, resolveDefaultCustomer } from '@ury/core';
+import { getCurrencyCode, getCurrencySymbol, setCurrency } from '@ury/core';
 import { getRestaurantMenu, getAggregatorMenu, MenuItem as APIMenuItem } from '../lib/menu-api';
 import { getCurrencyInfo, PosProfileCombined, getCombinedPosProfile } from '../lib/pos-profile-api';
 import { getMenuCourses } from '../lib/menu-course-api';
@@ -135,7 +135,6 @@ interface POSState {
   selectedRoom: string | null;
   searchQuery: string;
   selectedCustomer: Customer | null;
-  customerSource: CustomerSource;
   /** Customer the loaded menu was resolved for; a customer-group price list can select its own menu. */
   menuCustomer: string | null;
   /** Employee this order is credited to when keyed on their behalf. */
@@ -251,7 +250,6 @@ const EMPTY_LOADED_ORDER: Partial<POSState> = {
   tableOrder: null,
   activeOrders: [],
   selectedCustomer: null,
-  customerSource: 'auto',
   selectedPerformer: null,
   isUpdatingOrder: false,
   orderId: null,
@@ -262,28 +260,6 @@ const EMPTY_LOADED_ORDER: Partial<POSState> = {
 
 const hasLoadedOrder = (response: TableOrder): boolean =>
   Boolean(response.message?.name && response.message.items?.length);
-
-/** A saved empty order keeps its own customer; otherwise preselect the default for the order type. */
-const emptyTableCustomer = (
-  response: TableOrder,
-  { selectedOrderType, posProfile }: POSState
-): Partial<POSState> => {
-  const order = response.message;
-  if (order?.customer) {
-    return {
-      selectedCustomer: {
-        id: order.customer,
-        name: order.customer_name || order.customer,
-        phone: order.mobile_number || '',
-      },
-      customerSource: 'order',
-    };
-  }
-  return {
-    selectedCustomer: resolveDefaultCustomer(selectedOrderType, posProfile),
-    customerSource: 'auto',
-  };
-};
 
 const loadedOrderState = (response: TableOrder): Partial<POSState> => {
   const order = response.message;
@@ -328,7 +304,6 @@ const loadedOrderState = (response: TableOrder): Partial<POSState> => {
       name: order.customer_name,
       phone: order.mobile_number,
     } : null,
-    customerSource: 'order',
     selectedPerformer: order.custom_waiter_employee || null,
     isUpdatingOrder: true,
     orderId: order.name,
@@ -347,7 +322,6 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   selectedRoom: null,
   searchQuery: '',
   selectedCustomer: null,
-  customerSource: 'auto',
   menuCustomer: null,
   selectedPerformer: null,
   selectedOrderType: DEFAULT_ORDER_TYPE as OrderType,
@@ -418,7 +392,6 @@ export const usePOSStore = create<POSStore>((set, get) => ({
         profileLoading: false,
         currency: combinedProfile.currency || getCurrencyCode()
       });
-      get().applyAutoCustomer();
       
       await get().fetchCurrencySymbol();
     } catch (error) {
@@ -652,14 +625,8 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   setSelectedCategory: (category) => set({ selectedCategory: category }),
   setSearchQuery: (query) => set({ searchQuery: query }),
   setSelectedCustomer: (customer) => {
-    set({ selectedCustomer: customer, customerSource: 'manual' });
+    set({ selectedCustomer: customer });
     void get().syncMenuWithCustomer();
-  },
-
-  applyAutoCustomer: () => {
-    const { isUpdatingOrder, customerSource, selectedOrderType, posProfile } = get();
-    if (isUpdatingOrder || customerSource !== 'auto') return;
-    set({ selectedCustomer: resolveDefaultCustomer(selectedOrderType, posProfile) });
   },
 
   setSelectedPerformer: (employee) => set({ selectedPerformer: employee }),
@@ -812,10 +779,7 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     try {
       set({ orderLoading: true, error: null });
       const response = await getTableOrder(table);
-      set({
-        ...loadedOrderState(response),
-        ...(hasLoadedOrder(response) ? {} : emptyTableCustomer(response, get())),
-      });
+      set(loadedOrderState(response));
     } catch (error) {
       set({ ...EMPTY_LOADED_ORDER, error: 'Failed to load table order' });
     } finally {
@@ -846,8 +810,7 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     set({
       tableOrder: null,
       activeOrders: [],
-      selectedCustomer: resolveDefaultCustomer(selectedOrderType, posProfile),
-      customerSource: 'auto',
+      selectedCustomer: null,
       selectedPerformer: null,
       isUpdatingOrder: false,
       orderId: null,
@@ -869,8 +832,7 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     const { fetchMenuItems, posProfile } = get();
     
     set({
-      selectedCustomer: resolveDefaultCustomer(DEFAULT_ORDER_TYPE, posProfile),
-      customerSource: 'auto',
+      selectedCustomer: null,
       selectedPerformer: null,
       selectedTable: null,
       selectedRoom: null,
