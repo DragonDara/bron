@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { Button, Input, cn } from '@ury/ui'
+import { menuPhoto } from '../backgrounds'
 import { useMenuFonts } from '../fonts'
 import type { PublicMenuPayload } from '../payload'
 import { toHexColor } from './BlockSettingsPanel'
@@ -18,10 +19,10 @@ import type {
   PublicMenuEditorThemeInput,
 } from './MenuEditor'
 import { applyColors, extractImageColors, invertPalette } from './palette'
-import { MENU_DESIGN_PRESETS } from './presets'
+import { MENU_DESIGN_PRESETS, MENU_PHOTO_PRESETS } from './presets'
 
 type ThemeType = PublicMenuEditorTheme['type']
-type Preset = (typeof MENU_DESIGN_PRESETS)[number]
+type Preset = { name: string; font: string; color: string; background?: string }
 
 const FONT_FIELDS = [
   { key: 'fontDisplay', label: 'Heading font' },
@@ -73,9 +74,13 @@ export function ThemePanel({
 }) {
   const [form, setForm] = useState<ThemeForm | null>(null)
   const [busy, setBusy] = useState(false)
-  const { actions, enabled } = useEditor((state) => ({
-    enabled: state.options.enabled,
-  }))
+  const { actions, enabled, background } = useEditor((state) => {
+    const value = state.nodes[ROOT_NODE]?.data.props.backgroundImage as unknown
+    return {
+      enabled: state.options.enabled,
+      background: typeof value === 'string' && value ? value : 'none',
+    }
+  })
   const clearOverrides = useClearThemeOverrides()
 
   const selectTheme = (type: ThemeType, name: string | null) => {
@@ -87,7 +92,7 @@ export function ThemePanel({
     selectTheme('FONT', preset.font)
     selectTheme('COLOR', preset.color)
     actions.history.ignore().setProp(ROOT_NODE, (props: Record<string, unknown>) => {
-      props.backgroundImage = 'none'
+      props.backgroundImage = preset.background ?? 'none'
     })
   }
 
@@ -148,6 +153,7 @@ export function ThemePanel({
           themes={themes}
           fontTheme={fontTheme}
           colorTheme={colorTheme}
+          background={background}
           onApply={applyPreset}
         />
         <ThemeTypeSection
@@ -273,23 +279,32 @@ function PresetPicker({
   themes,
   fontTheme,
   colorTheme,
+  background,
   onApply,
 }: {
   themes: PublicMenuEditorTheme[]
   fontTheme: string | null
   colorTheme: string | null
+  background: string
   onApply: (preset: Preset) => void
 }) {
-  const presets = MENU_DESIGN_PRESETS.flatMap((preset) => {
-    const font = findTheme(themes, 'FONT', preset.font)
-    const color = findTheme(themes, 'COLOR', preset.color)
-    return font && color
-      ? [{ preset, font: asStringRecord(font.value), color: asStringRecord(color.value) }]
-      : []
-  })
-  if (presets.length === 0) return null
-  const active = presets.find(
-    ({ preset }) => preset.font === fontTheme && preset.color === colorTheme,
+  const [photos, setPhotos] = useState(false)
+  const available = (list: Preset[]) =>
+    list.flatMap((preset) => {
+      const font = findTheme(themes, 'FONT', preset.font)
+      const color = findTheme(themes, 'COLOR', preset.color)
+      return font && color
+        ? [{ preset, font: asStringRecord(font.value), color: asStringRecord(color.value) }]
+        : []
+    })
+  const colorPresets = available(MENU_DESIGN_PRESETS)
+  const photoPresets = available(MENU_PHOTO_PRESETS)
+  if (colorPresets.length + photoPresets.length === 0) return null
+  const active = [...colorPresets, ...photoPresets].find(
+    ({ preset }) =>
+      preset.font === fontTheme &&
+      preset.color === colorTheme &&
+      (preset.background ?? 'none') === background,
   )
 
   return (
@@ -299,11 +314,31 @@ function PresetPicker({
       icon={<Sparkles aria-hidden className="size-3.5 text-muted-foreground" />}
     >
       {() => (
-        <PresetGrid
-          presets={presets}
-          activeName={active?.preset.name}
-          onApply={onApply}
-        />
+        <div className="space-y-1.5">
+          <div role="tablist" aria-label="Preset type" className="grid grid-cols-2 gap-1">
+            {[false, true].map((withPhotos) => (
+              <button
+                key={String(withPhotos)}
+                type="button"
+                role="tab"
+                aria-selected={photos === withPhotos}
+                className={cn(
+                  'rounded-md border px-2 py-1 text-xs',
+                  photos === withPhotos ? 'border-primary bg-muted font-medium' : 'border-border',
+                )}
+                onClick={() => setPhotos(withPhotos)}
+              >
+                {withPhotos ? 'With photo' : 'Colors only'}
+              </button>
+            ))}
+          </div>
+          <PresetGrid
+            key={String(photos)}
+            presets={photos ? photoPresets : colorPresets}
+            activeName={active?.preset.name}
+            onApply={onApply}
+          />
+        </div>
       )}
     </Disclosure>
   )
@@ -330,33 +365,47 @@ function PresetGrid({
       aria-label="Design presets"
       className="grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5"
     >
-      {presets.map(({ preset, font, color }) => (
-        <button
-          key={preset.name}
-          type="button"
-          role="radio"
-          aria-checked={activeName === preset.name}
-          className={cn(
-            'rounded-md border p-2 text-left',
-            activeName === preset.name
-              ? 'border-primary ring-1 ring-primary'
-              : 'border-border',
-          )}
-          style={{
-            backgroundColor: toHexColor(color.surfaceColor),
-            color: toHexColor(color.textColor),
-          }}
-          onClick={() => onApply(preset)}
-        >
-          <span
-            className="block truncate text-sm font-bold"
-            style={{ fontFamily: `"${font.fontDisplay}"` }}
+      {presets.map(({ preset, font, color }) => {
+        const photo = menuPhoto(preset.background)
+        return (
+          <button
+            key={preset.name}
+            type="button"
+            role="radio"
+            aria-checked={activeName === preset.name}
+            className={cn(
+              'relative overflow-hidden rounded-md border p-2 text-left',
+              activeName === preset.name
+                ? 'border-primary ring-1 ring-primary'
+                : 'border-border',
+              photo && 'h-20',
+            )}
+            style={{
+              backgroundColor: toHexColor(color.surfaceColor),
+              color: toHexColor(color.textColor),
+            }}
+            onClick={() => onApply(preset)}
           >
-            {preset.name}
-          </span>
-          <Swatches value={color} />
-        </button>
-      ))}
+            {photo && (
+              <img
+                src={photo.thumbnail}
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 size-full object-cover opacity-50"
+              />
+            )}
+            <span
+              className="relative block truncate text-sm font-bold"
+              style={{ fontFamily: `"${font.fontDisplay}"` }}
+            >
+              {preset.name}
+            </span>
+            <span className="relative">
+              <Swatches value={color} />
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }
