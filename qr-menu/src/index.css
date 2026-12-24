@@ -46,7 +46,6 @@ html {
 .public-menu {
   width: min(100%, 48rem);
   margin: 0 auto;
-  padding-bottom: 4rem;
 }
 
 .public-menu .menu-layout {

@@ -5,6 +5,7 @@ import {
   useCallback,
   useState,
 } from 'react'
+import { cn } from '@ury/ui'
 
 export interface PanelSize {
   width: number
@@ -53,11 +54,15 @@ function clampWidth(width: number): number {
 export function PanelResizer({
   side,
   label,
+  hideLabel,
+  showLabel,
   size,
   onResize,
 }: {
   side: 'left' | 'right'
   label: string
+  hideLabel: string
+  showLabel: string
   size: PanelSize
   onResize: (size: PanelSize) => void
 }) {
@@ -119,8 +124,12 @@ export function PanelResizer({
     >
       <button
         type="button"
-        aria-label={size.open ? `Hide ${label}` : `Show ${label}`}
-        className="absolute left-1/2 top-1/2 flex h-10 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded border border-border bg-card text-muted-foreground shadow-sm"
+        aria-label={size.open ? hideLabel : showLabel}
+        className={cn(
+          'absolute top-1/2 flex h-10 w-4 -translate-y-1/2 items-center justify-center rounded border border-border bg-card text-muted-foreground shadow-sm',
+          // A folded panel leaves the handle on the screen edge.
+          size.open ? 'left-1/2 -translate-x-1/2' : side === 'left' ? 'left-0' : 'right-0',
+        )}
         onClick={toggle}
       >
         <Chevron aria-hidden className="size-3" />

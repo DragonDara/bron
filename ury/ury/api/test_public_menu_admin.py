@@ -191,6 +191,10 @@ class TestPublicMenuAdmin(FrappeTestCase):
 			frappe.db.get_value("URY Restaurant", self.restaurant.name, "active_public_menu"),
 			menu["name"],
 		)
+		age = public_menu_admin.get_editor_payload(menu["name"])["menu"]["published_ago_seconds"]
+		self.assertTrue(0 <= age < 3600)
+		listed = public_menu_admin.list_manageable_restaurants(self.branch.name)
+		self.assertEqual(listed[0]["public_url"], active["public_url"])
 		unpublished = public_menu_admin.unpublish_public_menu(menu["name"])
 		self.assertEqual(unpublished["status"], "Draft")
 		self.assertFalse(

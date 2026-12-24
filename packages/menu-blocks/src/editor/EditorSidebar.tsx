@@ -250,7 +250,7 @@ function ElementTile({
       type="button"
       variant="outline"
       size="sm"
-      className="h-auto justify-start gap-2 py-2"
+      className="h-auto min-w-0 justify-start gap-2 whitespace-normal py-2 text-left"
       disabled={!enabled}
       onClick={() => insert(create())}
     >
