@@ -244,7 +244,45 @@ export async function uploadPublicMenuImage(
   return fileUrl;
 }
 
+export interface PublicMenuItemRow {
+  item_code: string;
+  name: string;
+  description: string;
+  allergens: string;
+  course: string;
+  rate: number;
+  disabled: number;
+  special_dish: number;
+  variants: Array<{ item_code: string; name: string; rate: number }>;
+}
+
+export interface PublicMenuItemTable {
+  can_edit_menu: boolean;
+  can_edit_items: boolean;
+  courses: string[];
+  items: PublicMenuItemRow[];
+}
+
 export const publicMenuService = {
+  async listMenuItems(restaurant: string): Promise<PublicMenuItemTable> {
+    const result = await call.get<PublicMenuItemTable>(
+      'ury.ury.api.public_menu_catalog.list_public_menu_items',
+      { restaurant },
+    );
+    return unwrap<PublicMenuItemTable>(result);
+  },
+
+  async updateMenuItems(
+    restaurant: string,
+    changes: Array<Record<string, unknown>>,
+  ): Promise<PublicMenuItemTable> {
+    const result = await call.post<PublicMenuItemTable>(
+      'ury.ury.api.public_menu_catalog.update_public_menu_items',
+      { restaurant, changes: JSON.stringify(changes) },
+    );
+    return unwrap<PublicMenuItemTable>(result);
+  },
+
   async listRestaurants(branch: string): Promise<PublicMenuRestaurant[]> {
     const result = await call.get<PublicMenuRestaurant[]>(
       'ury.ury.api.public_menu_admin.list_manageable_restaurants',
