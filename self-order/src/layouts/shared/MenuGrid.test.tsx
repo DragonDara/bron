@@ -99,6 +99,33 @@ describe('MenuGrid availability gating (self-order)', () => {
     expect(onItemClick).not.toHaveBeenCalled()
   })
 
+  it('treats a null available_qty as unconstrained rather than out of stock', async () => {
+    getItemAvailabilityMock.mockResolvedValueOnce({
+      item_code: sellableItem.item,
+      sellable: true,
+      available_qty: null,
+      reason_code: 'AVAILABLE',
+    })
+    const onItemClick = vi.fn()
+
+    render(
+      <MenuGrid
+        menu={[sellableItem]}
+        cart={{}}
+        showImage={false}
+        onItemClick={onItemClick}
+        gridClassName="grid"
+        cardClassName="card"
+        branch="Kozhikode"
+        company="URY"
+      />,
+    )
+
+    await waitFor(() => expect(getItemAvailabilityMock).toHaveBeenCalled())
+    await userEvent.click(screen.getByText('Veg Fried Rice'))
+    expect(onItemClick).toHaveBeenCalledWith(sellableItem)
+  })
+
   it('skips the availability check entirely (renders unattenuated) when company is missing', async () => {
     render(
       <MenuGrid
