@@ -1,6 +1,5 @@
 import { call } from '@ury/core'
-
-const M = 'ury.ury.api.ury_availability'
+import { createAvailabilityLoader } from '@ury/core/availability'
 
 /**
  * Thin, read-only adapter over V3-44's `get_item_availability` whitelisted
@@ -96,31 +95,14 @@ export function getAvailabilityMessage(reasonCode: string | null | undefined): s
   return AVAILABILITY_REASON_MESSAGES[reasonCode] ?? DEFAULT_UNAVAILABLE_MESSAGE
 }
 
-interface FrappeResponse<T> {
-  message: T
-}
-
 // --- display-only cache -----------------------------------------------
 
 const CACHE_TTL_MS = 30_000
 
-interface CacheEntry {
-  value: ItemAvailability
-  expiresAt: number
-}
-
-const cache = new Map<string, CacheEntry>()
-
-function buildCacheKey(params: GetItemAvailabilityParams): string {
-  return [params.item_code, params.branch, params.company, params.department || ''].join('::')
-}
+const loader = createAvailabilityLoader<ItemAvailability>(() => call, CACHE_TTL_MS)
 
 export function invalidateAvailabilityCache(params?: GetItemAvailabilityParams) {
-  if (!params) {
-    cache.clear()
-    return
-  }
-  cache.delete(buildCacheKey(params))
+  loader.invalidate(params)
 }
 
 interface GetItemAvailabilityOptions {
@@ -132,22 +114,5 @@ export async function getItemAvailability(
   params: GetItemAvailabilityParams,
   options: GetItemAvailabilityOptions = {},
 ): Promise<ItemAvailability> {
-  const key = buildCacheKey(params)
-
-  if (!options.skipCache) {
-    const cached = cache.get(key)
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value
-    }
-  }
-
-  const response = await call.get<FrappeResponse<ItemAvailability>>(`${M}.get_item_availability`, {
-    item_code: params.item_code,
-    branch: params.branch,
-    company: params.company,
-    department: params.department,
-  })
-  const value = response.message
-  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
-  return value
+  return loader.load(params, options)
 }
