@@ -36,6 +36,13 @@ translations). `MenuRenderer` accepts an optional `locale`; without it (the
 editor canvas) source text and Russian labels are rendered. Malformed
 translation payloads are dropped at parse time instead of hiding the menu.
 
+With the `guest` prop the renderer adds the public page chrome: fixed language
+and search buttons that move onto a compact header (logo and name) once the
+full header scrolls away (`GuestTopbar`), a typo-tolerant search over the
+dishes on the menu (`search.ts`, `MenuSearch.tsx`), and a footer with the
+publication date from `layout.updated_at`. Dialogs become bottom sheets on
+phones.
+
 The renderer supports the blocks used by the current pilot, plus featured,
 standalone-item, navigator, heading, and text blocks. Unknown blocks render
 their children when possible. Guests see only what the layout places: a new
@@ -62,7 +69,11 @@ The management app translates the editor's English copy with its DOM
 translator, so new editor strings need an entry in
 `frontend/src/i18n/ru.json`.
 
-Below the `lg` breakpoint the side panels open one at a time as bottom sheets.
-With `autoSaveDelay`, the editor saves unsaved changes after a quiet period.
-In the management app, Publish saves, publishes, and makes the menu the one
-guests see; Revert restores the draft from the published snapshot.
+Below the `lg` breakpoint the side panels open one at a time as bottom sheets,
+and removing a block asks for confirmation. On wider screens the side panels
+can be resized or folded away (remembered in `localStorage`). With
+`tourStorageKey`, a first-run tour explains the editor; steps point at
+`data-tour` attributes. With `autoSaveDelay`, the editor saves unsaved changes
+after a quiet period. In the management app, Publish saves, publishes, and
+makes the menu the one guests see; Revert restores the draft from the published
+snapshot.
