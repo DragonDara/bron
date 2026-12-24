@@ -92,7 +92,7 @@ const DEFAULT_LAYOUT = {
     displayName: 'ContainerBlock',
     custom: {},
     hidden: false,
-    nodes: ['header', 'navigator'],
+    nodes: ['header'],
     linkedNodes: {},
   },
   header: {
@@ -105,17 +105,6 @@ const DEFAULT_LAYOUT = {
       showSocialMedia: true,
     },
     displayName: 'HeaderBlock',
-    custom: {},
-    hidden: false,
-    nodes: [],
-    linkedNodes: {},
-    parent: 'ROOT',
-  },
-  navigator: {
-    type: { resolvedName: 'NavigatorBlock' },
-    isCanvas: false,
-    props: {},
-    displayName: 'NavigatorBlock',
     custom: {},
     hidden: false,
     nodes: [],
@@ -340,8 +329,8 @@ function EditorWorkspace({
           className="relative flex min-h-0 min-w-0 flex-col bg-muted"
         >
           <h2 className="sr-only">Menu layout</h2>
-          <div className="relative min-h-0 flex-1 overflow-auto px-4 pb-24 pt-4">
-            <p className="mb-2 text-center text-xs font-medium text-muted-foreground">
+          <div className="relative min-h-0 flex-1 overflow-auto px-4 pb-24 pt-10">
+            <p className="p-2 text-center text-sm text-muted-foreground">
               {device === 'mobile' ? 'Mobile' : 'Desktop'}
             </p>
             <DeviceFrame
@@ -457,10 +446,9 @@ function DeviceFrame({
       data-device={device}
       data-tour="preview"
       className={cn(
-        'mx-auto select-none overflow-clip bg-background text-foreground shadow-lg transition-[width] duration-200',
-        device === 'mobile'
-          ? 'w-[390px] max-w-full rounded-[2rem] border-[6px] border-foreground'
-          : 'w-full max-w-[64rem] rounded-lg border border-border',
+        // A plain bordered page like Biztro's preview frame, not a phone mock-up.
+        'mx-auto min-h-[600px] select-none overflow-clip border border-border bg-background text-foreground transition-[width] duration-300 ease-in-out',
+        device === 'mobile' ? 'w-[390px] max-w-full' : 'w-full max-w-[64rem]',
       )}
     >
       <MenuRenderProvider payload={payload} nodes={renderNodes}>
