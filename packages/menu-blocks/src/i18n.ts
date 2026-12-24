@@ -65,6 +65,9 @@ const RU_MESSAGES = {
   allergenFish: 'Рыба',
   allergenVegetarian: 'Вегетарианское',
   allergenSpicy: 'Острое',
+  priceFrom: 'от {value}',
+  updatedOn: 'Обновлено {date}',
+  poweredBy: 'Сделано на Bron',
 }
 
 export type MenuMessageKey = keyof typeof RU_MESSAGES
@@ -124,6 +127,9 @@ export const MENU_MESSAGES: Record<
     allergenFish: 'Балық',
     allergenVegetarian: 'Вегетариандық',
     allergenSpicy: 'Ащы',
+    priceFrom: '{value} бастап',
+    updatedOn: '{date} жаңартылды',
+    poweredBy: 'Bron-да жасалған',
   },
   en: {
     restaurantMenu: 'Restaurant menu',
@@ -175,6 +181,9 @@ export const MENU_MESSAGES: Record<
     allergenFish: 'Fish',
     allergenVegetarian: 'Vegetarian',
     allergenSpicy: 'Spicy',
+    priceFrom: 'from {value}',
+    updatedOn: 'Updated {date}',
+    poweredBy: 'Powered by Bron',
   },
 }
 
