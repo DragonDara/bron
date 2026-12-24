@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { Button, Input, Select, Textarea } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
 import { BackgroundSetting } from './BackgroundSetting'
+import { CoverSetting } from './CoverSetting'
 import { blockLabel, isHeading, isRecord } from './editor-context'
 import { PanelHeading } from './EditorSidebar'
 import {
@@ -270,6 +271,21 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               label="Background color"
               value={props.backgroundColor}
               onChange={(value) => setProp('backgroundColor', value, true)}
+            />
+          </>
+        )}
+        {name === 'MenuSectionBlock' && (
+          <>
+            <Field label="Section title">
+              <Input
+                size="sm"
+                value={text('title')}
+                onChange={(event) => setProp('title', event.target.value, true)}
+              />
+            </Field>
+            <CoverSetting
+              value={text('coverImage')}
+              onChange={(value) => setProp('coverImage', value)}
             />
           </>
         )}

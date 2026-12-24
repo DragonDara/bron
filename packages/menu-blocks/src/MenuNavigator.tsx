@@ -1,21 +1,30 @@
+import { Menu as MenuIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { t, type MenuLocale } from './i18n'
 
-export type NavigationEntry = { href: string; label: string }
+export type NavigationEntry = { href: string; label: string; sectionId?: string }
+export type NavigationSection = {
+  id: string
+  href: string
+  title: string
+  image: string | undefined
+}
 
 /**
- * Section links. For guests the bar stays on top while scrolling, highlights
- * the section in view and then shows the restaurant name, standing in for
- * Biztro's collapsing header.
+ * Section links. For guests the bar stays on top while scrolling and highlights
+ * the section in view. Menu sections appear as cover cards that filter the
+ * category chips, and a button lists everything on narrow screens.
  */
 export function MenuNavigator({
   entries,
+  sections,
   color,
   locale,
   title,
   interactive,
 }: {
   entries: NavigationEntry[]
+  sections: NavigationSection[]
   color: string | undefined
   locale: MenuLocale
   title: string
@@ -24,7 +33,14 @@ export function MenuNavigator({
   const nav = useRef<HTMLElement>(null)
   const [stuck, setStuck] = useState(false)
   const [active, setActive] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [listOpen, setListOpen] = useState(false)
   const hrefs = entries.map((entry) => entry.href).join('|')
+  const activeSection = entries.find((entry) => entry.href === active)?.sectionId
+  const currentSection = activeSection ?? selected ?? sections[0]?.id
+  const chips = sections.length
+    ? entries.filter((entry) => !entry.sectionId || entry.sectionId === currentSection)
+    : entries
 
   useEffect(() => {
     const element = nav.current
@@ -34,26 +50,26 @@ export function MenuNavigator({
 
     // `top: -1px` leaves the stuck bar one pixel out of view.
     const bar = new IntersectionObserver(
-      ([entry]) => setStuck(entry.intersectionRatio < 1 && entry.boundingClientRect.top < 0),
-      { threshold: 1 },
+      ([entry]) => setStuck(entry.intersectionRatio < 1 && entry.boundingClientRect.top < 100),
+      { threshold: 1, rootMargin: '0px' },
     )
     bar.observe(element)
 
-    const sections = new IntersectionObserver(
+    const targets = new IntersectionObserver(
       (observed) => {
         const visible = observed.find((entry) => entry.isIntersecting)
         if (visible) setActive(`#${visible.target.id}`)
       },
-      { rootMargin: '-64px 0px -70% 0px' },
+      { rootMargin: '-96px 0px -65% 0px' },
     )
     for (const href of hrefs.split('|')) {
       const target = document.getElementById(href.slice(1))
-      if (target) sections.observe(target)
+      if (target) targets.observe(target)
     }
 
     return () => {
       bar.disconnect()
-      sections.disconnect()
+      targets.disconnect()
     }
   }, [hrefs, interactive])
 
@@ -67,6 +83,11 @@ export function MenuNavigator({
     })
   }, [active])
 
+  const choose = (href: string) => {
+    setActive(href)
+    setListOpen(false)
+  }
+
   return (
     <nav
       ref={nav}
@@ -75,18 +96,67 @@ export function MenuNavigator({
       style={{ color }}
     >
       {stuck && <p className="menu-navigator-title">{title}</p>}
-      <div className="menu-navigator-links">
-        {entries.map((entry, position) => (
-          <a
-            href={entry.href}
-            key={`${entry.href}-${position}`}
-            aria-current={active === entry.href}
-            onClick={() => setActive(entry.href)}
+      {sections.length > 0 && (
+        <div className="menu-section-cards">
+          {sections.map((section) => (
+            <a
+              key={section.id}
+              href={section.href}
+              className="menu-section-card"
+              aria-current={section.id === currentSection}
+              onClick={() => {
+                setSelected(section.id)
+                setActive(null)
+              }}
+            >
+              {section.image && <img src={section.image} alt="" loading="lazy" />}
+              <span>{section.title}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="menu-navigator-row">
+        {entries.length > 2 && (
+          <button
+            type="button"
+            className="menu-navigator-all"
+            aria-expanded={listOpen}
+            aria-label={t(locale, 'allSections')}
+            onClick={() => setListOpen((open) => !open)}
           >
-            {entry.label}
-          </a>
-        ))}
+            {listOpen ? <X aria-hidden size={16} /> : <MenuIcon aria-hidden size={16} />}
+          </button>
+        )}
+        <div className="menu-navigator-links">
+          {chips.map((entry, position) => (
+            <a
+              href={entry.href}
+              key={`${entry.href}-${position}`}
+              aria-current={active === entry.href}
+              onClick={() => choose(entry.href)}
+            >
+              {entry.label}
+            </a>
+          ))}
+        </div>
       </div>
+      {listOpen && (
+        <ul className="menu-navigator-list" aria-label={t(locale, 'allSections')}>
+          {entries.map((entry, position) => {
+            const section = sections.find((item) => item.id === entry.sectionId)
+            const startsSection =
+              section && entry.sectionId !== entries[position - 1]?.sectionId
+            return (
+              <li key={`${entry.href}-${position}`}>
+                {startsSection && <strong>{section.title}</strong>}
+                <a href={entry.href} onClick={() => choose(entry.href)}>
+                  {entry.label}
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </nav>
   )
 }

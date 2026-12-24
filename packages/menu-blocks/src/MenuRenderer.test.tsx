@@ -166,6 +166,39 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('font-family:&quot;Source Sans 3&quot;')
   })
 
+  it('groups categories into menu section cards that filter the navigation', () => {
+    const sectionPayload = withNodes({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['navigator', 'food', 'drinks'],
+      },
+      navigator: { type: { resolvedName: 'NavigatorBlock' } },
+      food: {
+        type: { resolvedName: 'MenuSectionBlock' },
+        props: { title: 'Kitchen', coverImage: '/files/kitchen.jpg' },
+        nodes: ['dinner'],
+      },
+      drinks: {
+        type: { resolvedName: 'MenuSectionBlock' },
+        props: { title: 'Bar' },
+        nodes: ['tea'],
+      },
+      dinner: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Dinner' } },
+      tea: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Drinks' } },
+    })
+
+    const markup = renderToStaticMarkup(<MenuRenderer payload={sectionPayload} />)
+    const navigator = markup.slice(markup.indexOf('<nav'), markup.indexOf('</nav>'))
+
+    expect(navigator).toContain('href="#menu-section-food"')
+    expect(navigator).toContain('src="/files/kitchen.jpg"')
+    expect(navigator).toContain('>Dinner menu</a>')
+    expect(navigator).not.toContain('>Drinks</a>')
+    expect(markup).toContain('id="menu-section-drinks"')
+    expect(markup).toContain('Tea')
+  })
+
   it('returns the items a layout makes visible', () => {
     expect([
       ...menuItemCodes(payload.layout.nodes, payload.catalog.items),

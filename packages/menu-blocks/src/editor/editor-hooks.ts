@@ -11,18 +11,26 @@ export function useInsertBlock(): (element: ReactElement) => void {
   return useCallback(
     (element: ReactElement) => {
       const tree = query.parseReactElement(element).toNodeTree()
+      const newName = tree.nodes[tree.rootNodeId].data.name
       let parentId: string = ROOT_NODE
       let index: number | undefined
       const selectedId = query.getEvent('selected').first()
+      const nodes = query.getState().nodes
       const selectedNode =
-        selectedId && selectedId !== ROOT_NODE
-          ? query.getState().nodes[selectedId]
-          : undefined
+        selectedId && selectedId !== ROOT_NODE ? nodes[selectedId] : undefined
       const parent = selectedNode?.data.parent
-      if (selectedId && parent && query.getState().nodes[parent]) {
-        parentId = parent
-        index =
-          query.getState().nodes[parent].data.nodes.indexOf(selectedId) + 1
+      if (selectedId && selectedNode?.data.name === 'MenuSectionBlock' && newName === 'CategoryBlock') {
+        parentId = selectedId
+      } else if (selectedId && parent && nodes[parent]) {
+        // Sections are not nested, so a new one goes after the top-level block.
+        let anchor = selectedId
+        let target = parent
+        while (newName === 'MenuSectionBlock' && target !== ROOT_NODE) {
+          anchor = target
+          target = nodes[target]?.data.parent ?? ROOT_NODE
+        }
+        parentId = target
+        index = nodes[target].data.nodes.indexOf(anchor) + 1
       }
       actions.addNodeTree(tree, parentId, index)
       actions.selectNode(tree.rootNodeId)

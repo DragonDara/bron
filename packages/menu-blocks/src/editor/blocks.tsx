@@ -1,4 +1,4 @@
-import { ROOT_NODE, useEditor, useNode } from '@craftjs/core'
+import { ROOT_NODE, useEditor, useNode, type Node as CraftNode } from '@craftjs/core'
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import { cn } from '@ury/ui'
 import {
@@ -12,6 +12,7 @@ import { isRecord } from './editor-context'
 type CraftMetadata = {
   displayName: string
   props: Record<string, unknown>
+  rules?: { canMoveIn?: (nodes: CraftNode[]) => boolean }
 }
 type CraftBlock<P> = FC<P> & { craft: CraftMetadata }
 
@@ -232,6 +233,68 @@ export const NavigatorBlock = defineBlock(
   { displayName: 'NavigatorBlock', props: {} },
 )
 
+/** A named group of categories with a cover, shown as a card in navigation. */
+export const MenuSectionBlock = defineBlock(
+  function MenuSectionBlockView({
+    children,
+  }: {
+    children?: ReactNode
+    title?: string
+    coverImage?: string
+  }) {
+    const {
+      connectors: { connect, drag },
+      selected,
+      hovered,
+      empty,
+    } = useNode((node) => ({
+      selected: node.events.selected,
+      hovered: node.events.hovered,
+      empty: node.data.nodes.length === 0,
+    }))
+    const props = useBlockProps()
+    const { enabled } = useEditor((state) => ({ enabled: state.options.enabled }))
+    const ref = useCallback(
+      (element: HTMLDivElement | null) => {
+        if (element) connect(drag(element))
+      },
+      [connect, drag],
+    )
+    const title = typeof props.title === 'string' ? props.title : ''
+
+    return (
+      <div
+        ref={ref}
+        data-menu-block="MenuSectionBlock"
+        className={cn(
+          'menu-section relative min-h-16 rounded-md border border-dashed border-border pb-2 pt-1',
+          selected && 'outline outline-2 -outline-offset-2 outline-primary',
+          !selected && enabled && hovered && 'outline-dashed outline-1 outline-primary',
+        )}
+      >
+        {selected && enabled && <BlockToolbar name="MenuSectionBlock" />}
+        <p className="text-center text-xs font-semibold uppercase opacity-60">
+          {title || 'Menu section'}
+        </p>
+        {children}
+        {empty && <BlockPlaceholder>Drag categories into this section.</BlockPlaceholder>}
+      </div>
+    )
+  },
+  {
+    displayName: 'MenuSectionBlock',
+    props: { title: '', coverImage: '' },
+    rules: {
+      canMoveIn: (nodes: CraftNode[]) =>
+        nodes.every((node) =>
+          ['CategoryBlock', 'ItemBlock', 'HeadingElement', 'TextElement'].includes(
+            node.data.name,
+          ),
+        ),
+    },
+  },
+)
+
 export const HeadingElement = defineBlock(
   function HeadingElementView(_props: { text?: string }) {
     return <LeafBlock name="HeadingElement" editableText />
@@ -253,6 +316,7 @@ export const MENU_BLOCK_RESOLVER = {
   FeaturedBlock,
   ItemBlock,
   NavigatorBlock,
+  MenuSectionBlock,
   HeadingElement,
   TextElement,
   Heading: HeadingElement,

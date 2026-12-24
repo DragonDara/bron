@@ -569,6 +569,7 @@ def _parse_editor_layout(value):
 		"FeaturedBlock",
 		"ItemBlock",
 		"NavigatorBlock",
+		"MenuSectionBlock",
 		"HeadingElement",
 		"TextElement",
 		"Heading",

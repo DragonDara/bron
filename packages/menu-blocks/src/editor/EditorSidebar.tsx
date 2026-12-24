@@ -1,8 +1,9 @@
-import { useEditor } from '@craftjs/core'
+import { Element, useEditor } from '@craftjs/core'
 import {
   CheckCircle2,
   GripVertical,
   Heading as HeadingIcon,
+  LayoutList,
   LayoutPanelTop,
   Navigation,
   Plus,
@@ -19,6 +20,7 @@ import {
   HeaderBlock,
   HeadingElement,
   ItemBlock,
+  MenuSectionBlock,
   NavigatorBlock,
   TextElement,
 } from './blocks'
@@ -204,6 +206,7 @@ const ELEMENTS: Array<{
 }> = [
   { label: 'Header', icon: LayoutPanelTop, create: () => <HeaderBlock /> },
   { label: 'Navigation', icon: Navigation, create: () => <NavigatorBlock /> },
+  { label: 'Menu section', icon: LayoutList, create: () => <Element canvas is={MenuSectionBlock} /> },
   { label: 'Featured', icon: Star, create: () => <FeaturedBlock /> },
   { label: 'Heading', icon: HeadingIcon, create: () => <HeadingElement text="Heading" /> },
   { label: 'Text', icon: Type, create: () => <TextElement text="Text" /> },

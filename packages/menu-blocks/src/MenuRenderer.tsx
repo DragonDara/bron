@@ -21,7 +21,11 @@ import { FeaturedCarousel } from './FeaturedCarousel'
 import { collectMenuFonts, useMenuFonts } from './fonts'
 import { formatPrice } from './format'
 import { localizePublicMenuPayload } from './localize'
-import { MenuNavigator, type NavigationEntry } from './MenuNavigator'
+import {
+  MenuNavigator,
+  type NavigationEntry,
+  type NavigationSection,
+} from './MenuNavigator'
 import type { PublicMenuPayload } from './payload'
 import { RestaurantInfoButton, RestaurantInfoDialog } from './RestaurantInfo'
 import { SocialIcon } from './SocialIcon'
@@ -349,6 +353,13 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
     <RenderNode key={childId} nodeId={childId} path={nextPath} />
   ))
 
+  if (node.type?.resolvedName === 'MenuSectionBlock') {
+    return (
+      <div className="menu-section" id={sectionAnchor(nodeId)}>
+        {children}
+      </div>
+    )
+  }
   if (node.type?.resolvedName === 'ContainerBlock') {
     return (
       <div className="menu-block-container" style={menuContainerStyle(props)}>
@@ -450,10 +461,11 @@ export function MenuBlockContent({
       return item ? <MenuItemCard item={item} props={props} /> : children
     }
     case 'NavigatorBlock': {
-      const entries = navigationEntries(context)
+      const { entries, sections } = navigationEntries(context)
       return entries.length > 0 ? (
         <MenuNavigator
           entries={entries}
+          sections={sections}
           color={safeColor(props.color)}
           locale={context.locale}
           title={context.payload.restaurant.name}
@@ -906,14 +918,30 @@ function initials(name: string): string {
 }
 
 /** Category and heading links, in the order guests scroll past them. */
-function navigationEntries(context: RenderContextValue): NavigationEntry[] {
+function navigationEntries(context: RenderContextValue): {
+  entries: NavigationEntry[]
+  sections: NavigationSection[]
+} {
   const entries: NavigationEntry[] = []
+  const sections: NavigationSection[] = []
+  const sectionOf = new Map<string, string>()
   for (const [nodeId, node] of orderedBlocks(context.nodes)) {
     const name = node.type?.resolvedName
     const props = node.props ?? {}
+    if (name === 'MenuSectionBlock') {
+      for (const child of childIds(node)) sectionOf.set(child, nodeId)
+      sections.push({
+        id: nodeId,
+        href: `#${sectionAnchor(nodeId)}`,
+        title: textValue(props.title),
+        image: safeBackgroundImage(props.coverImage),
+      })
+      continue
+    }
+    const sectionId = sectionOf.get(nodeId)
     if (name === 'HeadingElement' || name === 'Heading') {
       const label = textValue(props.text).trim()
-      if (label) entries.push({ href: `#${headingAnchor(nodeId)}`, label })
+      if (label) entries.push({ href: `#${headingAnchor(nodeId)}`, label, sectionId })
       continue
     }
     if (name !== 'CategoryBlock') continue
@@ -930,9 +958,15 @@ function navigationEntries(context: RenderContextValue): NavigationEntry[] {
     entries.push({
       href: `#${courseAnchor(course.name)}`,
       label: course.course,
+      sectionId,
     })
   }
-  return entries
+  return {
+    entries,
+    sections: sections.filter((section) =>
+      entries.some((entry) => entry.sectionId === section.id),
+    ),
+  }
 }
 
 export function menuContainerStyle(
@@ -1189,6 +1223,10 @@ function courseAnchor(courseName: string): string {
 
 function headingAnchor(nodeId: string): string {
   return `menu-heading-${encodeURIComponent(nodeId)}`
+}
+
+function sectionAnchor(nodeId: string): string {
+  return `menu-section-${encodeURIComponent(nodeId)}`
 }
 
 export const HEADING_SHAPES = [
