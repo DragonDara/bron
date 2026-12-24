@@ -14,6 +14,11 @@ export type ImageLibrary = {
 
 export const ImageLibraryContext = createContext<ImageLibrary>({})
 
+/** Removes a block, asking first where the editor runs on a phone. */
+export const DeleteBlockContext = createContext<(id: string) => void>(
+  () => undefined,
+)
+
 export function useEditorPayload(): PublicMenuPayload {
   const payload = useContext(EditorPayloadContext)
   if (!payload) throw new Error('Menu editor payload is not available.')

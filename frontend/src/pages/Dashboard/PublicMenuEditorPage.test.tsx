@@ -75,6 +75,8 @@ function renderEditor() {
 describe('PublicMenuEditorPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    localStorage.setItem('ury-menu-editor-tour', 'done');
     service.listMenus.mockResolvedValue([]);
     service.getEditorPayload.mockResolvedValue(editorResponse);
     service.saveTheme.mockResolvedValue({
@@ -104,6 +106,49 @@ describe('PublicMenuEditorPage', () => {
       public_url: 'https://restaurant.example',
     });
     service.revertDraft.mockResolvedValue({ name: 'PUBLIC-MENU-1' });
+  });
+
+  it('walks first-time editors through the tour once', async () => {
+    localStorage.clear();
+    renderEditor();
+
+    const tour = await screen.findByRole('dialog', { name: 'Editor tour' });
+    expect(within(tour).getByRole('heading')).toHaveTextContent(
+      'Categories and products',
+    );
+    fireEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByRole('heading')).toHaveTextContent('Elements');
+    fireEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Editor tour' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('ury-menu-editor-tour')).toBe('done');
+    fireEvent.click(screen.getByRole('button', { name: 'Show tour' }));
+    expect(screen.getByRole('dialog', { name: 'Editor tour' })).toBeInTheDocument();
+  });
+
+  it('confirms block removal on phones and folds side panels away', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
+    try {
+      renderEditor();
+      await screen.findByRole('heading', { name: 'Menu layout' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove block' }));
+      expect(screen.getByText('Delete block?')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Remove block' })).not.toBeInTheDocument(),
+      );
+
+      const panel = screen.getByRole('separator', { name: 'Menu content' });
+      fireEvent.click(screen.getByRole('button', { name: 'Hide Menu content' }));
+      expect(panel).toHaveAttribute('aria-valuenow', '0');
+      fireEvent.keyDown(panel, { key: 'ArrowRight' });
+      expect(panel).toHaveAttribute('aria-valuenow', '272');
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 
   it('saves unsaved changes and makes the menu live with one publish click', async () => {

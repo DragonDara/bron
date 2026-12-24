@@ -41,7 +41,7 @@ const LAYER_ICONS: Record<string, LucideIcon> = {
 
 export function LayersPanel() {
   return (
-    <section aria-label="Layers" className="space-y-2">
+    <section aria-label="Layers" data-tour="layers" className="space-y-2">
       <PanelHeading title="Layers" hint="Drag layers to reorder blocks." />
       <div className="rounded-md border border-border bg-background py-1 text-sm">
         <Layers expandRootOnLoad renderLayer={EditorLayer} />

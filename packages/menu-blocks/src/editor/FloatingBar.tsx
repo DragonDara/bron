@@ -1,5 +1,6 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
 import {
+  CircleHelp,
   ClipboardPaste,
   Lock,
   Monitor,
@@ -28,9 +29,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export function FloatingBar({
   device,
   onDeviceChange,
+  onHelp,
 }: {
   device: EditorDevice
   onDeviceChange: (device: EditorDevice) => void
+  onHelp: () => void
 }) {
   const clipboard = useContext(StyleClipboardContext)
   const { actions, canUndo, canRedo, enabled, selected } = useEditor(
@@ -96,6 +99,7 @@ export function FloatingBar({
     <div
       role="toolbar"
       aria-label="Editor tools"
+      data-tour="toolbar"
       className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border bg-card p-1 text-card-foreground shadow-lg"
     >
       <BarButton icon={Undo2} label="Undo" shortcut="Control+Z" disabled={!enabled || !canUndo} onClick={undo} />
@@ -128,6 +132,7 @@ export function FloatingBar({
         pressed={!enabled}
         onClick={toggleLock}
       />
+      <BarButton icon={CircleHelp} label="Show tour" onClick={onHelp} />
     </div>
   )
 }

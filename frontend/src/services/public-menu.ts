@@ -11,6 +11,7 @@ export interface PublicMenuRestaurant {
   public_slug?: string;
   public_menu_enabled: number;
   active_public_menu?: string;
+  public_url?: string | null;
 }
 
 export interface PublicMenuProfile {
@@ -128,6 +129,7 @@ export interface PublicMenuEditorResponse {
     status: 'Draft' | 'Published';
     is_active?: boolean;
     has_unpublished_changes?: boolean;
+    published_ago_seconds?: number | null;
     snapshot_version: number;
     font_theme: string | null;
     color_theme: string | null;

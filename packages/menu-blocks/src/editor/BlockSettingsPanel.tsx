@@ -1,11 +1,11 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
 import { Trash2 } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useContext } from 'react'
 import { Button, Input, Select, Textarea } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
 import { BackgroundSetting } from './BackgroundSetting'
 import { CoverSetting } from './CoverSetting'
-import { blockLabel, isHeading, isRecord } from './editor-context'
+import { blockLabel, DeleteBlockContext, isHeading, isRecord } from './editor-context'
 import { PanelHeading } from './EditorSidebar'
 import {
   ApplyToAllButton,
@@ -37,6 +37,7 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
     },
   )
 
+  const deleteBlock = useContext(DeleteBlockContext)
   const setProp = useCallback(
     (key: string, value: PropValue, throttle = false) => {
       if (!selectedId) return
@@ -52,7 +53,7 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
 
   if (!selectedId) {
     return (
-      <section aria-label="Block settings" className="space-y-2">
+      <section aria-label="Block settings" data-tour="settings" className="space-y-2">
         <PanelHeading title="Settings" />
         <p className="rounded-md border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
           Select a component to edit.
@@ -78,7 +79,7 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
   }
 
   return (
-    <section aria-label="Block settings" className="space-y-3">
+    <section aria-label="Block settings" data-tour="settings" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 truncate text-sm font-semibold">
           <span className="text-muted-foreground">Settings: </span>
@@ -91,7 +92,7 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
             variant="ghost"
             className="size-7 shrink-0 text-destructive"
             disabled={!enabled}
-            onClick={() => actions.delete(selectedId)}
+            onClick={() => deleteBlock(selectedId)}
           >
             <Trash2 aria-hidden className="size-4" />
             <span className="sr-only">Delete block</span>
