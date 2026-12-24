@@ -19,6 +19,20 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export function isHeading(name: string): boolean {
+  return name === 'HeadingElement' || name === 'Heading'
+}
+
+export type StyleClipboard = {
+  copied: Record<string, unknown> | null
+  copy: (props: Record<string, unknown>) => void
+}
+
+export const StyleClipboardContext = createContext<StyleClipboard>({
+  copied: null,
+  copy: () => undefined,
+})
+
 export const BLOCK_LABELS: Record<string, string> = {
   ContainerBlock: 'Page',
   HeaderBlock: 'Header',
@@ -37,7 +51,11 @@ export function blockLabel(
   name: string,
   props: Record<string, unknown>,
   payload: PublicMenuPayload,
+  custom?: unknown,
 ): string {
+  if (isRecord(custom) && typeof custom.label === 'string' && custom.label) {
+    return custom.label
+  }
   if (name === 'CategoryBlock' && typeof props.course === 'string') {
     const course = payload.catalog.courses.find(
       (candidate) => candidate.name === props.course,
