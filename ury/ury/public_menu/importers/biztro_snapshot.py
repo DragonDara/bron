@@ -28,7 +28,8 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 
 		if name == "ContainerBlock":
 			value = props.get("backgroundImage")
-			if isinstance(value, str) and value.startswith(("http://", "https://")):
+			# Uploads are stored as URLs or storage keys; pattern names have no slash.
+			if isinstance(value, str) and "/" in value and not value.startswith("/files/"):
 				if background_image:
 					props["backgroundImage"] = background_image
 				else:

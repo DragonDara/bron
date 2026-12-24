@@ -17,6 +17,7 @@ from ury.ury.public_menu.sections import get_public_menu_sections
 from ury.ury.public_menu.themes import (
 	get_public_menu_theme_values,
 	resolve_public_menu_theme,
+	theme_json_id,
 	validate_public_menu_theme,
 )
 from ury.ury.public_menu.translations import save_course_name_translations
@@ -203,9 +204,11 @@ def delete_public_menu_theme(restaurant, name):
 		published_field = "published_color_theme"
 		published_snapshot = "published_color_theme_json"
 
+	# Imported layouts may reference the theme by its Biztro id instead of its name.
+	references = [value for value in (theme.theme_name, theme_json_id(theme.theme_json)) if value]
 	if frappe.db.exists(
 		"URY Public Menu",
-		{"restaurant": restaurant_doc.name, draft_field: theme.theme_name},
+		{"restaurant": restaurant_doc.name, draft_field: ["in", references]},
 	):
 		frappe.throw(
 			_("This theme is used by a public menu draft. Select another theme before deleting it."),
@@ -216,7 +219,7 @@ def delete_public_menu_theme(restaurant, name):
 			"URY Public Menu",
 			{
 				"restaurant": restaurant_doc.name,
-				published_field: theme.theme_name,
+				published_field: ["in", references],
 				published_snapshot: empty_snapshot,
 			},
 		):
