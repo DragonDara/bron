@@ -22,6 +22,7 @@ export function MenuNavigator({
   locale,
   title,
   interactive,
+  topOffset,
 }: {
   entries: NavigationEntry[]
   sections: NavigationSection[]
@@ -29,6 +30,8 @@ export function MenuNavigator({
   locale: MenuLocale
   title: string
   interactive: boolean
+  /** Height of the compact header above the sticky bar, if any. */
+  topOffset: number
 }) {
   const nav = useRef<HTMLElement>(null)
   const [stuck, setStuck] = useState(false)
@@ -50,8 +53,11 @@ export function MenuNavigator({
 
     // `top: -1px` leaves the stuck bar one pixel out of view.
     const bar = new IntersectionObserver(
-      ([entry]) => setStuck(entry.intersectionRatio < 1 && entry.boundingClientRect.top < 100),
-      { threshold: 1, rootMargin: '0px' },
+      ([entry]) =>
+        setStuck(
+          entry.intersectionRatio < 1 && entry.boundingClientRect.top < topOffset + 100,
+        ),
+      { threshold: 1, rootMargin: `-${topOffset}px 0px 0px 0px` },
     )
     bar.observe(element)
 
@@ -60,7 +66,7 @@ export function MenuNavigator({
         const visible = observed.find((entry) => entry.isIntersecting)
         if (visible) setActive(`#${visible.target.id}`)
       },
-      { rootMargin: '-96px 0px -65% 0px' },
+      { rootMargin: `-${96 + topOffset}px 0px -65% 0px` },
     )
     for (const href of hrefs.split('|')) {
       const target = document.getElementById(href.slice(1))
@@ -71,7 +77,7 @@ export function MenuNavigator({
       bar.disconnect()
       targets.disconnect()
     }
-  }, [hrefs, interactive])
+  }, [hrefs, interactive, topOffset])
 
   useEffect(() => {
     const list = nav.current?.querySelector<HTMLElement>('.menu-navigator-links')
@@ -95,7 +101,7 @@ export function MenuNavigator({
       aria-label={t(locale, 'menuSections')}
       style={{ color }}
     >
-      {stuck && <p className="menu-navigator-title">{title}</p>}
+      {stuck && !topOffset && <p className="menu-navigator-title">{title}</p>}
       {sections.length > 0 && (
         <div className="menu-section-cards">
           {sections.map((section) => (
