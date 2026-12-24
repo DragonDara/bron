@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import { QRCodeCanvas } from 'qrcode.react';
+import { useEffect, useState } from 'react';
 import { Copy, Download } from 'lucide-react';
 import {
   Button,
@@ -12,6 +11,7 @@ import {
   showToast,
 } from '@ury/ui';
 import { translate } from '../../i18n/translate';
+import { drawQrCode } from './qr-canvas';
 
 const COLOR_STORAGE_KEY = 'ury.publicMenu.qrColor';
 const EXPORT_SIZE = 1024;
@@ -31,7 +31,32 @@ export function PublicMenuQrDialog({
     () => window.localStorage.getItem(COLOR_STORAGE_KEY) ?? '#000000',
   );
   const [showLogo, setShowLogo] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null);
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (!showLogo || !logo) {
+      setLogoImage(null);
+      return;
+    }
+    let active = true;
+    const image = new Image();
+    // Keeps the canvas exportable for logos served from another origin.
+    image.crossOrigin = 'anonymous';
+    image.onload = () => active && setLogoImage(image);
+    image.onerror = () =>
+      active && showToast.error(translate('Logo could not be loaded.'));
+    image.src = logo;
+    return () => {
+      active = false;
+    };
+  }, [logo, showLogo]);
+
+  useEffect(() => {
+    const context = canvas?.getContext('2d');
+    if (!context || !publicUrl) return;
+    drawQrCode(context, { value: publicUrl, size: EXPORT_SIZE, color, logo: logoImage });
+  }, [canvas, color, logoImage, publicUrl]);
 
   const changeColor = (value: string) => {
     setColor(value);
@@ -39,9 +64,9 @@ export function PublicMenuQrDialog({
   };
 
   const download = () => {
-    if (!canvas.current) return;
+    if (!canvas) return;
     const link = document.createElement('a');
-    link.href = canvas.current.toDataURL('image/png');
+    link.href = canvas.toDataURL('image/png');
     link.download = 'menu-qr.png';
     link.click();
   };
@@ -66,25 +91,13 @@ export function PublicMenuQrDialog({
           {publicUrl ? (
             <>
               <div className="flex justify-center">
-                <QRCodeCanvas
-                  ref={canvas}
-                  value={publicUrl}
-                  size={EXPORT_SIZE}
-                  fgColor={color}
-                  marginSize={4}
-                  level={showLogo && logo ? 'H' : 'M'}
+                <canvas
+                  ref={setCanvas}
+                  width={EXPORT_SIZE}
+                  height={EXPORT_SIZE}
+                  role="img"
+                  aria-label={translate('Public QR menu')}
                   style={{ width: 192, height: 192 }}
-                  imageSettings={
-                    showLogo && logo
-                      ? {
-                          src: logo,
-                          width: EXPORT_SIZE / 5,
-                          height: EXPORT_SIZE / 5,
-                          excavate: true,
-                          crossOrigin: 'anonymous',
-                        }
-                      : undefined
-                  }
                 />
               </div>
               <div className="flex items-center justify-center gap-4 text-sm">
