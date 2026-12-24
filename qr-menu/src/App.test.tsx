@@ -26,7 +26,23 @@ const payload = {
   layout: {
     title: 'Основное меню',
     version: 2,
-    nodes: {},
+    nodes: {
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['header', 'category'],
+      },
+      header: {
+        type: { resolvedName: 'HeaderBlock' },
+        props: { showLogo: false, showBanner: false, showAddress: true },
+        nodes: [],
+      },
+      category: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Основные блюда', showImage: false },
+        nodes: [],
+      },
+    },
   },
   catalog: {
     courses: [
@@ -65,29 +81,9 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
-  it('renders snapshot blocks and appends courses missing from the snapshot', () => {
+  it('hides courses the layout does not place, including from search', () => {
     const snapshotPayload = {
       ...payload,
-      layout: {
-        ...payload.layout,
-        nodes: {
-          ROOT: {
-            type: { resolvedName: 'ContainerBlock' },
-            props: {},
-            nodes: ['header', 'category'],
-          },
-          header: {
-            type: { resolvedName: 'HeaderBlock' },
-            props: { showLogo: false, showBanner: false },
-            nodes: [],
-          },
-          category: {
-            type: { resolvedName: 'CategoryBlock' },
-            props: { course: 'Основные блюда', showImage: false },
-            nodes: [],
-          },
-        },
-      },
       catalog: {
         courses: [
           ...payload.catalog.courses,
@@ -120,8 +116,11 @@ describe('QR menu', () => {
     render(<App rawPayload={snapshotPayload} />)
 
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Напитки' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Чай' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Чай' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Чай' } })
+
+    expect(screen.getByText('Ничего не найдено.')).toBeInTheDocument()
   })
 
   it('switches UI labels and dish names to the chosen language', () => {
