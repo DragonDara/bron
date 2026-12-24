@@ -12,7 +12,10 @@ import { isRecord } from './editor-context'
 type CraftMetadata = {
   displayName: string
   props: Record<string, unknown>
-  rules?: { canMoveIn?: (nodes: CraftNode[]) => boolean }
+  rules?: {
+    canDrag?: () => boolean
+    canMoveIn?: (nodes: CraftNode[]) => boolean
+  }
 }
 type CraftBlock<P> = FC<P> & { craft: CraftMetadata }
 
@@ -185,6 +188,8 @@ export const HeaderBlock = defineBlock(
       showAddress: true,
       showSocialMedia: true,
     },
+    // The header always opens the menu, as in Biztro.
+    rules: { canDrag: () => false },
   },
 )
 
