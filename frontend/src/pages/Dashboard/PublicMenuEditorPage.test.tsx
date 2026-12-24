@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PublicMenuEditorPage } from './PublicMenuEditorPage';
 
@@ -11,6 +11,10 @@ const { service, showToast } = vi.hoisted(() => ({
     saveTheme: vi.fn(),
     deleteTheme: vi.fn(),
     publishMenu: vi.fn(),
+    setActiveMenu: vi.fn(),
+    revertDraft: vi.fn(),
+    unpublishMenu: vi.fn(),
+    renameMenu: vi.fn(),
   },
   showToast: {
     success: vi.fn(),
@@ -91,34 +95,73 @@ describe('PublicMenuEditorPage', () => {
       status: 'Published',
       is_active: false,
     });
+    service.setActiveMenu.mockResolvedValue({
+      name: 'PUBLIC-MENU-1',
+      active: true,
+      enabled: true,
+      public_url: 'https://restaurant.example',
+    });
+    service.revertDraft.mockResolvedValue({ name: 'PUBLIC-MENU-1' });
   });
 
-  it('saves the Craft snapshot before allowing explicit publish', async () => {
+  it('saves unsaved changes and makes the menu live with one publish click', async () => {
     renderEditor();
 
     expect(await screen.findByRole('heading', { name: 'Menu layout' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() => {
-      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+      expect(service.setActiveMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
     });
+    expect(service.publishMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
     const [menuName, serialData, fontTheme, colorTheme] =
       service.saveDraft.mock.calls[0];
     expect(menuName).toBe('PUBLIC-MENU-1');
     expect(JSON.parse(serialData).ROOT).toBeDefined();
     expect(fontTheme).toBeNull();
     expect(colorTheme).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Publish changes' }),
+    ).toBeDisabled();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  it('autosaves the draft after a quiet period', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(showToast.success).not.toHaveBeenCalled();
+  });
+
+  it('reverts unpublished changes to the live menu', async () => {
+    service.getEditorPayload.mockResolvedValue({
+      ...editorResponse,
+      menu: {
+        ...editorResponse.menu,
+        status: 'Published',
+        is_active: true,
+        has_unpublished_changes: true,
+      },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    await waitFor(() => {
-      expect(service.publishMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
-    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revert changes' }));
+
+    await waitFor(() => expect(service.revertDraft).toHaveBeenCalledWith('PUBLIC-MENU-1'));
+    await waitFor(() => expect(service.getEditorPayload).toHaveBeenCalledTimes(2));
   });
 
   it('creates a restaurant-scoped theme and marks the draft dirty', async () => {
@@ -145,7 +188,7 @@ describe('PublicMenuEditorPage', () => {
         value: { fontDisplay: 'Georgia', fontText: 'Arial' },
       });
     });
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
   it('undoes and redoes block insertion from the floating bar', async () => {
@@ -168,18 +211,6 @@ describe('PublicMenuEditorPage', () => {
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
     await waitFor(() => {
       expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
-    });
-  });
-
-  it('requires saving a layout before a new menu can be published', async () => {
-    renderEditor();
-    await screen.findByRole('heading', { name: 'Menu layout' });
-
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     });
   });
 
