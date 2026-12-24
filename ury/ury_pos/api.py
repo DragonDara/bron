@@ -1002,7 +1002,6 @@ def getPosProfileFull(pos_profile):
         "custom_service_charge_end_time": profile.get("custom_service_charge_end_time"),
         "custom_service_charge_percentage": profile.get("custom_service_charge_percentage"),
         "custom_service_charge_order_types": profile.get("custom_service_charge_order_types"),
-        **get_default_customer_config(profile),
     }
 
 
