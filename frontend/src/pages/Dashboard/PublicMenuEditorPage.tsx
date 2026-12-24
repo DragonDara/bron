@@ -20,6 +20,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   publicMenuService,
+  uploadPublicMenuImage,
   type PublicMenuEditorResponse,
   type PublicMenuRecord,
 } from '../../services/public-menu';
@@ -420,6 +421,7 @@ export function PublicMenuEditorPage() {
         fontTheme={fontTheme}
         colorTheme={colorTheme}
         onThemeChange={changeTheme}
+        onUploadImage={uploadPublicMenuImage}
         onSaveTheme={saveTheme}
         onDeleteTheme={deleteTheme}
         onSave={handleSave}
