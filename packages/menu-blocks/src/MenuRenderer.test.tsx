@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MenuRenderer, menuItemCodes } from './MenuRenderer'
 import { collectMenuFonts } from './fonts'
+import { openingStatus } from './opening-hours'
 import type { PublicMenuPayload } from './payload'
 
 const payload: PublicMenuPayload = {
@@ -310,14 +311,63 @@ describe('MenuRenderer', () => {
     }
 
     const markup = renderToStaticMarkup(
-      <MenuRenderer payload={profilePayload} locale="en" />,
+      <MenuRenderer
+        payload={{
+          ...profilePayload,
+          layout: {
+            ...profilePayload.layout,
+            nodes: {
+              ...profilePayload.layout.nodes,
+              header: {
+                type: { resolvedName: 'HeaderBlock' },
+                props: { showAddress: true },
+                nodes: [],
+              },
+            },
+          },
+        }}
+        locale="en"
+      />,
     )
 
-    expect(markup).toContain('Dine in')
-    expect(markup).toContain('Delivery')
-    expect(markup).toContain('Delivery fee:')
-    expect(markup).toContain('Opening hours')
-    expect(markup).toContain('Monday')
-    expect(markup).toContain('09:00–22:00')
+    expect(markup).toContain('Hours and contacts:')
+    expect(markup).toContain('restaurant-status-dot')
+  })
+
+  it('tells whether the restaurant is open in its own time zone', () => {
+    const hours = {
+      timezone: 'Asia/Almaty',
+      days: {
+        monday: [{ service: '', opens: '18:00:00', closes: '02:00:00' }],
+      },
+    }
+
+    // Tuesday 01:00 in Almaty still belongs to Monday's late opening.
+    expect(
+      openingStatus(hours, new Date('2026-12-28T20:00:00Z'), 'en'),
+    ).toEqual({ open: true, label: 'Open until 02:00' })
+    expect(
+      openingStatus(hours, new Date('2026-12-28T12:00:00Z'), 'en'),
+    ).toEqual({ open: false, label: 'Closed · opens at 18:00' })
+  })
+
+  it('shows ALL CAPS names in normal case and asks the waiter for unpriced dishes', () => {
+    const [soup] = payload.catalog.items
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        locale="en"
+        payload={{
+          ...payload,
+          catalog: {
+            ...payload.catalog,
+            items: [{ ...soup, name: 'СУП ТОМ ЯМ', price: 0, allergens: 'seafood' }],
+          },
+        }}
+      />,
+    )
+
+    expect(markup).toContain('Суп Том Ям')
+    expect(markup).toContain('Ask your waiter')
+    expect(markup).toContain('title="Seafood"')
   })
 })

@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -10,27 +11,23 @@ import {
 } from 'react'
 import {
   DEFAULT_MENU_LOCALE,
-  intlLocale,
   t,
   type MenuLocale,
 } from './i18n'
+import { AllergenList } from './Allergens'
 import { menuPatternUrl } from './backgrounds'
+import { normalizeMenuDescription, normalizeMenuLabel } from './casing'
+import { FeaturedCarousel } from './FeaturedCarousel'
 import { collectMenuFonts, useMenuFonts } from './fonts'
+import { formatPrice } from './format'
 import { localizePublicMenuPayload } from './localize'
+import { MenuNavigator, type NavigationEntry } from './MenuNavigator'
 import type { PublicMenuPayload } from './payload'
+import { RestaurantInfoButton, RestaurantInfoDialog } from './RestaurantInfo'
 import { SocialIcon } from './SocialIcon'
 import './menu.css'
 type MenuCourse = PublicMenuPayload['catalog']['courses'][number]
 type MenuItem = PublicMenuPayload['catalog']['items'][number]
-const OPENING_WEEKDAYS = [
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-  'sunday',
-] as const
 type MenuNode = {
   type?: { resolvedName?: string }
   props?: Record<string, unknown>
@@ -51,6 +48,7 @@ type RenderContextValue = {
   coursesByName: Map<string, MenuCourse>
   representedItems: Set<string>
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void
+  onShowInfo?: (trigger: HTMLButtonElement) => void
 }
 
 const RenderContext = createContext<RenderContextValue | null>(null)
@@ -70,9 +68,9 @@ function buildRenderContext(
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void,
 ): RenderContextValue {
   // Without an explicit locale (the editor canvas) the source text is shown.
-  const payload = locale
-    ? localizePublicMenuPayload(sourcePayload, locale)
-    : sourcePayload
+  const payload = withReadableCasing(
+    locale ? localizePublicMenuPayload(sourcePayload, locale) : sourcePayload,
+  )
   const itemsByCode = new Map(
     payload.catalog.items.map((item) => [item.item_code, item]),
   )
@@ -89,6 +87,30 @@ function buildRenderContext(
     coursesByName,
     representedItems: placedItemCodes(nodes),
     onItemSelect,
+  }
+}
+
+/** ALL CAPS catalog names are shown in normal case, as in Biztro. */
+function withReadableCasing(payload: PublicMenuPayload): PublicMenuPayload {
+  return {
+    ...payload,
+    catalog: {
+      courses: payload.catalog.courses.map((course) => ({
+        ...course,
+        course: normalizeMenuLabel(course.course),
+      })),
+      items: payload.catalog.items.map((item) => ({
+        ...item,
+        name: normalizeMenuLabel(item.name),
+        description: item.description
+          ? normalizeMenuDescription(item.description)
+          : item.description,
+        variants: item.variants.map((variant) => ({
+          ...variant,
+          name: normalizeMenuLabel(variant.name),
+        })),
+      })),
+    },
   }
 }
 
@@ -201,19 +223,25 @@ export function MenuRenderer({
 }) {
   const nodes = sourcePayload.layout.nodes
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
+  const [infoOpen, setInfoOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
   const wasDialogOpen = useRef(false)
   const closeDetails = () => setSelectedItem(null)
-  const context = buildRenderContext(
-    sourcePayload,
-    nodes,
-    locale,
-    (item, trigger) => {
+  const closeInfo = useCallback(() => {
+    setInfoOpen(false)
+    triggerRef.current?.focus()
+  }, [])
+  const context: RenderContextValue = {
+    ...buildRenderContext(sourcePayload, nodes, locale, (item, trigger) => {
       triggerRef.current = trigger
       setSelectedItem(item)
+    }),
+    onShowInfo: (trigger) => {
+      triggerRef.current = trigger
+      setInfoOpen(true)
     },
-  )
+  }
 
   useEffect(() => {
     if (selectedItem) {
@@ -255,7 +283,11 @@ export function MenuRenderer({
         className="menu-content"
         lang={locale}
         aria-label={t(context.locale, 'restaurantMenu')}
-        style={publicMenuThemeStyles(payload.layout.themes)}
+        style={{
+          ...publicMenuThemeStyles(payload.layout.themes),
+          // The sticky navigation needs an opaque page color behind it.
+          '--menu-page-background': safeColor(rootProps.backgroundColor),
+        } as MenuThemeStyle}
       >
         <div
           className="menu-layout"
@@ -278,14 +310,26 @@ export function MenuRenderer({
           ))}
         </div>
       </section>
-      {selectedItem && (
-        <ItemDetailsDialog
-          item={selectedItem}
-          locale={context.locale}
-          currency={payload.restaurant.currency}
-          closeButtonRef={closeButtonRef}
-          onClose={closeDetails}
-        />
+      {/* Dialogs sit outside the size-contained section but keep its theme. */}
+      {(selectedItem || infoOpen) && (
+        <div style={publicMenuThemeStyles(payload.layout.themes)}>
+          {selectedItem && (
+            <ItemDetailsDialog
+              item={selectedItem}
+              locale={context.locale}
+              currency={payload.restaurant.currency}
+              closeButtonRef={closeButtonRef}
+              onClose={closeDetails}
+            />
+          )}
+          {infoOpen && (
+            <RestaurantInfoDialog
+              restaurant={payload.restaurant}
+              locale={context.locale}
+              onClose={closeInfo}
+            />
+          )}
+        </div>
       )}
     </RenderContext.Provider>
   )
@@ -378,15 +422,23 @@ export function MenuBlockContent({
           className="menu-course menu-featured"
           aria-label={t(context.locale, 'featured')}
         >
-          <div className="menu-items">
-            {items.map((item) => (
-              <MenuItemCard
-                item={item}
-                key={item.item_code}
-                props={props}
-              />
-            ))}
-          </div>
+          <FeaturedCarousel
+            items={items}
+            locale={context.locale}
+            autoPlay={props.autoPlay !== false}
+            priceLabel={(price) =>
+              priceLabel(price, context.payload.restaurant.currency, context.locale)
+            }
+            itemStyle={{
+              fontFamily: safeFontFamily(props.itemFontFamily) ?? 'var(--menu-font-display, inherit)',
+              fontWeight: safeFontWeight(props.itemFontWeight),
+            }}
+            priceStyle={{
+              fontFamily: safeFontFamily(props.priceFontFamily) ?? 'var(--menu-font-text, inherit)',
+              fontWeight: safeFontWeight(props.priceFontWeight),
+            }}
+            onSelect={context.onItemSelect}
+          />
         </section>
       ) : (
         empty
@@ -400,7 +452,13 @@ export function MenuBlockContent({
     case 'NavigatorBlock': {
       const entries = navigationEntries(context)
       return entries.length > 0 ? (
-        <MenuNavigator entries={entries} color={safeColor(props.color)} />
+        <MenuNavigator
+          entries={entries}
+          color={safeColor(props.color)}
+          locale={context.locale}
+          title={context.payload.restaurant.name}
+          interactive={Boolean(context.onItemSelect)}
+        />
       ) : (
         empty
       )
@@ -607,12 +665,12 @@ function MenuItemCard({
           )}
         </div>
         {item.description && (
-          <p style={descriptionStyle}>{item.description}</p>
+          <p className="item-description" style={descriptionStyle}>
+            {item.description}
+          </p>
         )}
         {item.allergens && (
-          <p className="item-detail">
-            {t(locale, 'allergens', { value: item.allergens })}
-          </p>
+          <AllergenList value={item.allergens} locale={locale} />
         )}
         {item.ingredients.length > 0 && (
           <p className="item-detail">
@@ -620,7 +678,7 @@ function MenuItemCard({
           </p>
         )}
         <p className="item-price" style={priceStyle}>
-          {formatPrice(item.price, currency, locale)}
+          {priceLabel(item.price, currency, locale)}
         </p>
         {item.variants.length > 0 && (
           <ul className="item-variants">
@@ -628,7 +686,7 @@ function MenuItemCard({
               <li key={variant.item_code}>
                 <span>{variant.name}</span>
                 <span style={priceStyle}>
-                  {formatPrice(variant.price, currency, locale)}
+                  {priceLabel(variant.price, currency, locale)}
                 </span>
               </li>
             ))}
@@ -692,9 +750,7 @@ function ItemDetailsDialog({
         <h2 id="menu-item-dialog-title">{item.name}</h2>
         {item.description && <p>{item.description}</p>}
         {item.allergens && (
-          <p className="item-detail">
-            {t(locale, 'allergens', { value: item.allergens })}
-          </p>
+          <AllergenList value={item.allergens} locale={locale} labelled />
         )}
         {item.ingredients.length > 0 && (
           <p className="item-detail">
@@ -702,14 +758,14 @@ function ItemDetailsDialog({
           </p>
         )}
         <p className="item-price">
-          {formatPrice(item.price, currency, locale)}
+          {priceLabel(item.price, currency, locale)}
         </p>
         {item.variants.length > 0 && (
           <ul className="item-variants">
             {item.variants.map((variant) => (
               <li key={variant.item_code}>
                 <span>{variant.name}</span>
-                <span>{formatPrice(variant.price, currency, locale)}</span>
+                <span>{priceLabel(variant.price, currency, locale)}</span>
               </li>
             ))}
           </ul>
@@ -719,6 +775,15 @@ function ItemDetailsDialog({
   )
 }
 
+/** Unpriced dishes are sold at the price the waiter names. */
+function priceLabel(
+  price: number,
+  currency: string | null,
+  locale: MenuLocale,
+): string {
+  return price > 0 ? formatPrice(price, currency, locale) : t(locale, 'askWaiter')
+}
+
 function RestaurantHeader({
   restaurant,
   props = {},
@@ -726,7 +791,8 @@ function RestaurantHeader({
   restaurant: PublicMenuPayload['restaurant']
   props?: Record<string, unknown>
 }) {
-  const locale = useContext(RenderContext)?.locale ?? DEFAULT_MENU_LOCALE
+  const context = useContext(RenderContext)
+  const locale = context?.locale ?? DEFAULT_MENU_LOCALE
   const showAll = Object.keys(props).length === 0
   const showBanner = showAll || props.showBanner === true
   const showLogo = showAll || props.showLogo === true
@@ -778,26 +844,31 @@ function RestaurantHeader({
           />
         </div>
       )}
-      {showLogo && restaurant.logo && (
-        <img
-          className="restaurant-logo"
-          src={restaurant.logo}
-          alt=""
-          width="96"
-          height="96"
-        />
-      )}
+      {showLogo &&
+        (restaurant.logo ? (
+          <img
+            className="restaurant-logo"
+            src={restaurant.logo}
+            alt=""
+            width="96"
+            height="96"
+          />
+        ) : (
+          <span className="restaurant-logo restaurant-logo-initials" aria-hidden>
+            {initials(restaurant.name)}
+          </span>
+        ))}
       <div className="restaurant-heading">
         <h1>{restaurant.name}</h1>
         {restaurant.description && <p>{restaurant.description}</p>}
       </div>
       {showAddress && (
-        <RestaurantContact
-          phone={restaurant.phone}
-          address={restaurant.address}
+        <RestaurantInfoButton
+          restaurant={restaurant}
+          locale={locale}
+          onOpen={context?.onShowInfo}
         />
       )}
-      <RestaurantInformation restaurant={restaurant} />
       {showSocialMedia && (socialLinks.length > 0 || website) && (
         <nav
           className="restaurant-socials"
@@ -825,115 +896,14 @@ function RestaurantHeader({
   )
 }
 
-function RestaurantInformation({
-  restaurant,
-}: {
-  restaurant: PublicMenuPayload['restaurant']
-}) {
-  const locale = useContext(RenderContext)?.locale ?? DEFAULT_MENU_LOCALE
-  const activeServices = [
-    restaurant.services?.dine_in ? t(locale, 'dineIn') : null,
-    restaurant.services?.takeout ? t(locale, 'takeout') : null,
-    restaurant.services?.delivery ? t(locale, 'delivery') : null,
-  ].filter((service): service is string => service !== null)
-  const hasDelivery = restaurant.services?.delivery === true
-  const openingDays = restaurant.opening_hours?.days
-  const visibleDays = openingDays
-    ? OPENING_WEEKDAYS.filter((day) => (openingDays[day]?.length ?? 0) > 0)
-    : []
-
-  if (
-    activeServices.length === 0 &&
-    visibleDays.length === 0
-  ) {
-    return null
-  }
-
-  return (
-    <div className="restaurant-information">
-      {activeServices.length > 0 && (
-        <section aria-label={t(locale, 'services')}>
-          <h2>{t(locale, 'services')}</h2>
-          <ul className="restaurant-services">
-            {activeServices.map((service) => (
-              <li key={service}>{service}</li>
-            ))}
-          </ul>
-          {hasDelivery && restaurant.delivery_fee !== undefined && (
-            <p>
-              {t(locale, 'deliveryFee', {
-                value: formatPrice(
-                  restaurant.delivery_fee,
-                  restaurant.currency,
-                  locale,
-                ),
-              })}
-            </p>
-          )}
-        </section>
-      )}
-      {visibleDays.length > 0 && openingDays && (
-        <section aria-label={t(locale, 'openingHours')}>
-          <h2>{t(locale, 'openingHours')}</h2>
-          <ul className="restaurant-opening-hours">
-            {visibleDays.map((day) => (
-              <li key={day}>
-                <span>{t(locale, day)}</span>
-                <span>
-                  {openingDays[day]
-                    .map(
-                      ({ service, opens, closes }) =>
-                        `${service ? `${service}: ` : ''}${formatTime(opens)}–${formatTime(closes)}`,
-                    )
-                    .join(', ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  )
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
 }
-
-function RestaurantContact({
-  phone,
-  address,
-}: {
-  phone: string | null
-  address: Record<string, unknown>
-}) {
-  const addressText = [
-    address.address_line1,
-    address.address_line2,
-    address.city,
-    address.state,
-    address.country,
-    address.pincode,
-  ]
-    .filter((value): value is string => typeof value === 'string' && value.length > 0)
-    .join(', ')
-
-  if (!phone && !addressText) return null
-
-  const phoneHref = phone?.replace(/[^\d+*#;]/g, '')
-  return (
-    <address className="restaurant-contact">
-      {addressText && (
-        <a
-          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {addressText}
-        </a>
-      )}
-      {phone && phoneHref && <a href={`tel:${phoneHref}`}>{phone}</a>}
-    </address>
-  )
-}
-
-type NavigationEntry = { href: string; label: string }
 
 /** Category and heading links, in the order guests scroll past them. */
 function navigationEntries(context: RenderContextValue): NavigationEntry[] {
@@ -963,30 +933,6 @@ function navigationEntries(context: RenderContextValue): NavigationEntry[] {
     })
   }
   return entries
-}
-
-function MenuNavigator({
-  entries,
-  color,
-}: {
-  entries: NavigationEntry[]
-  color: string | undefined
-}) {
-  const locale = useContext(RenderContext)?.locale ?? DEFAULT_MENU_LOCALE
-
-  return (
-    <nav
-      className="menu-navigator"
-      aria-label={t(locale, 'menuSections')}
-      style={{ color }}
-    >
-      {entries.map((entry, index) => (
-        <a href={entry.href} key={`${entry.href}-${index}`}>
-          {entry.label}
-        </a>
-      ))}
-    </nav>
-  )
 }
 
 export function menuContainerStyle(
@@ -1047,11 +993,6 @@ function textStyle(props: Record<string, unknown>): CSSProperties {
     textAlign: safeTextAlign(props.textAlign),
     margin: '0.5rem 1rem',
   }
-}
-
-function formatTime(value: string): string {
-  const [hours, minutes] = value.split(':')
-  return hours && minutes ? `${hours}:${minutes}` : value
 }
 
 function asNode(value: unknown): MenuNode | undefined {
@@ -1262,29 +1203,4 @@ function headingShapeValue(value: unknown): string | undefined {
   return typeof value === 'string' && HEADING_SHAPES.includes(value)
     ? value
     : undefined
-}
-
-function formatPrice(
-  price: number,
-  currency: string | null,
-  locale: MenuLocale,
-): string {
-  const numberLocale = intlLocale(locale)
-  if (currency) {
-    try {
-      return price.toLocaleString(numberLocale, {
-        style: 'currency',
-        currency,
-        currencyDisplay: 'narrowSymbol',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      })
-    } catch {
-      // Not an ISO 4217 code; fall back to the raw label below.
-    }
-  }
-  const formattedPrice = price.toLocaleString(numberLocale, {
-    maximumFractionDigits: 2,
-  })
-  return currency ? `${formattedPrice} ${currency}` : formattedPrice
 }
