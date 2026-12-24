@@ -1011,15 +1011,21 @@ function navigationEntries(context: RenderContextValue): {
   const entries: NavigationEntry[] = []
   const sections: NavigationSection[] = []
   const sectionOf = new Map<string, string>()
+  // Sections with the same title share one card, so a split section stays one.
+  const sectionByTitle = new Map<string, string>()
   for (const [nodeId, node] of orderedBlocks(context.nodes)) {
     const name = node.type?.resolvedName
     const props = node.props ?? {}
     if (name === 'MenuSectionBlock') {
-      for (const child of childIds(node)) sectionOf.set(child, nodeId)
+      const title = textValue(props.title)
+      const sectionId = sectionByTitle.get(title.trim()) ?? nodeId
+      for (const child of childIds(node)) sectionOf.set(child, sectionId)
+      if (sectionId !== nodeId) continue
+      if (title.trim()) sectionByTitle.set(title.trim(), nodeId)
       sections.push({
         id: nodeId,
         href: `#${sectionAnchor(nodeId)}`,
-        title: textValue(props.title),
+        title,
         image: safeBackgroundImage(props.coverImage),
       })
       continue

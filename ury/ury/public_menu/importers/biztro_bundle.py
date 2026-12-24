@@ -303,7 +303,11 @@ class _BundleImporter:
 		for variant in self.bundle["variants"]:
 			variants_by_item.setdefault(variant["menuItemId"], []).append(variant)
 
-		for item in self.bundle["items"]:
+		# Biztro lists the dishes of a category by name.
+		for item in sorted(
+			self.bundle["items"],
+			key=lambda row: (row["name"] or "").strip().casefold().replace("ё", "е"),
+		):
 			name = (item["name"] or "").strip()
 			if not name:
 				continue

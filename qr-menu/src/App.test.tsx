@@ -81,7 +81,8 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
-  it('hides courses the layout does not place, including from search', () => {    const snapshotPayload = {
+  it('hides courses the layout does not place, including from search', () => {
+    const snapshotPayload = {
       ...payload,
       catalog: {
         courses: [
@@ -141,6 +142,66 @@ describe('QR menu', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows one card for a section split into two blocks', () => {
+    const course = (name: string) => ({
+      name,
+      course: name,
+      icon: null,
+      cover_image: null,
+      sort_order: 0,
+    })
+    const item = (name: string) => ({
+      ...payload.catalog.items[0],
+      item_code: name,
+      name: `${name} dish`,
+      course: name,
+    })
+    const section = (title: string, child: string) => ({
+      type: { resolvedName: 'MenuSectionBlock' },
+      props: { title },
+      nodes: [child],
+    })
+    const category = (name: string) => ({
+      type: { resolvedName: 'CategoryBlock' },
+      props: { course: name },
+      nodes: [],
+    })
+
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          layout: {
+            ...payload.layout,
+            nodes: {
+              ROOT: {
+                type: { resolvedName: 'ContainerBlock' },
+                props: {},
+                nodes: ['nav', 's1', 's2', 's3'],
+              },
+              nav: { type: { resolvedName: 'NavigatorBlock' }, props: {}, nodes: [] },
+              s1: section('Кухня', 'a'),
+              s2: section('Бар', 'b'),
+              s3: section('Кухня', 'c'),
+              a: category('Супы'),
+              b: category('Вино'),
+              c: category('Десерты'),
+            },
+          },
+          catalog: {
+            courses: [course('Супы'), course('Вино'), course('Десерты')],
+            items: [item('Супы'), item('Вино'), item('Десерты')],
+          },
+        }}
+      />,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'Разделы меню' })
+    expect(within(nav).getAllByRole('link', { name: 'Кухня' })).toHaveLength(1)
+    expect(within(nav).getByRole('link', { name: 'Десерты' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Вино' })).not.toBeInTheDocument()
   })
 
   it('credits Bron and shows when the menu was last published', () => {

@@ -26,6 +26,7 @@ def convert_snapshot(
 	nodes = copy.deepcopy(nodes or {})
 	report = {"pruned": [], "backgrounds_dropped": 0}
 	section_covers = section_covers or {}
+	sections_by_category = {}
 
 	for key in list(nodes):
 		node = nodes.get(key)
@@ -54,6 +55,9 @@ def convert_snapshot(
 			if not course:
 				_prune(nodes, key, report, f"category {category_id}")
 				continue
+			section = (props.get("data") or {}).get("menuSection")
+			if section:
+				sections_by_category[key] = section
 			props.pop("data", None)
 			props["course"] = course
 		elif name == "ItemBlock":
@@ -72,7 +76,51 @@ def convert_snapshot(
 			}
 
 	_drop_missing_children(nodes)
+	_wrap_menu_sections(nodes, sections_by_category, section_covers)
 	return nodes, report
+
+
+def _wrap_menu_sections(nodes, sections_by_category, section_covers):
+	"""Turn Biztro's per-category menu section into MenuSectionBlocks.
+
+	Only neighbouring categories are grouped, so the page order is kept; blocks
+	with the same title share one navigation card.
+	"""
+	containers = [
+		(key, node)
+		for key, node in nodes.items()
+		if (node.get("type") or {}).get("resolvedName") == "ContainerBlock"
+	]
+	for parent_key, parent in containers:
+		children = []
+		current_id = None
+		for child in parent.get("nodes") or []:
+			section = sections_by_category.get(child)
+			if not section:
+				current_id = None
+				children.append(child)
+				continue
+			if section.get("id") != current_id:
+				current_id = section.get("id")
+				block_key = f"section-{child}"
+				nodes[block_key] = {
+					"type": {"resolvedName": "MenuSectionBlock"},
+					"isCanvas": True,
+					"props": {
+						"title": section.get("name") or "",
+						"coverImage": section_covers.get(current_id),
+					},
+					"displayName": "MenuSectionBlock",
+					"custom": {},
+					"parent": parent_key,
+					"hidden": False,
+					"nodes": [],
+					"linkedNodes": {},
+				}
+				children.append(block_key)
+			nodes[children[-1]]["nodes"].append(child)
+			nodes[child]["parent"] = children[-1]
+		parent["nodes"] = children
 
 
 def _drop_missing_children(nodes):
