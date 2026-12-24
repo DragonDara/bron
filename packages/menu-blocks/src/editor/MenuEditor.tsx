@@ -23,7 +23,7 @@ import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { MENU_BLOCK_RESOLVER } from './blocks'
 import {
   EditorPayloadContext,
-  ImageUploadContext,
+  ImageLibraryContext,
   StyleClipboardContext,
 } from './editor-context'
 import { CatalogPanel, ElementsPanel } from './EditorSidebar'
@@ -64,6 +64,8 @@ export interface MenuEditorProps {
   onDeleteTheme?: (id: string) => Promise<boolean>
   /** Uploads a page background image and resolves to its public URL. */
   onUploadImage?: (file: File) => Promise<string>
+  /** Lists previously uploaded background images; keep it referentially stable. */
+  onListImages?: () => Promise<string[]>
   onSave: (
     serialData: string,
     options?: { auto: boolean },
@@ -133,19 +135,24 @@ export function MenuEditor({
   initialNodes,
   payload,
   onUploadImage,
+  onListImages,
   ...props
 }: MenuEditorProps) {
   const data = Object.keys(initialNodes).length
     ? JSON.stringify(withoutMissingChildren(initialNodes))
     : JSON.stringify(DEFAULT_LAYOUT)
+  const library = useMemo(
+    () => ({ upload: onUploadImage, list: onListImages }),
+    [onListImages, onUploadImage],
+  )
 
   return (
     <EditorPayloadContext.Provider value={payload}>
-      <ImageUploadContext.Provider value={onUploadImage ?? null}>
+      <ImageLibraryContext.Provider value={library}>
         <Editor resolver={MENU_BLOCK_RESOLVER}>
           <EditorWorkspace payload={payload} data={data} {...props} />
         </Editor>
-      </ImageUploadContext.Provider>
+      </ImageLibraryContext.Provider>
     </EditorPayloadContext.Provider>
   )
 }
@@ -164,7 +171,7 @@ function EditorWorkspace({
   saving = false,
   autoSaveDelay,
   renderTopBar,
-}: Omit<MenuEditorProps, 'initialNodes' | 'onUploadImage'> & {
+}: Omit<MenuEditorProps, 'initialNodes' | 'onUploadImage' | 'onListImages'> & {
   data: string
 }) {
   const { query } = useEditor()
