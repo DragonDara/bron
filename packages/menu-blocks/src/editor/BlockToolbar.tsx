@@ -14,6 +14,7 @@ import { createElement, useCallback, useContext } from 'react'
 import { cn } from '@ury/ui'
 import {
   BLOCK_LABELS,
+  DeleteBlockContext,
   isRecord,
   StyleClipboardContext,
 } from './editor-context'
@@ -37,6 +38,7 @@ export function BlockToolbar({ name }: { name: string }) {
     return { index: children.indexOf(id), siblings: children.length }
   })
   const clipboard = useContext(StyleClipboardContext)
+  const deleteBlock = useContext(DeleteBlockContext)
   const insert = useInsertBlock()
   const dragRef = useCallback(
     (element: HTMLSpanElement | null) => {
@@ -118,7 +120,7 @@ export function BlockToolbar({ name }: { name: string }) {
       <ToolbarButton
         icon={Trash2}
         label="Remove block"
-        onClick={() => actions.delete(id)}
+        onClick={() => deleteBlock(id)}
       />
     </div>
   )
