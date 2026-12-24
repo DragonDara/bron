@@ -335,12 +335,15 @@ export function MenuBlockContent({
   nodeId,
   children = null,
   empty = null,
+  renderText,
 }: {
   name: string | undefined
   props: Record<string, unknown>
   nodeId?: string
   children?: ReactNode
   empty?: ReactNode
+  /** Lets the editor make heading and text content editable in place. */
+  renderText?: (text: string) => ReactNode
 }) {
   const context = useContext(RenderContext)
   if (!context) return null
@@ -416,7 +419,7 @@ export function MenuBlockContent({
               'var(--menu-font-display, inherit)',
           }}
         >
-          {textValue(props.text)}
+          {renderText ? renderText(textValue(props.text)) : textValue(props.text)}
         </h2>
       )
     }
@@ -432,7 +435,7 @@ export function MenuBlockContent({
               'var(--menu-font-text, inherit)',
           }}
         >
-          {textValue(props.text)}
+          {renderText ? renderText(textValue(props.text)) : textValue(props.text)}
         </p>
       )
     }
@@ -467,6 +470,7 @@ function CategorySection({
       'var(--menu-font-display, inherit)',
     textAlign: safeTextAlign(props.categoryTextAlign),
     textTransform: safeTextTransform(props.categoryTextTransform),
+    lineHeight: 1.8,
     '--heading-bg-color': headingShape ? headingBackground : undefined,
   } as CSSProperties
   const itemProps = {
@@ -559,7 +563,13 @@ function MenuItemCard({
   }
 
   return (
-    <article className="menu-item">
+    <article
+      className={
+        props.backgroundMode === 'custom'
+          ? 'menu-item menu-item-custom'
+          : 'menu-item'
+      }
+    >
       {showImage &&
         (item.image ? (
           <img
@@ -1183,10 +1193,11 @@ function safeFontFamily(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^[\w\s,'"-]{1,100}$/.test(value)) {
     return undefined
   }
+  if (!/^[\w -]+$/.test(value)) return value
   // CSS rejects unquoted family names with words like "3" (Source Sans 3).
-  return /^[\w -]+$/.test(value) && /(^| )\d/.test(value)
-    ? `"${value}"`
-    : value
+  const family = /(^| )\d/.test(value) ? `"${value}"` : value
+  // Many theme fonts have no Cyrillic; keep those glyphs out of the browser serif.
+  return `${family}, Inter, sans-serif`
 }
 
 function safeTextAlign(

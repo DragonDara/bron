@@ -229,13 +229,72 @@ describe('PublicMenuEditorPage', () => {
     renderEditor();
     await screen.findByRole('heading', { name: 'Menu layout' });
 
-    fireEvent.change(screen.getByLabelText('Colors'), { target: { value: 'Terra' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Colors: Default' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Terra' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     await waitFor(() => expect(service.saveDraft).toHaveBeenCalledTimes(1));
     const nodes = JSON.parse(service.saveDraft.mock.calls[0][1]);
     expect(nodes.ROOT.props).toEqual({ backgroundImage: 'leaf.svg' });
     expect(nodes.category.props).toEqual({ course: 'Dinner', categoryFontSize: 24 });
+  });
+
+  it('applies a category style to every category', async () => {
+    const categoryNode = (course: string, props: Record<string, unknown>) => ({
+      type: { resolvedName: 'CategoryBlock' },
+      isCanvas: false,
+      props: { course, ...props },
+      displayName: 'CategoryBlock',
+      custom: {},
+      hidden: false,
+      nodes: [],
+      linkedNodes: {},
+      parent: 'ROOT',
+    });
+    service.getEditorPayload.mockResolvedValue({
+      ...editorResponse,
+      payload: {
+        ...editorResponse.payload,
+        layout: {
+          title: 'Lunch',
+          version: 2,
+          nodes: {
+            ROOT: {
+              type: { resolvedName: 'ContainerBlock' },
+              isCanvas: true,
+              props: {},
+              displayName: 'ContainerBlock',
+              custom: {},
+              hidden: false,
+              nodes: ['first', 'second'],
+              linkedNodes: {},
+            },
+            first: categoryNode('Dinner', {}),
+            second: categoryNode('Drinks', { itemFontSize: 30 }),
+          },
+        },
+      },
+    });
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-menu-block="CategoryBlock"]')).not.toBeNull(),
+    );
+    fireEvent.mouseDown(document.querySelector('[data-menu-block="CategoryBlock"]') as Element);
+    const settings = await screen.findByRole('region', { name: 'Block settings' });
+    await within(settings).findByRole('button', { name: 'Apply to all categories' });
+    fireEvent.change(within(settings).getAllByLabelText('Size')[0], {
+      target: { value: '30' },
+    });
+    fireEvent.click(
+      within(settings).getByRole('button', { name: 'Apply to all categories' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(service.saveDraft).toHaveBeenCalledTimes(1));
+    const nodes = JSON.parse(service.saveDraft.mock.calls[0][1]);
+    expect(nodes.second.props).toEqual({ course: 'Drinks', categoryFontSize: 30 });
   });
 
   it('switches the canvas between mobile and desktop frames', async () => {

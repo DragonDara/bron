@@ -48,8 +48,16 @@ compatibility contracts shared by the editor and renderer.
 The editor reuses the renderer's building blocks (`MenuRenderProvider`,
 `MenuBlockContent`, `MenuBackdrop`) so the canvas shows what guests see. The
 editor is a three-column workspace: catalog, draggable elements, and layers on
-the left; a mobile/desktop device frame with a floating toolbar (undo/redo,
-device switch, copy/paste block, lock) in the centre; themes and the selected
-block's settings on the right. The two-column item grid uses a container query
-on `.menu-content`, so the device frame and the guest page lay out by available
-width rather than viewport width.
+the left (layers can be renamed, stored in `custom.label`); a mobile/desktop
+device frame with a floating toolbar (undo/redo, device switch, copy/paste
+style, lock) in the centre; themes and the selected block's settings on the
+right. The selected block has its own toolbar (drag, move, duplicate,
+copy/paste style, select parent, remove), and heading and text blocks are
+edited directly on the canvas. Design presets (`editor/presets.ts`) combine a
+global font theme with a global color theme. The two-column item grid uses a
+container query on `.menu-content`, so the device frame and the guest page lay
+out by available width rather than viewport width.
+
+The management app translates the editor's English copy with its DOM
+translator, so new editor strings need an entry in
+`frontend/src/i18n/ru.json`.

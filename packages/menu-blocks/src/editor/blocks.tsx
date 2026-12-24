@@ -1,12 +1,13 @@
 import { ROOT_NODE, useEditor, useNode } from '@craftjs/core'
-import { type FC, type ReactNode, useCallback } from 'react'
+import { type FC, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import { cn } from '@ury/ui'
 import {
   MenuBackdrop,
   MenuBlockContent,
   menuContainerStyle,
 } from '../MenuRenderer'
-import { BLOCK_LABELS, isRecord } from './editor-context'
+import { BlockToolbar } from './BlockToolbar'
+import { isRecord } from './editor-context'
 
 type CraftMetadata = {
   displayName: string
@@ -53,13 +54,52 @@ function BlockFrame({ name, children }: { name: string; children: ReactNode }) {
           : enabled && hovered && 'outline-dashed outline-1 -outline-offset-1 outline-primary',
       )}
     >
-      {selected && (
-        <span className="pointer-events-none absolute left-2 top-0 z-10 -translate-y-1/2 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary-foreground">
-          {BLOCK_LABELS[name] ?? name}
-        </span>
-      )}
+      {selected && enabled && <BlockToolbar name={name} />}
       {children}
     </div>
+  )
+}
+
+/** Text of a selected heading or text block, edited directly on the canvas. */
+function InlineText({ text }: { text: string }) {
+  const { id, selected } = useNode((node) => ({ selected: node.events.selected }))
+  const { actions, enabled } = useEditor((state) => ({
+    enabled: state.options.enabled,
+  }))
+  const element = useRef<HTMLElement | null>(null)
+  const editable = selected && enabled
+
+  // Writing the text only when it differs keeps the caret while typing.
+  useEffect(() => {
+    if (element.current && element.current.textContent !== text) {
+      element.current.textContent = text
+    }
+  }, [text])
+
+  const setDraggable = (draggable: boolean) => {
+    const frame = element.current?.closest('[data-menu-block]')
+    frame?.setAttribute('draggable', String(draggable))
+  }
+
+  return (
+    // The DOM translator skips <code>, so it never rewrites the guest's text.
+    <code
+      ref={element}
+      translate="no"
+      className="block cursor-text whitespace-pre-wrap font-[inherit] outline-none"
+      contentEditable={editable ? 'plaintext-only' : false}
+      suppressContentEditableWarning
+      aria-label={editable ? 'Edit text on the menu' : undefined}
+      role={editable ? 'textbox' : undefined}
+      onFocus={() => setDraggable(false)}
+      onBlur={() => setDraggable(true)}
+      onInput={(event) => {
+        const value = event.currentTarget.textContent ?? ''
+        actions.history.throttle(500).setProp(id, (props: Record<string, unknown>) => {
+          props.text = value
+        })
+      }}
+    />
   )
 }
 
@@ -75,10 +115,12 @@ function LeafBlock({
   name,
   missing,
   empty,
+  editableText,
 }: {
   name: string
   missing?: ReactNode
   empty?: ReactNode
+  editableText?: boolean
 }) {
   const props = useBlockProps()
   const { id } = useNode()
@@ -89,6 +131,7 @@ function LeafBlock({
         props={props}
         nodeId={id}
         empty={empty ? <BlockPlaceholder>{empty}</BlockPlaceholder> : null}
+        renderText={editableText ? (text) => <InlineText text={text} /> : undefined}
       >
         {missing ? <BlockPlaceholder>{missing}</BlockPlaceholder> : null}
       </MenuBlockContent>
@@ -191,14 +234,14 @@ export const NavigatorBlock = defineBlock(
 
 export const HeadingElement = defineBlock(
   function HeadingElementView(_props: { text?: string }) {
-    return <LeafBlock name="HeadingElement" />
+    return <LeafBlock name="HeadingElement" editableText />
   },
   { displayName: 'HeadingElement', props: { text: 'Heading' } },
 )
 
 export const TextElement = defineBlock(
   function TextElementView(_props: { text?: string }) {
-    return <LeafBlock name="TextElement" />
+    return <LeafBlock name="TextElement" editableText />
   },
   { displayName: 'TextElement', props: { text: 'Text' } },
 )

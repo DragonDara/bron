@@ -320,7 +320,7 @@
 
 .menu-course h2 {
   margin: 0 0 1.25rem;
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
   text-align: center;
 }
@@ -362,8 +362,25 @@
 }
 
 .item-content h3 {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 500;
+}
+
+.menu-item-custom {
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(12px);
+}
+
+.menu-custom-heading {
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.menu-custom-text {
+  font-size: 1rem;
 }
 
 .item-title-button {
@@ -460,8 +477,10 @@
   opacity: 0.75;
 }
 
-.item-price {
-  font-weight: 500;
+.item-price,
+.item-content > .item-price {
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .item-variants {
