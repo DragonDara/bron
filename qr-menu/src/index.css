@@ -58,12 +58,3 @@ html {
   padding: 2rem 1rem;
   text-align: center;
 }
-
-.menu-toolbar {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.menu-language {
-  justify-self: end;
-}

@@ -298,7 +298,7 @@
 .menu-navigator {
   position: sticky;
   z-index: 10;
-  top: -1px;
+  top: calc(var(--menu-topbar-offset, 0px) - 1px);
   margin: 0 -1rem;
   padding: 0.5rem 0;
   background: var(
@@ -420,7 +420,7 @@
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  scroll-margin-top: 8rem;
+  scroll-margin-top: calc(8rem + var(--menu-topbar-offset, 0px));
 }
 
 .menu-navigator-links > :first-child {
@@ -447,7 +447,7 @@
 
 .menu-course,
 .menu-custom-heading {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: calc(5rem + var(--menu-topbar-offset, 0px));
 }
 
 .restaurant-socials a {
@@ -459,17 +459,206 @@
   white-space: pre-wrap;
 }
 
-.menu-search {
-  display: grid;
+.menu-topbar {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  width: min(100%, 48rem);
+  height: 3.5rem;
+  padding: 0 0.75rem;
+  transform: translateX(-50%);
+  color: var(--menu-color-text, inherit);
+  pointer-events: none;
+}
+
+.menu-topbar > * {
+  pointer-events: auto;
+}
+
+.menu-topbar.is-compact {
+  background: var(
+    --menu-page-background,
+    var(--menu-color-surface, hsl(var(--background, 0 0% 100%)))
+  );
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.menu-topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font-family: var(--menu-font-display, inherit);
+  font-weight: 700;
+}
+
+.menu-topbar-title img {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.menu-topbar-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-topbar-actions {
+  display: flex;
   gap: 0.5rem;
 }
 
-.menu-search > span {
+.menu-topbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 999px;
+  background: var(--menu-color-surface, white);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  color: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.menu-language {
+  position: relative;
+}
+
+.menu-language-options {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  display: grid;
+  min-width: 6rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--menu-color-surface, white);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.2);
+}
+
+.menu-language-options button {
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-language-options button[aria-checked='true'] {
+  font-weight: 700;
+}
+
+.menu-layout.has-topbar-spacer {
+  padding-top: 3.5rem;
+}
+
+.menu-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0 2rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.menu-search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+}
+
+.menu-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  /* 16px keeps phones from zooming into the field. */
+  font-size: 1rem;
+  outline: none;
+}
+
+.menu-search-field:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.menu-search-results {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-search-results button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-search-results img,
+.menu-search-placeholder {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.menu-search-placeholder {
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.12);
+}
+
+.menu-search-text {
+  display: grid;
+  min-width: 0;
+}
+
+.menu-search-name {
+  font-weight: 600;
+}
+
+.menu-search-description {
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  font-size: 0.8rem;
+  opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-search-price {
+  font-size: 0.8rem;
 }
 
 .menu-course h2 {
@@ -866,5 +1055,39 @@
     .menu-items {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+}
+
+/* Dialogs slide up from the bottom on phones, like Biztro's drawers. */
+@media (max-width: 39.99rem) {
+  .menu-dialog-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .menu-item-dialog {
+    width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 1rem 1rem 0 0;
+    animation: menu-sheet-up 0.25s ease-out;
+  }
+
+  .menu-search-dialog {
+    height: 92vh;
+    height: 92dvh;
+    align-content: start;
+  }
+}
+
+@keyframes menu-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-item-dialog {
+    animation: none;
   }
 }
