@@ -8,17 +8,15 @@ import {
   useState,
 } from 'react'
 import { Button, cn } from '@ury/ui'
-import {
-  MenuImplicitHeader,
-  MenuRenderProvider,
-  publicMenuThemeStyles,
-} from '../MenuRenderer'
+import { collectMenuFonts, useMenuFonts } from '../fonts'
+import { MenuRenderProvider, publicMenuThemeStyles } from '../MenuRenderer'
 import type { PublicMenuPayload } from '../payload'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { MENU_BLOCK_RESOLVER } from './blocks'
-import { EditorPayloadContext } from './editor-context'
+import { EditorPayloadContext, ImageUploadContext } from './editor-context'
 import { CatalogPanel, ElementsPanel } from './EditorSidebar'
 import { LayersPanel } from './EditorLayers'
+import { useThemeOverridesReset } from './editor-hooks'
 import { type EditorDevice, FloatingBar } from './FloatingBar'
 import { ThemePanel } from './ThemePanel'
 
@@ -51,6 +49,8 @@ export interface MenuEditorProps {
   onThemeChange: (type: 'FONT' | 'COLOR', name: string | null) => void
   onSaveTheme?: (theme: PublicMenuEditorThemeInput) => Promise<boolean>
   onDeleteTheme?: (id: string) => Promise<boolean>
+  /** Uploads a page background image and resolves to its public URL. */
+  onUploadImage?: (file: File) => Promise<string>
   onSave: (serialData: string) => Promise<boolean | void>
   onDirtyChange: (isDirty: boolean) => void
   saving?: boolean
@@ -98,16 +98,23 @@ const DEFAULT_LAYOUT = {
   },
 }
 
-export function MenuEditor({ initialNodes, payload, ...props }: MenuEditorProps) {
+export function MenuEditor({
+  initialNodes,
+  payload,
+  onUploadImage,
+  ...props
+}: MenuEditorProps) {
   const data = Object.keys(initialNodes).length
     ? JSON.stringify(initialNodes)
     : JSON.stringify(DEFAULT_LAYOUT)
 
   return (
     <EditorPayloadContext.Provider value={payload}>
-      <Editor resolver={MENU_BLOCK_RESOLVER}>
-        <EditorWorkspace payload={payload} data={data} {...props} />
-      </Editor>
+      <ImageUploadContext.Provider value={onUploadImage ?? null}>
+        <Editor resolver={MENU_BLOCK_RESOLVER}>
+          <EditorWorkspace payload={payload} data={data} {...props} />
+        </Editor>
+      </ImageUploadContext.Provider>
     </EditorPayloadContext.Provider>
   )
 }
@@ -125,8 +132,11 @@ function EditorWorkspace({
   onDirtyChange,
   saving = false,
   renderTopBar,
-}: Omit<MenuEditorProps, 'initialNodes'> & { data: string }) {
+}: Omit<MenuEditorProps, 'initialNodes' | 'onUploadImage'> & {
+  data: string
+}) {
   const { query } = useEditor()
+  useThemeOverridesReset(fontTheme, colorTheme)
   const { serialized } = useEditor((_state, editorQuery) => ({
     serialized: editorQuery.serialize(),
   }))
@@ -162,9 +172,11 @@ function EditorWorkspace({
     }
   }
 
+  const fontValue = themeValue(themes, 'FONT', fontTheme)
+  const colorValue = themeValue(themes, 'COLOR', colorTheme)
   const themeStyles = publicMenuThemeStyles({
-    font: themeValue(themes, 'FONT', fontTheme),
-    color: themeValue(themes, 'COLOR', colorTheme),
+    font: fontValue,
+    color: colorValue,
   })
   const controls: MenuEditorTopBarControls = {
     save: () => void save(),
@@ -202,7 +214,13 @@ function EditorWorkspace({
             </p>
             <DeviceFrame
               device={device}
-              payload={payload}
+              payload={{
+                ...payload,
+                layout: {
+                  ...payload.layout,
+                  themes: { font: fontValue, color: colorValue },
+                },
+              }}
               data={data}
               themeStyles={themeStyles}
             />
@@ -243,6 +261,9 @@ function DeviceFrame({
 }) {
   const { nodes } = useEditor((state) => ({ nodes: state.nodes }))
   const renderNodes = useMemo(() => toRenderNodes(nodes), [nodes])
+  useMenuFonts(
+    collectMenuFonts(payload.layout.themes?.font?.value, renderNodes),
+  )
 
   // Links inside blocks (maps, phone, socials) must not navigate the editor.
   const preventNavigation = (event: MouseEvent<HTMLElement>) => {
@@ -256,7 +277,7 @@ function DeviceFrame({
       data-testid="menu-device-frame"
       data-device={device}
       className={cn(
-        'mx-auto select-none overflow-hidden bg-background text-foreground shadow-lg transition-[width] duration-200',
+        'mx-auto select-none overflow-clip bg-background text-foreground shadow-lg transition-[width] duration-200',
         device === 'mobile'
           ? 'w-[390px] max-w-full rounded-[2rem] border-[6px] border-foreground'
           : 'w-full max-w-[64rem] rounded-lg border border-border',
@@ -268,7 +289,6 @@ function DeviceFrame({
           style={themeStyles}
           onClickCapture={preventNavigation}
         >
-          <MenuImplicitHeader />
           <Frame data={data} />
         </section>
       </MenuRenderProvider>

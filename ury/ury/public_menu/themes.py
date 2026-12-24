@@ -81,7 +81,23 @@ def _find_public_menu_theme(
 		)
 		if theme:
 			return theme
+
+	# Biztro layouts reference custom themes by the id stored inside the theme JSON.
+	for scope in (restaurant_name, None, ""):
+		scoped = [row for row in available if row.restaurant == scope]
+		theme = next((row for row in scoped if theme_json_id(row.theme_json) == theme_name), None)
+		if theme:
+			return theme
 	return None
+
+
+def theme_json_id(theme_json) -> str | None:
+	try:
+		value = json.loads(theme_json)
+	except (TypeError, ValueError):
+		return None
+	theme_id = value.get("id") if isinstance(value, dict) else None
+	return theme_id if isinstance(theme_id, str) and theme_id else None
 
 
 def _legacy_theme_name(theme_name: str, theme_type: str) -> str:

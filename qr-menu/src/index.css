@@ -45,6 +45,10 @@ input {
   padding-bottom: 4rem;
 }
 
+.public-menu .menu-layout {
+  min-height: 100vh;
+}
+
 .menu-empty,
 .menu-state {
   padding: 2rem 1rem;

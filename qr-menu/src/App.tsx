@@ -5,6 +5,7 @@ import {
   MenuRenderer,
   intlLocale,
   localizePublicMenuPayload,
+  menuItemCodes,
   t,
   type MenuLocale,
 } from '@ury/menu-blocks'
@@ -47,7 +48,6 @@ function App({ rawPayload }: AppProps) {
   const normalizedQuery = query.trim().toLocaleLowerCase(searchLocale)
   const visibleItems = localizedPayload.catalog.items.filter((item, index) => {
     if (!normalizedQuery) return true
-
     return [
       item.name,
       item.description ?? '',
@@ -60,6 +60,11 @@ function App({ rawPayload }: AppProps) {
       .toLocaleLowerCase(searchLocale)
       .includes(normalizedQuery)
   })
+  const onMenu = menuItemCodes(
+    localizedPayload.layout.nodes,
+    localizedPayload.catalog.items,
+  )
+  const hasResults = visibleItems.some((item) => onMenu.has(item.item_code))
 
   return (
     <main className="public-menu">
@@ -91,7 +96,7 @@ function App({ rawPayload }: AppProps) {
         }
       />
 
-      {visibleItems.length === 0 && (
+      {!hasResults && (
         <p className="menu-empty">
           {query ? t(locale, 'noResults') : t(locale, 'emptyMenu')}
         </p>

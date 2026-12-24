@@ -20,6 +20,7 @@ const { service, showToast } = vi.hoisted(() => ({
 
 vi.mock('../../services/public-menu', () => ({
   publicMenuService: service,
+  uploadPublicMenuImage: vi.fn(),
 }));
 
 vi.mock('@ury/ui', async (importOriginal) => {
@@ -180,6 +181,61 @@ describe('PublicMenuEditorPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     });
+  });
+
+  it('restyles blocks when another color theme is picked', async () => {
+    service.getEditorPayload.mockResolvedValue({
+      ...editorResponse,
+      payload: {
+        ...editorResponse.payload,
+        layout: {
+          title: 'Lunch',
+          version: 2,
+          nodes: {
+            ROOT: {
+              type: { resolvedName: 'ContainerBlock' },
+              isCanvas: true,
+              props: { backgroundColor: '#000000', backgroundImage: 'leaf.svg' },
+              displayName: 'ContainerBlock',
+              custom: {},
+              hidden: false,
+              nodes: ['category'],
+              linkedNodes: {},
+            },
+            category: {
+              type: { resolvedName: 'CategoryBlock' },
+              isCanvas: false,
+              props: { course: 'Dinner', categoryColor: '#ff0000', categoryFontSize: 24 },
+              displayName: 'CategoryBlock',
+              custom: {},
+              hidden: false,
+              nodes: [],
+              linkedNodes: {},
+              parent: 'ROOT',
+            },
+          },
+        },
+      },
+      themes: [
+        {
+          id: 'COLOR-1',
+          name: 'Terra',
+          type: 'COLOR',
+          editable: false,
+          value: { surfaceColor: '#fff8f6' },
+        },
+      ],
+    });
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    fireEvent.change(screen.getByLabelText('Colors'), { target: { value: 'Terra' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(service.saveDraft).toHaveBeenCalledTimes(1));
+    const nodes = JSON.parse(service.saveDraft.mock.calls[0][1]);
+    expect(nodes.ROOT.props).toEqual({ backgroundImage: 'leaf.svg' });
+    expect(nodes.category.props).toEqual({ course: 'Dinner', categoryFontSize: 24 });
   });
 
   it('switches the canvas between mobile and desktop frames', async () => {

@@ -1,5 +1,5 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
-import { type ReactElement, useCallback } from 'react'
+import { type ReactElement, useCallback, useEffect, useRef } from 'react'
 
 /**
  * Inserts a block after the selected block (or at the end of the page) and
@@ -36,6 +36,54 @@ export function useInsertBlock(): (element: ReactElement) => void {
     },
     [actions, query],
   )
+}
+
+const THEME_PROPS = {
+  COLOR: [
+    'color',
+    'backgroundColor',
+    'accentColor',
+    'categoryColor',
+    'itemColor',
+    'priceColor',
+    'descriptionColor',
+  ],
+  FONT: [
+    'fontFamily',
+    'categoryFontFamily',
+    'itemFontFamily',
+    'priceFontFamily',
+    'descriptionFontFamily',
+  ],
+}
+
+/**
+ * Picking a theme restyles the whole menu, as in Biztro: block colors or fonts
+ * that would override it are cleared so blocks follow the theme again.
+ */
+export function useThemeOverridesReset(
+  fontTheme: string | null,
+  colorTheme: string | null,
+): void {
+  const { actions, query } = useEditor()
+  const previous = useRef({ fontTheme, colorTheme })
+
+  useEffect(() => {
+    const props = [
+      ...(previous.current.fontTheme !== fontTheme ? THEME_PROPS.FONT : []),
+      ...(previous.current.colorTheme !== colorTheme ? THEME_PROPS.COLOR : []),
+    ]
+    previous.current = { fontTheme, colorTheme }
+    if (props.length === 0) return
+
+    for (const [id, node] of Object.entries(query.getState().nodes)) {
+      const current = node.data.props as Record<string, unknown>
+      if (!props.some((prop) => prop in current)) continue
+      actions.history.ignore().setProp(id, (next: Record<string, unknown>) => {
+        for (const prop of props) delete next[prop]
+      })
+    }
+  }, [actions, colorTheme, fontTheme, query])
 }
 
 /** Collects which catalog courses/items are already referenced by blocks. */

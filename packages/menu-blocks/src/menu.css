@@ -113,16 +113,174 @@
 }
 
 .menu-layout {
+  position: relative;
+  isolation: isolate;
   display: grid;
+  align-content: start;
   gap: 2rem;
   min-width: 0;
   padding: 0 1rem;
-  border-radius: 1rem;
 }
 
 .menu-block-container {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 2rem;
+}
+
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.menu-backdrop-image {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  max-height: 100%;
+  background-position: top;
+  background-size: cover;
+}
+
+.menu-backdrop-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.menu-backdrop-dark::after {
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.8));
+}
+
+.menu-backdrop-light::after {
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.2),
+    transparent,
+    rgb(255 255 255 / 0.6)
+  );
+}
+
+/* Category heading shapes, ported from Biztro. */
+.heading-shape {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+}
+
+.heading-shape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--heading-bg-color, transparent);
+}
+
+.heading-shape-rounded::before {
+  border-radius: 0.5rem;
+}
+
+.heading-shape-pill::before {
+  border-radius: 9999px;
+}
+
+.heading-shape-slanted::before {
+  --slant: 20px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+
+.menu-course h2.heading-shape-parallelogram {
+  padding-inline: 1.5rem;
+}
+
+.heading-shape-parallelogram::before {
+  --slant: 20px;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+
+.menu-course h2.heading-shape-chevron {
+  padding-inline: 1.25rem;
+}
+
+.heading-shape-chevron::before {
+  --point: 15px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--point)) 0,
+    100% 50%,
+    calc(100% - var(--point)) 100%,
+    0 100%,
+    var(--point) 50%
+  );
+}
+
+.heading-shape-tab::before {
+  --r: 12px;
+  border-radius: calc(2 * var(--r)) calc(2 * var(--r)) 0 0;
+  -webkit-mask:
+    radial-gradient(var(--r) at var(--r) 0, #0000 98%, #000 101%)
+      calc(-1 * var(--r)) 100% / 100% var(--r) repeat-x,
+    conic-gradient(#000 0 0) padding-box;
+  mask:
+    radial-gradient(var(--r) at var(--r) 0, #0000 98%, #000 101%)
+      calc(-1 * var(--r)) 100% / 100% var(--r) repeat-x,
+    conic-gradient(#000 0 0) padding-box;
+}
+
+.menu-course h2.heading-shape-scooped {
+  padding: 0.5rem;
+}
+
+.heading-shape-scooped::before {
+  --r: 12px;
+  -webkit-mask:
+    radial-gradient(var(--r) at 0 0, #0000 98%, #000) 0 0,
+    radial-gradient(var(--r) at 100% 0, #0000 98%, #000) 100% 0,
+    radial-gradient(var(--r) at 0 100%, #0000 98%, #000) 0 100%,
+    radial-gradient(var(--r) at 100% 100%, #0000 98%, #000) 100% 100%;
+  mask:
+    radial-gradient(var(--r) at 0 0, #0000 98%, #000) 0 0,
+    radial-gradient(var(--r) at 100% 0, #0000 98%, #000) 100% 0,
+    radial-gradient(var(--r) at 0 100%, #0000 98%, #000) 0 100%,
+    radial-gradient(var(--r) at 100% 100%, #0000 98%, #000) 100% 100%;
+  -webkit-mask-size: 51% 51%;
+  mask-size: 51% 51%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.menu-course h2.heading-shape-ribbon {
+  padding: 0 1.5rem 0.5rem;
+}
+
+.heading-shape-ribbon::before {
+  --s: 0.6em;
+  --d: 0.35em;
+  --c: 0.35em;
+  background:
+    conic-gradient(at left var(--s) bottom var(--d), #0000 25%, #0008 0 37.5%, #0004 0)
+      0 / 50% 100% no-repeat,
+    conic-gradient(at right var(--s) bottom var(--d), #0004 62.5%, #0008 0 75%, #0000 0)
+      100% / 50% 100% no-repeat,
+    var(--heading-bg-color, transparent);
+  clip-path: polygon(
+    0 var(--d),
+    var(--s) var(--d),
+    var(--s) 0,
+    calc(100% - var(--s)) 0,
+    calc(100% - var(--s)) var(--d),
+    100% var(--d),
+    calc(100% - var(--c)) calc(50% + var(--d) / 2),
+    100% 100%,
+    calc(100% - var(--s) - var(--d)) 100%,
+    calc(100% - var(--s) - var(--d)) calc(100% - var(--d)),
+    calc(var(--s) + var(--d)) calc(100% - var(--d)),
+    calc(var(--s) + var(--d)) 100%,
+    0 100%,
+    var(--c) calc(50% + var(--d) / 2)
+  );
 }
 
 .menu-navigator,

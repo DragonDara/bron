@@ -14,9 +14,19 @@ Neither entry point depends on Frappe, a router, or app-specific services.
 Draft saving, authorization, theme persistence, and publishing belong to the
 Bron management app and backend APIs.
 
+The editor is a port of the Biztro menu editor (`biztroKZ`,
+`src/components/menu-editor`). Biztro is the reference: changing a menu design
+in Bron must be as easy and as complete as it is there.
+
 Theme values are applied to the guest renderer through validated `--menu-*`
-CSS variables. The editor can manage restaurant-scoped themes, while published
-menus carry theme JSON snapshots so later edits do not bypass the publish step.
+CSS variables. Block color and font props override the theme, so choosing a
+theme in the editor clears those overrides. The editor can manage
+restaurant-scoped themes, while published menus carry theme JSON snapshots so
+later edits do not bypass the publish step.
+
+Theme and block fonts are loaded on demand from Google Fonts (`src/fonts.ts`);
+Inter is bundled by the apps. Page backgrounds are either a pattern from
+`src/backgrounds.ts` (stored by its Biztro file name) or an uploaded image URL.
 
 Guest localization lives in `src/i18n.ts` (typed `ru`/`kk`/`en` label
 dictionary, `t()`, locale resolution) and `src/localize.ts`
@@ -28,19 +38,18 @@ translation payloads are dropped at parse time instead of hiding the menu.
 
 The renderer supports the blocks used by the current pilot, plus featured,
 standalone-item, navigator, heading, and text blocks. Unknown blocks render
-their children when possible. Any active course absent from a snapshot is
-appended from the live catalog, so stale layouts cannot hide current menu
-items. Nodes with Craft's `hidden: true` are skipped by the renderer; a hidden
-category or item block still counts as placed, so hiding it in the editor hides
-it from guests instead of re-appending it. Snapshot `resolvedName` values and
-version 2 node props are compatibility contracts shared by the editor and
-renderer.
+their children when possible. Guests see only what the layout places: a new
+catalog section appears after it is added in the editor, while new items in a
+placed section appear automatically. Nodes with Craft's `hidden: true` are
+skipped by the renderer. `menuItemCodes` returns the items a layout makes
+visible. Snapshot `resolvedName` values and version 2 node props are
+compatibility contracts shared by the editor and renderer.
 
 The editor reuses the renderer's building blocks (`MenuRenderProvider`,
-`MenuBlockContent`, `MenuImplicitHeader`, `MenuAutoSections`) so the canvas
-shows what guests see. The editor is a three-column workspace: catalog,
-draggable elements, and layers on the left; a mobile/desktop device frame with
-a floating toolbar (undo/redo, device switch, copy/paste block, lock) in the
-centre; themes and the selected block's settings on the right. The two-column
-item grid uses a container query on `.menu-content`, so the device frame and
-the guest page lay out by available width rather than viewport width.
+`MenuBlockContent`, `MenuBackdrop`) so the canvas shows what guests see. The
+editor is a three-column workspace: catalog, draggable elements, and layers on
+the left; a mobile/desktop device frame with a floating toolbar (undo/redo,
+device switch, copy/paste block, lock) in the centre; themes and the selected
+block's settings on the right. The two-column item grid uses a container query
+on `.menu-content`, so the device frame and the guest page lay out by available
+width rather than viewport width.
