@@ -39,6 +39,10 @@ input {
   font: inherit;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 .public-menu {
   width: min(100%, 48rem);
   margin: 0 auto;

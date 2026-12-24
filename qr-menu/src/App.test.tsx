@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -189,12 +189,16 @@ describe('QR menu', () => {
       />,
     )
 
-    expect(screen.getByText('В зале')).toBeInTheDocument()
-    expect(screen.getByText('Самовывоз')).toBeInTheDocument()
-    expect(screen.getByText(/Стоимость доставки:/)).toBeInTheDocument()
-    expect(screen.getByText('Часы работы')).toBeInTheDocument()
-    expect(screen.getByText('Понедельник')).toBeInTheDocument()
-    expect(screen.getByText(/09:00–22:00/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Часы и контакты/ }))
+    const info = screen.getByRole('dialog', { name: 'TheToch' })
+    expect(info).toHaveTextContent('В зале')
+    expect(info).toHaveTextContent('Самовывоз')
+    expect(info).toHaveTextContent('Стоимость доставки:')
+    expect(info).toHaveTextContent('Часы работы')
+    expect(info).toHaveTextContent('Понедельник')
+    expect(info).toHaveTextContent('09:00–22:00')
+    fireEvent.click(within(info).getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: /Bron/i }),
     ).not.toBeInTheDocument()

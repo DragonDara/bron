@@ -29,6 +29,10 @@ source text. The app updates `<html lang>`; server-rendered meta/OG tags stay
 in the restaurant's default language (`ru`).
 
 Item titles open an accessible detail dialog with the item's public
-description, allergens, ingredients, price, image, and variants. Public
-restaurant services, delivery fee, and configured opening-hour windows are
-rendered from the sanitized boot payload.
+description, allergens, ingredients, price, image, and variants. A header
+button shows whether the restaurant is open in its own time zone and opens a
+dialog with the address, phone, opening hours, services, and delivery fee. The
+section navigation stays on top while scrolling and highlights the section in
+view; featured dishes form an autoplaying carousel (off for reduced motion).
+ALL CAPS catalog names are shown in normal case, and unpriced dishes ask the
+guest to check with the waiter.
