@@ -53,6 +53,13 @@ class TestConvertSnapshot(unittest.TestCase):
 		self.assertEqual(dropped["ROOT"]["props"]["backgroundImage"], "none")
 		self.assertEqual(report["backgrounds_dropped"], 1)
 
+	def test_references_to_missing_blocks_are_dropped(self):
+		nodes = {"ROOT": _node("ContainerBlock", nodes=["gone"])}
+
+		out, _ = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(out["ROOT"]["nodes"], [])
+
 	def test_container_without_background_is_untouched(self):
 		nodes = {"ROOT": _node("ContainerBlock", backgroundImage="none", backgroundMode="none")}
 

@@ -60,7 +60,19 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 			_flatten(nodes, key)
 			report["sections_flattened"] += 1
 
+	_drop_missing_children(nodes)
 	return nodes, report
+
+
+def _drop_missing_children(nodes):
+	"""Biztro layouts can reference deleted blocks, which the editor cannot open."""
+	for node in nodes.values():
+		if node.get("nodes"):
+			node["nodes"] = [child for child in node["nodes"] if child in nodes]
+		if node.get("linkedNodes"):
+			node["linkedNodes"] = {
+				key: child for key, child in node["linkedNodes"].items() if child in nodes
+			}
 
 
 def _detach(nodes, key):
