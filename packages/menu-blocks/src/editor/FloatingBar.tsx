@@ -1,26 +1,21 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
 import {
   ClipboardPaste,
-  Copy,
   Lock,
   Monitor,
+  Paintbrush,
   Redo2,
   Smartphone,
   Undo2,
   Unlock,
   type LucideIcon,
 } from 'lucide-react'
-import { createElement, type ElementType, useEffect, useState } from 'react'
+import { useContext, useEffect } from 'react'
 import { Button, cn } from '@ury/ui'
-import { MENU_BLOCK_RESOLVER } from './blocks'
-import { isRecord } from './editor-context'
-import { useInsertBlock } from './editor-hooks'
+import { isRecord, StyleClipboardContext } from './editor-context'
+import { styleProps } from './style-options'
 
 export type EditorDevice = 'mobile' | 'desktop'
-
-type CopiedBlock = { name: string; props: Record<string, unknown> }
-
-const BLOCK_COMPONENTS: Record<string, ElementType> = MENU_BLOCK_RESOLVER
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -37,9 +32,8 @@ export function FloatingBar({
   device: EditorDevice
   onDeviceChange: (device: EditorDevice) => void
 }) {
-  const insert = useInsertBlock()
-  const [copied, setCopied] = useState<CopiedBlock | null>(null)
-  const { actions, canUndo, canRedo, enabled, copyable } = useEditor(
+  const clipboard = useContext(StyleClipboardContext)
+  const { actions, canUndo, canRedo, enabled, selected } = useEditor(
     (state, query) => {
       const selectedId = query.getEvent('selected').first()
       const node = selectedId ? state.nodes[selectedId] : undefined
@@ -47,13 +41,10 @@ export function FloatingBar({
         enabled: state.options.enabled,
         canUndo: query.history.canUndo(),
         canRedo: query.history.canRedo(),
-        copyable:
-          node !== undefined &&
-          selectedId !== ROOT_NODE &&
-          !node.data.isCanvas &&
-          node.data.name in BLOCK_COMPONENTS
+        selected:
+          node !== undefined && selectedId !== ROOT_NODE
             ? {
-                name: node.data.name,
+                id: selectedId,
                 props: isRecord(node.data.props) ? node.data.props : {},
               }
             : null,
@@ -68,16 +59,14 @@ export function FloatingBar({
     if (enabled && canRedo) actions.history.redo()
   }
   const copy = () => {
-    if (!copyable) return
-    setCopied({
-      name: copyable.name,
-      props: JSON.parse(JSON.stringify(copyable.props)) as Record<string, unknown>,
-    })
+    if (selected) clipboard.copy(styleProps(selected.props))
   }
   const paste = () => {
-    const Component = copied ? BLOCK_COMPONENTS[copied.name] : undefined
-    if (!enabled || !copied || !Component) return
-    insert(createElement(Component, copied.props))
+    const copied = clipboard.copied
+    if (!enabled || !selected || !copied) return
+    actions.setProp(selected.id, (props: Record<string, unknown>) => {
+      Object.assign(props, copied)
+    })
   }
   const toggleLock = () => {
     if (enabled) actions.selectNode()
@@ -125,11 +114,11 @@ export function FloatingBar({
         onClick={() => onDeviceChange('desktop')}
       />
       <Divider />
-      <BarButton icon={Copy} label="Copy block" disabled={!enabled || !copyable} onClick={copy} />
+      <BarButton icon={Paintbrush} label="Copy style" disabled={!enabled || !selected} onClick={copy} />
       <BarButton
         icon={ClipboardPaste}
-        label="Paste block"
-        disabled={!enabled || !copied}
+        label="Paste style"
+        disabled={!enabled || !selected || !clipboard.copied}
         onClick={paste}
       />
       <Divider />
