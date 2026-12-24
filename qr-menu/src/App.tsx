@@ -46,6 +46,9 @@ function App({ rawPayload }: AppProps) {
   const localizedPayload = localizePublicMenuPayload(payload, locale)
   const searchLocale = intlLocale(locale)
   const normalizedQuery = query.trim().toLocaleLowerCase(searchLocale)
+  const courseNames = new Map(
+    localizedPayload.catalog.courses.map((course) => [course.name, course.course]),
+  )
   const visibleItems = localizedPayload.catalog.items.filter((item, index) => {
     if (!normalizedQuery) return true
     return [
@@ -53,6 +56,7 @@ function App({ rawPayload }: AppProps) {
       item.description ?? '',
       item.allergens ?? '',
       payload.catalog.items[index]?.name ?? '',
+      courseNames.get(item.course ?? '') ?? '',
       ...item.ingredients,
       ...item.variants.map((variant) => variant.name),
     ]

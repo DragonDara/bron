@@ -115,8 +115,8 @@
 .menu-layout {
   position: relative;
   isolation: isolate;
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 2rem;
   min-width: 0;
   padding: 0 1rem;
@@ -283,7 +283,6 @@
   );
 }
 
-.menu-navigator,
 .restaurant-socials {
   display: flex;
   flex-wrap: wrap;
@@ -294,6 +293,63 @@
 .menu-navigator a,
 .restaurant-socials a {
   color: inherit;
+}
+
+.menu-navigator {
+  position: sticky;
+  z-index: 10;
+  top: -1px;
+  margin: 0 -1rem;
+  padding: 0.5rem 0;
+  background: var(
+    --menu-page-background,
+    var(--menu-color-surface, hsl(var(--background, 0 0% 100%)))
+  );
+}
+
+.menu-navigator.is-stuck {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.menu-navigator-title {
+  margin: 0 1rem 0.25rem;
+  font-weight: 700;
+  font-family: var(--menu-font-display, inherit);
+}
+
+.menu-navigator-links {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  scrollbar-width: none;
+}
+
+.menu-navigator-links > :first-child {
+  margin-left: auto;
+}
+
+.menu-navigator-links > :last-child {
+  margin-right: auto;
+}
+
+.menu-navigator-links a {
+  flex: none;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.menu-navigator-links a[aria-current='true'] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+
+.menu-course,
+.menu-custom-heading {
+  scroll-margin-top: 5rem;
 }
 
 .restaurant-socials a {
@@ -497,9 +553,209 @@
   gap: 1rem;
 }
 
+.restaurant-logo-initials {
+  display: grid;
+  place-items: center;
+  background: var(--menu-color-accent, #555);
+  color: var(--menu-color-surface, #fff);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.restaurant-info-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  background: var(--menu-color-surface, white);
+  color: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.restaurant-status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #f43f5e;
+}
+
+.restaurant-status-dot.is-open {
+  background: #22c55e;
+}
+
+.restaurant-opening-hours li[aria-current='date'] {
+  font-weight: 700;
+}
+
+.restaurant-information h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.item-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.item-allergens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-allergens li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 0.75rem;
+}
+
+.menu-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.menu-course + .menu-course {
+  padding-top: 1.25rem;
+  border-top: 1px solid
+    color-mix(in srgb, var(--menu-color-accent, currentColor) 22%, transparent);
+}
+
+.menu-items > .menu-item:not(:last-child) {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.menu-carousel {
+  position: relative;
+}
+
+.menu-carousel-track {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.menu-carousel-card {
+  flex: 0 0 85%;
+  scroll-snap-align: center;
+}
+
+.menu-carousel-card button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 10rem;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.menu-carousel-card img,
+.menu-carousel-card .item-image-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.menu-carousel-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1.5rem 0.75rem 0.5rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
+  color: white;
+  text-align: left;
+}
+
+.menu-carousel-arrow {
+  position: absolute;
+  top: 4rem;
+  display: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  color: black;
+  cursor: pointer;
+}
+
+.menu-carousel-arrow.is-previous {
+  left: 0.25rem;
+}
+
+.menu-carousel-arrow.is-next {
+  right: 0.25rem;
+}
+
+.menu-carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.menu-carousel-dots button {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.3;
+  cursor: pointer;
+}
+
+.menu-carousel-dots button[aria-current='true'] {
+  opacity: 1;
+}
+
 @container (min-width: 40rem) {
   .menu-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .menu-carousel-card {
+    flex-basis: calc((100% - 1.5rem) / 3);
+  }
+
+  .menu-carousel-arrow {
+    display: grid;
+  }
+
+  .menu-carousel-dots {
+    display: none;
   }
 }
 

@@ -292,9 +292,16 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
           </>
         )}
         {name === 'FeaturedBlock' && (
-          <p className="text-xs text-muted-foreground">
-            Shows menu items marked as featured.
-          </p>
+          <>
+            <p className="text-xs text-muted-foreground">
+              Shows menu items marked as featured.
+            </p>
+            <BooleanSetting
+              label="Autoplay"
+              checked={props.autoPlay !== false}
+              onChange={(value) => setProp('autoPlay', value)}
+            />
+          </>
         )}
         {name === 'NavigatorBlock' && (
           <p className="text-xs text-muted-foreground">
