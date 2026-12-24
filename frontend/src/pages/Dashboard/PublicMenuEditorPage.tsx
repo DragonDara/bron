@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import { ArrowLeft, Eye, QrCode } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, QrCode, RotateCcw } from 'lucide-react';
 import {
   MenuEditor,
   type MenuEditorTopBarControls,
@@ -13,11 +12,13 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  Input,
   Select,
   Spinner,
   showToast,
 } from '@ury/ui';
 import { useNavigate, useParams } from 'react-router-dom';
+import { PublicMenuQrDialog } from '../../components/public-menu/PublicMenuQrDialog';
 import {
   publicMenuService,
   uploadPublicMenuImage,
@@ -26,6 +27,8 @@ import {
 } from '../../services/public-menu';
 import type { PublicMenuEditorThemeInput } from '@ury/menu-blocks/editor';
 import { translate } from '../../i18n/translate';
+
+const AUTOSAVE_DELAY_MS = 10_000;
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -45,6 +48,8 @@ export function PublicMenuEditorPage() {
   const [error, setError] = useState('');
   const [menus, setMenus] = useState<PublicMenuRecord[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
+  const [renameTitle, setRenameTitle] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
   const request = useRef(0);
   const restaurantName = editorData?.payload.restaurant.name;
 
@@ -91,7 +96,7 @@ export function PublicMenuEditorPage() {
     return () => {
       request.current += 1;
     };
-  }, [name]);
+  }, [name, revision]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -145,8 +150,23 @@ export function PublicMenuEditorPage() {
       document.removeEventListener('click', guardInternalNavigation, true);
   }, [isDirty, navigate]);
 
+  const updateMenu = useCallback(
+    (changes: Partial<PublicMenuEditorResponse['menu']>, publicUrl?: string | null) => {
+      setEditorData((current) =>
+        current
+          ? {
+              ...current,
+              public_url: publicUrl === undefined ? current.public_url : publicUrl,
+              menu: { ...current.menu, ...changes },
+            }
+          : current,
+      );
+    },
+    [],
+  );
+
   const handleSave = useCallback(
-    async (serialData: string): Promise<boolean> => {
+    async (serialData: string, options?: { auto: boolean }): Promise<boolean> => {
       if (!name || !editorData) return false;
       setSaving(true);
       try {
@@ -156,21 +176,14 @@ export function PublicMenuEditorPage() {
           fontTheme,
           colorTheme,
         );
-        setEditorData((current) =>
-          current
-            ? {
-                ...current,
-                menu: {
-                  ...current.menu,
-                  status: saved.status,
-                  modified: saved.modified ?? current.menu.modified,
-                },
-              }
-            : current,
-        );
+        updateMenu({
+          status: saved.status,
+          has_unpublished_changes: saved.has_unpublished_changes,
+          ...(saved.modified ? { modified: saved.modified } : {}),
+        });
         setIsDirty(false);
         setHasSavedLayout(true);
-        showToast.success(translate('Draft layout saved.'));
+        if (!options?.auto) showToast.success(translate('Draft layout saved.'));
         return true;
       } catch (saveError) {
         showToast.error(
@@ -181,7 +194,7 @@ export function PublicMenuEditorPage() {
         setSaving(false);
       }
     },
-    [colorTheme, editorData, fontTheme, name],
+    [colorTheme, editorData, fontTheme, name, updateMenu],
   );
 
   const changeTheme = useCallback(
@@ -272,24 +285,17 @@ export function PublicMenuEditorPage() {
     navigate(path);
   };
 
-  const publish = async () => {
-    if (isDirty || !hasSavedLayout) {
-      showToast.error(translate('Save the draft before publishing.'));
-      return;
-    }
+  const publish = async (save: () => Promise<boolean>) => {
     if (!name || !editorData) return;
 
     setPublishing(true);
     try {
+      if ((isDirty || !hasSavedLayout) && !(await save())) return;
       const published = await publicMenuService.publishMenu(name);
-      setEditorData((current) =>
-        current
-          ? {
-              ...current,
-              menu: { ...current.menu, status: published.status },
-            }
-          : current,
-      );
+      updateMenu({ status: published.status, has_unpublished_changes: false });
+      // Publishing makes this the menu guests see, as in Biztro.
+      const activated = await publicMenuService.setActiveMenu(name);
+      updateMenu({ is_active: activated.active }, activated.public_url);
       showToast.success(translate('Public menu published.'));
     } catch (publishError) {
       showToast.error(
@@ -297,6 +303,64 @@ export function PublicMenuEditorPage() {
       );
     } finally {
       setPublishing(false);
+    }
+  };
+
+  const revert = async () => {
+    if (
+      !window.confirm(
+        translate('Discard changes and return to the published menu?'),
+      )
+    ) {
+      return;
+    }
+    try {
+      await publicMenuService.revertDraft(name);
+      setIsDirty(false);
+      setRevision((current) => current + 1);
+      showToast.success(translate('Draft reverted to the published menu.'));
+    } catch (revertError) {
+      showToast.error(
+        errorMessage(revertError, translate('Failed to revert the draft.')),
+      );
+    }
+  };
+
+  const unpublish = async () => {
+    if (!window.confirm(translate('Guests will stop seeing this menu. Unpublish it?'))) {
+      return;
+    }
+    try {
+      await publicMenuService.unpublishMenu(name);
+      updateMenu(
+        { status: 'Draft', is_active: false, has_unpublished_changes: false },
+        null,
+      );
+      showToast.success(translate('Public menu unpublished.'));
+    } catch (unpublishError) {
+      showToast.error(
+        errorMessage(unpublishError, translate('Failed to update public menu.')),
+      );
+    }
+  };
+
+  const rename = async () => {
+    const title = renameTitle?.trim();
+    if (!title) return;
+    try {
+      const renamed = await publicMenuService.renameMenu(name, title);
+      updateMenu({ title: renamed.title });
+      setMenus((current) =>
+        current.map((menu) =>
+          menu.name === name ? { ...menu, title: renamed.title } : menu,
+        ),
+      );
+      setRenameTitle(null);
+      showToast.success(translate('Public menu renamed.'));
+    } catch (renameError) {
+      showToast.error(
+        errorMessage(renameError, translate('Failed to update public menu.')),
+      );
     }
   };
 
@@ -333,6 +397,10 @@ export function PublicMenuEditorPage() {
         },
         ...menus,
       ];
+  const published = editorData.menu.status === 'Published';
+  const live = published && editorData.menu.is_active === true;
+  const unpublishedChanges =
+    published && (isDirty || editorData.menu.has_unpublished_changes === true);
 
   const renderTopBar = ({ save, saving: savingDraft }: MenuEditorTopBarControls) => (
     <header className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2">
@@ -364,9 +432,22 @@ export function PublicMenuEditorPage() {
           </option>
         ))}
       </Select>
-      <Badge variant={editorData.menu.status === 'Published' ? 'success' : 'secondary'}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        aria-label={translate('Rename menu')}
+        title={translate('Rename menu')}
+        onClick={() => setRenameTitle(editorData.menu.title)}
+      >
+        <Pencil aria-hidden className="size-4" />
+      </Button>
+      <Badge variant={published ? 'success' : 'secondary'}>
         {translate(editorData.menu.status)}
       </Badge>
+      {unpublishedChanges && (
+        <Badge variant="outline">{translate('Unpublished changes')}</Badge>
+      )}
       {isDirty && (
         <span className="text-xs text-muted-foreground">
           {translate('Unsaved changes')}
@@ -387,25 +468,35 @@ export function PublicMenuEditorPage() {
           <QrCode aria-hidden className="size-4" />
           {translate('QR code')}
         </Button>
+        {unpublishedChanges && (
+          <Button variant="ghost" size="sm" onClick={() => void revert()}>
+            <RotateCcw aria-hidden className="size-4" />
+            {translate('Revert changes')}
+          </Button>
+        )}
+        {published && (
+          <Button variant="ghost" size="sm" onClick={() => void unpublish()}>
+            {translate('Unpublish')}
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
           disabled={savingDraft || publishing}
-          onClick={save}
+          onClick={() => void save()}
         >
           {savingDraft ? translate('Saving…') : translate('Save draft')}
         </Button>
         <Button
           size="sm"
-          disabled={isDirty || !hasSavedLayout || publishing || savingDraft}
-          title={
-            hasSavedLayout
-              ? undefined
-              : translate('Open the menu editor and save a layout before publishing.')
-          }
-          onClick={() => void publish()}
+          disabled={publishing || savingDraft || (live && !unpublishedChanges && !isDirty)}
+          onClick={() => void publish(save)}
         >
-          {publishing ? translate('Publishing…') : translate('Publish')}
+          {publishing
+            ? translate('Publishing…')
+            : live
+              ? translate('Publish changes')
+              : translate('Publish')}
         </Button>
       </div>
     </header>
@@ -427,35 +518,42 @@ export function PublicMenuEditorPage() {
         onSave={handleSave}
         onDirtyChange={setIsDirty}
         saving={saving}
+        autoSaveDelay={AUTOSAVE_DELAY_MS}
         renderTopBar={renderTopBar}
       />
 
-      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
-        <DialogContent onClose={() => setQrOpen(false)}>
+      <PublicMenuQrDialog
+        open={qrOpen}
+        onOpenChange={setQrOpen}
+        publicUrl={editorData.public_url}
+        logo={editorData.payload.restaurant.logo}
+      />
+
+      <Dialog
+        open={renameTitle !== null}
+        onOpenChange={(open) => !open && setRenameTitle(null)}
+      >
+        <DialogContent onClose={() => setRenameTitle(null)}>
           <DialogHeader>
-            <DialogTitle>{translate('Public QR menu')}</DialogTitle>
+            <DialogTitle>{translate('Rename menu')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 p-6 pt-2">
-            {editorData.public_url ? (
-              <>
-                <div className="flex justify-center">
-                  <QRCodeSVG value={editorData.public_url} size={192} includeMargin />
-                </div>
-                <a
-                  className="block break-all text-center text-sm text-primary underline"
-                  href={editorData.public_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {editorData.public_url}
-                </a>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {translate('Activate a published menu to get its public QR link.')}
-              </p>
-            )}
-          </div>
+          <form
+            className="space-y-3 p-6 pt-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void rename();
+            }}
+          >
+            <Input
+              aria-label={translate('Menu title')}
+              value={renameTitle ?? ''}
+              maxLength={140}
+              onChange={(event) => setRenameTitle(event.target.value)}
+            />
+            <Button type="submit" disabled={!renameTitle?.trim()}>
+              {translate('Save')}
+            </Button>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

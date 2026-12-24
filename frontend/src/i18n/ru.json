@@ -2656,5 +2656,20 @@
   "Uploading…": "Загрузка…",
   "Background image file": "Файл фоновой картинки",
   "Edit text on the menu": "Редактировать текст на макете",
-  "Links to the categories and headings on the menu.": "Ссылки на категории и заголовки меню."
+  "Links to the categories and headings on the menu.": "Ссылки на категории и заголовки меню.",
+  "Copy link": "Копировать ссылку",
+  "Could not copy the link.": "Не удалось скопировать ссылку.",
+  "Link copied.": "Ссылка скопирована.",
+  "Download PNG": "Скачать PNG",
+  "QR color": "Цвет QR",
+  "Discard changes and return to the published menu?": "Отменить изменения и вернуться к опубликованному меню?",
+  "Draft reverted to the published menu.": "Черновик возвращён к опубликованному меню.",
+  "Failed to revert the draft.": "Не удалось откатить черновик.",
+  "Guests will stop seeing this menu. Unpublish it?": "Гости перестанут видеть это меню. Снять с публикации?",
+  "Publish changes": "Опубликовать изменения",
+  "Revert changes": "Отменить изменения",
+  "Unpublished changes": "Есть неопубликованные изменения",
+  "Rename menu": "Переименовать меню",
+  "Editor panels": "Панели редактора",
+  "Select a category in settings.": "Выберите категорию в настройках."
 }

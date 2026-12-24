@@ -118,6 +118,7 @@ export interface PublicMenuRecord {
   modified?: string;
   is_active: boolean;
   has_layout?: boolean;
+  has_unpublished_changes?: boolean;
 }
 
 export interface PublicMenuEditorResponse {
@@ -125,6 +126,8 @@ export interface PublicMenuEditorResponse {
     name: string;
     title: string;
     status: 'Draft' | 'Published';
+    is_active?: boolean;
+    has_unpublished_changes?: boolean;
     snapshot_version: number;
     font_theme: string | null;
     color_theme: string | null;
@@ -414,11 +417,28 @@ export const publicMenuService = {
     return unwrap<PublicMenuRecord>(result);
   },
 
-  async setActiveMenu(name: string): Promise<{ name: string; active: boolean; enabled: boolean }> {
-    const result = await call.post<{ name: string; active: boolean; enabled: boolean }>(
-      'ury.ury.api.public_menu_admin.set_active_public_menu',
+  async setActiveMenu(
+    name: string,
+  ): Promise<{ name: string; active: boolean; enabled: boolean; public_url?: string | null }> {
+    const result = await call.post<{
+      name: string;
+      active: boolean;
+      enabled: boolean;
+      public_url?: string | null;
+    }>('ury.ury.api.public_menu_admin.set_active_public_menu', { name });
+    return unwrap<{
+      name: string;
+      active: boolean;
+      enabled: boolean;
+      public_url?: string | null;
+    }>(result);
+  },
+
+  async revertDraft(name: string): Promise<PublicMenuRecord> {
+    const result = await call.post<PublicMenuRecord>(
+      'ury.ury.api.public_menu_admin.revert_public_menu_draft',
       { name },
     );
-    return unwrap<{ name: string; active: boolean; enabled: boolean }>(result);
+    return unwrap<PublicMenuRecord>(result);
   },
 };

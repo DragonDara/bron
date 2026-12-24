@@ -1,7 +1,15 @@
 import { Editor, Frame, ROOT_NODE, useEditor, type Node as CraftNode } from '@craftjs/core'
 import {
+  Layers2,
+  Palette,
+  Plus,
+  SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react'
+import {
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -40,7 +48,8 @@ export interface PublicMenuEditorThemeInput {
 }
 
 export interface MenuEditorTopBarControls {
-  save: () => void
+  /** Resolves to false when the draft could not be saved. */
+  save: () => Promise<boolean>
   saving: boolean
 }
 
@@ -55,9 +64,14 @@ export interface MenuEditorProps {
   onDeleteTheme?: (id: string) => Promise<boolean>
   /** Uploads a page background image and resolves to its public URL. */
   onUploadImage?: (file: File) => Promise<string>
-  onSave: (serialData: string) => Promise<boolean | void>
+  onSave: (
+    serialData: string,
+    options?: { auto: boolean },
+  ) => Promise<boolean | void>
   onDirtyChange: (isDirty: boolean) => void
   saving?: boolean
+  /** Saves unsaved changes after this many milliseconds without edits. */
+  autoSaveDelay?: number
   /** Renders the page top bar; receives the editor's save control. */
   renderTopBar?: (controls: MenuEditorTopBarControls) => ReactNode
 }
@@ -102,6 +116,19 @@ const DEFAULT_LAYOUT = {
   },
 }
 
+type MobilePanel = 'elements' | 'themes' | 'layers' | 'settings'
+
+/** Phones show one panel at a time over the canvas, as Biztro's drawers do. */
+const MOBILE_PANELS: Array<{ id: MobilePanel; label: string; icon: LucideIcon }> = [
+  { id: 'elements', label: 'Elements', icon: Plus },
+  { id: 'themes', label: 'Themes', icon: Palette },
+  { id: 'layers', label: 'Layers', icon: Layers2 },
+  { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
+]
+
+const MOBILE_SHEET =
+  'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-14 max-lg:z-40 max-lg:max-h-[65vh] max-lg:overflow-y-auto max-lg:rounded-t-xl max-lg:border-t max-lg:shadow-2xl'
+
 export function MenuEditor({
   initialNodes,
   payload,
@@ -135,19 +162,33 @@ function EditorWorkspace({
   onSave,
   onDirtyChange,
   saving = false,
+  autoSaveDelay,
   renderTopBar,
 }: Omit<MenuEditorProps, 'initialNodes' | 'onUploadImage'> & {
   data: string
 }) {
   const { query } = useEditor()
   useThemeOverridesReset(fontTheme, colorTheme)
-  const { serialized } = useEditor((_state, editorQuery) => ({
+  const { serialized, enabled } = useEditor((state, editorQuery) => ({
     serialized: editorQuery.serialize(),
+    enabled: state.options.enabled,
   }))
   const [device, setDevice] = useState<EditorDevice>('mobile')
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel | null>(null)
   const savedSnapshot = useRef<string | null>(null)
+  const savedThemes = useRef({ fontTheme, colorTheme })
+  const failedSnapshot = useRef<string | null>(null)
   const [savingLocally, setSavingLocally] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const isSaving = saving || savingLocally
+
+  const updateDirty = useCallback(
+    (value: boolean) => {
+      setDirty(value)
+      onDirtyChange(value)
+    },
+    [onDirtyChange],
+  )
 
   useEffect(() => {
     if (savedSnapshot.current === null) {
@@ -155,26 +196,48 @@ function EditorWorkspace({
       // collected its first (empty) snapshot, so read the live tree instead.
       if (!query.getNodes()[ROOT_NODE]) return
       savedSnapshot.current = query.serialize()
-      onDirtyChange(false)
+      updateDirty(false)
       return
     }
-    onDirtyChange(serialized !== savedSnapshot.current)
-  }, [onDirtyChange, query, serialized])
+    updateDirty(
+      serialized !== savedSnapshot.current ||
+        fontTheme !== savedThemes.current.fontTheme ||
+        colorTheme !== savedThemes.current.colorTheme,
+    )
+  }, [colorTheme, fontTheme, query, serialized, updateDirty])
 
-  const save = async () => {
-    if (isSaving) return
+  const save = async (options?: { auto: boolean }): Promise<boolean> => {
+    if (isSaving) return false
     setSavingLocally(true)
+    const serialData = query.serialize()
     try {
-      const serialData = query.serialize()
-      const result = await onSave(serialData)
-      if (result !== false) {
-        savedSnapshot.current = serialData
-        onDirtyChange(false)
+      const result = await onSave(serialData, options)
+      if (result === false) {
+        failedSnapshot.current = serialData
+        return false
       }
+      failedSnapshot.current = null
+      savedSnapshot.current = serialData
+      savedThemes.current = { fontTheme, colorTheme }
+      updateDirty(false)
+      return true
     } finally {
       setSavingLocally(false)
     }
   }
+  const saveRef = useRef(save)
+  saveRef.current = save
+
+  useEffect(() => {
+    // Autosave after a quiet period; a failed draft waits for another change.
+    if (!autoSaveDelay || !dirty || !enabled || isSaving) return
+    if (serialized === failedSnapshot.current) return
+    const timer = window.setTimeout(
+      () => void saveRef.current({ auto: true }),
+      autoSaveDelay,
+    )
+    return () => window.clearTimeout(timer)
+  }, [autoSaveDelay, colorTheme, dirty, enabled, fontTheme, isSaving, serialized])
 
   const fontValue = themeValue(themes, 'FONT', fontTheme)
   const colorValue = themeValue(themes, 'COLOR', colorTheme)
@@ -183,7 +246,7 @@ function EditorWorkspace({
     color: colorValue,
   })
   const controls: MenuEditorTopBarControls = {
-    save: () => void save(),
+    save: () => saveRef.current(),
     saving: isSaving,
   }
   const [copiedStyle, setCopiedStyle] = useState<Record<string, unknown> | null>(null)
@@ -204,18 +267,27 @@ function EditorWorkspace({
           </Button>
         </div>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[17rem_minmax(0,1fr)_19rem] lg:overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)_19rem] lg:overflow-hidden">
         <aside
           aria-label="Menu content"
-          className="relative space-y-5 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto lg:border-r"
+          className={cn(
+            'relative space-y-5 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto lg:border-r',
+            mobilePanel === 'elements' || mobilePanel === 'layers'
+              ? MOBILE_SHEET
+              : 'max-lg:hidden',
+          )}
         >
-          <CatalogPanel payload={payload} />
-          <ElementsPanel />
-          <LayersPanel />
+          <div className={cn('space-y-5', mobilePanel === 'layers' && 'max-lg:hidden')}>
+            <CatalogPanel payload={payload} />
+            <ElementsPanel />
+          </div>
+          <div className={cn(mobilePanel === 'elements' && 'max-lg:hidden')}>
+            <LayersPanel />
+          </div>
         </aside>
         <section
           aria-label="Canvas"
-          className="relative flex min-h-[70vh] flex-col bg-muted lg:min-h-0"
+          className="relative flex min-h-0 flex-col bg-muted"
         >
           <h2 className="sr-only">Menu layout</h2>
           <div className="relative min-h-0 flex-1 overflow-auto px-4 pb-24 pt-4">
@@ -241,20 +313,49 @@ function EditorWorkspace({
         </section>
         <aside
           aria-label="Design"
-          className="relative space-y-6 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto lg:border-l"
+          className={cn(
+            'relative space-y-6 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto lg:border-l',
+            mobilePanel === 'themes' || mobilePanel === 'settings'
+              ? MOBILE_SHEET
+              : 'max-lg:hidden',
+          )}
         >
-          <ThemePanel
-            payload={payload}
-            themes={themes}
-            fontTheme={fontTheme}
-            colorTheme={colorTheme}
-            onChange={onThemeChange}
-            onSaveTheme={onSaveTheme}
-            onDeleteTheme={onDeleteTheme}
-          />
-          <BlockSettingsPanel payload={payload} />
+          <div className={cn(mobilePanel === 'settings' && 'max-lg:hidden')}>
+            <ThemePanel
+              payload={payload}
+              themes={themes}
+              fontTheme={fontTheme}
+              colorTheme={colorTheme}
+              onChange={onThemeChange}
+              onSaveTheme={onSaveTheme}
+              onDeleteTheme={onDeleteTheme}
+            />
+          </div>
+          <div className={cn(mobilePanel === 'themes' && 'max-lg:hidden')}>
+            <BlockSettingsPanel payload={payload} />
+          </div>
         </aside>
       </div>
+      <nav
+        aria-label="Editor panels"
+        className="grid grid-cols-4 border-t border-border bg-card lg:hidden"
+      >
+        {MOBILE_PANELS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={mobilePanel === id}
+            className={cn(
+              'flex flex-col items-center gap-0.5 py-2 text-xs',
+              mobilePanel === id ? 'bg-muted text-primary' : 'text-muted-foreground',
+            )}
+            onClick={() => setMobilePanel((current) => (current === id ? null : id))}
+          >
+            <Icon aria-hidden className="size-4" />
+            {label}
+          </button>
+        ))}
+      </nav>
     </div>
     </StyleClipboardContext.Provider>
   )

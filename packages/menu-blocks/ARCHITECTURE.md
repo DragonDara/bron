@@ -61,3 +61,8 @@ out by available width rather than viewport width.
 The management app translates the editor's English copy with its DOM
 translator, so new editor strings need an entry in
 `frontend/src/i18n/ru.json`.
+
+Below the `lg` breakpoint the side panels open one at a time as bottom sheets.
+With `autoSaveDelay`, the editor saves unsaved changes after a quiet period.
+In the management app, Publish saves, publishes, and makes the menu the one
+guests see; Revert restores the draft from the published snapshot.

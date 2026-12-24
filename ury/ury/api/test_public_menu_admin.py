@@ -480,12 +480,21 @@ class TestPublicMenuAdmin(FrappeTestCase):
 		)
 
 		self.assertEqual(saved["status"], "Published")
+		self.assertTrue(saved["has_unpublished_changes"])
 		self.assertEqual(
 			json.loads(frappe.db.get_value("URY Public Menu", menu.name, "serial_data")),
 			draft_layout,
 		)
 		self.assertEqual(
 			frappe.db.get_value("URY Public Menu", menu.name, "published_data"),
+			published_data,
+		)
+
+		reverted = public_menu_admin.revert_public_menu_draft(menu.name)
+
+		self.assertFalse(reverted["has_unpublished_changes"])
+		self.assertEqual(
+			frappe.db.get_value("URY Public Menu", menu.name, "serial_data"),
 			published_data,
 		)
 
