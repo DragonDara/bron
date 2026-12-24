@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, CheckCircle2, Factory, History, ListFilter, Lock, Play, Plus, RotateCcw, Save, Search, Send, X } from 'lucide-react';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { pollWhileVisible } from '@ury/core/poll';
 import { AttentionItem, Badge, Button, Card, ConfirmDialog, DataTable, DatePicker, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, EditableDataTable, Input, KpiStrip, Page, PageHeader, Section, Select, Spinner, Textarea, messageToPlainText, showToast, type DataTableColumn } from '@ury/ui';
 import { useBranchContext } from '../../context/BranchContext';
 import { useAuth } from '../../store/useAuth';
@@ -835,10 +836,7 @@ export const SalesPlanPage: React.FC = () => {
 
   useEffect(() => {
     if (!planName || !anyDepartmentProcessing) return;
-    const timer = window.setInterval(() => {
-      refreshProductionPlanStates(planName);
-    }, PREPARE_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    return pollWhileVisible(() => refreshProductionPlanStates(planName), PREPARE_POLL_INTERVAL_MS);
   }, [planName, anyDepartmentProcessing]);
 
   // D12's known backend limitation: get_sales_plan_production_states only
