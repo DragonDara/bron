@@ -22,6 +22,9 @@ from ury.ury.public_menu.themes import (
 )
 from ury.ury.public_menu.translations import save_course_name_translations
 
+# `attached_to_field` marking the File records offered again as page backgrounds.
+MENU_BACKGROUND_FIELD = "public_menu_background"
+
 
 @frappe.whitelist()
 def list_manageable_restaurants(branch=None):
@@ -99,6 +102,26 @@ def update_public_menu_section(restaurant, course, section):
 	return next(
 		row for row in get_public_menu_sections(restaurant_doc.active_menu) if row["name"] == course
 	)
+
+
+@frappe.whitelist()
+def list_public_menu_images(restaurant):
+	"""Background images previously uploaded for this restaurant's menus."""
+	_assert_permission("URY Public Menu", "read")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	urls = frappe.get_all(
+		"File",
+		filters={
+			"attached_to_doctype": "URY Restaurant",
+			"attached_to_name": restaurant_doc.name,
+			"attached_to_field": MENU_BACKGROUND_FIELD,
+			"is_private": 0,
+		},
+		pluck="file_url",
+		order_by="creation desc",
+		limit=20,
+	)
+	return list(dict.fromkeys(urls))
 
 
 @frappe.whitelist()
