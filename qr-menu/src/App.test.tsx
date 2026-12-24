@@ -81,8 +81,7 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
-  it('hides courses the layout does not place, including from search', () => {
-    const snapshotPayload = {
+  it('hides courses the layout does not place, including from search', () => {    const snapshotPayload = {
       ...payload,
       catalog: {
         courses: [
@@ -118,9 +117,45 @@ describe('QR menu', () => {
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Чай' })).not.toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Чай' } })
 
     expect(screen.getByText('Ничего не найдено.')).toBeInTheDocument()
+  })
+
+  it('finds a dish despite a typo and opens it from the results', () => {
+    render(<App rawPayload={payload} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
+    const search = screen.getByRole('dialog', { name: 'Поиск по меню' })
+    fireEvent.change(within(search).getByRole('searchbox'), {
+      target: { value: 'бурегр' },
+    })
+    const result = within(search).getByRole('button', { name: /Бургер/ })
+    expect(result).toHaveTextContent(/2.?500 ₸/)
+
+    fireEvent.click(result)
+    const details = screen.getByRole('dialog', { name: 'Бургер' })
+    fireEvent.click(within(details).getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog', { name: 'Бургер' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('credits Bron and shows when the menu was last published', () => {
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          layout: { ...payload.layout, updated_at: '2026-01-15' },
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(
+      /Обновлено 15 января 2026.*Сделано на Bron/,
+    )
   })
 
   it('switches UI labels and dish names to the chosen language', () => {
@@ -143,23 +178,25 @@ describe('QR menu', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Eng' }))
+    const chooseLanguage = (button: string, option: string) => {
+      fireEvent.click(screen.getByRole('button', { name: button }))
+      fireEvent.click(screen.getByRole('radio', { name: option }))
+    }
+
+    chooseLanguage('Язык меню', 'Eng')
 
     expect(screen.getByRole('heading', { name: 'Burger' })).toBeInTheDocument()
     expect(screen.getByText('Ingredients: Говядина')).toBeInTheDocument()
-    expect(
-      screen.getByRole('radiogroup', { name: 'Menu language' }),
-    ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem('ury.qrMenu.locale')).toBe('en')
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Қаз' }))
+    chooseLanguage('Menu language', 'Қаз')
 
     expect(screen.getByText('Құрамы: Говядина')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Сиыр етінен бургер' }),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Мәзірден іздеу')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Мәзірден іздеу' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('kk')
   })
 

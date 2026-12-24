@@ -36,3 +36,7 @@ section navigation stays on top while scrolling and highlights the section in
 view; featured dishes form an autoplaying carousel (off for reduced motion).
 ALL CAPS catalog names are shown in normal case, and unpriced dishes ask the
 guest to check with the waiter.
+
+The page passes the `guest` prop to `MenuRenderer`, which adds the compact
+header with search and language buttons and the "Updated … / Powered by Bron"
+footer.
