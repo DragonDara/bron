@@ -38,7 +38,7 @@ export function useInsertBlock(): (element: ReactElement) => void {
   )
 }
 
-const THEME_PROPS = {
+export const THEME_PROPS = {
   COLOR: [
     'color',
     'backgroundColor',
@@ -57,33 +57,42 @@ const THEME_PROPS = {
   ],
 }
 
+/** Removes block overrides so blocks follow the selected theme again. */
+export function useClearThemeOverrides(): (type: 'FONT' | 'COLOR') => void {
+  const { actions, query } = useEditor()
+
+  return useCallback(
+    (type) => {
+      const props = THEME_PROPS[type]
+      for (const [id, node] of Object.entries(query.getState().nodes)) {
+        const current = node.data.props as Record<string, unknown>
+        if (!props.some((prop) => prop in current)) continue
+        actions.history.ignore().setProp(id, (next: Record<string, unknown>) => {
+          for (const prop of props) delete next[prop]
+        })
+      }
+    },
+    [actions, query],
+  )
+}
+
 /**
- * Picking a theme restyles the whole menu, as in Biztro: block colors or fonts
- * that would override it are cleared so blocks follow the theme again.
+ * Picking a theme restyles the whole menu, as in Biztro. This covers themes
+ * selected outside the picker, such as a newly saved custom theme.
  */
 export function useThemeOverridesReset(
   fontTheme: string | null,
   colorTheme: string | null,
 ): void {
-  const { actions, query } = useEditor()
+  const clear = useClearThemeOverrides()
   const previous = useRef({ fontTheme, colorTheme })
 
   useEffect(() => {
-    const props = [
-      ...(previous.current.fontTheme !== fontTheme ? THEME_PROPS.FONT : []),
-      ...(previous.current.colorTheme !== colorTheme ? THEME_PROPS.COLOR : []),
-    ]
+    const changed = previous.current
     previous.current = { fontTheme, colorTheme }
-    if (props.length === 0) return
-
-    for (const [id, node] of Object.entries(query.getState().nodes)) {
-      const current = node.data.props as Record<string, unknown>
-      if (!props.some((prop) => prop in current)) continue
-      actions.history.ignore().setProp(id, (next: Record<string, unknown>) => {
-        for (const prop of props) delete next[prop]
-      })
-    }
-  }, [actions, colorTheme, fontTheme, query])
+    if (changed.fontTheme !== fontTheme) clear('FONT')
+    if (changed.colorTheme !== colorTheme) clear('COLOR')
+  }, [clear, colorTheme, fontTheme])
 }
 
 /** Collects which catalog courses/items are already referenced by blocks. */
