@@ -29,11 +29,33 @@ import {
 } from '../../services/public-menu';
 import type { PublicMenuEditorThemeInput } from '@ury/menu-blocks/editor';
 import { translate } from '../../i18n/translate';
+import { getManagementLocale } from '../../i18n/language';
 
 const AUTOSAVE_DELAY_MS = 10_000;
+const TOUR_STORAGE_KEY = 'ury-menu-editor-tour';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 31_536_000],
+  ['month', 2_592_000],
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+];
+
+/** "5 minutes ago" for the moment the live menu was published. */
+function timeAgo(timestamp: number): string {
+  const seconds = Math.round((timestamp - Date.now()) / 1000);
+  const format = new Intl.RelativeTimeFormat(getManagementLocale(), {
+    numeric: 'auto',
+  });
+  const unit = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
+  return unit
+    ? format.format(Math.round(seconds / unit[1]), unit[0])
+    : format.format(0, 'second');
 }
 
 export function PublicMenuEditorPage() {
@@ -54,6 +76,7 @@ export function PublicMenuEditorPage() {
   const [gridOpen, setGridOpen] = useState(false);
   const [gridChanged, setGridChanged] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [publishedAt, setPublishedAt] = useState<number | null>(null);
   const request = useRef(0);
   const restaurantName = editorData?.payload.restaurant.name;
 
@@ -87,6 +110,8 @@ export function PublicMenuEditorPage() {
         setColorTheme(result.menu.color_theme);
         setHasSavedLayout(Object.keys(result.payload.layout.nodes ?? {}).length > 0);
         setIsDirty(false);
+        const age = result.menu.published_ago_seconds;
+        setPublishedAt(typeof age === 'number' ? Date.now() - age * 1000 : null);
       })
       .catch((loadError: unknown) => {
         if (requestId === request.current) {
@@ -314,6 +339,7 @@ export function PublicMenuEditorPage() {
       if ((isDirty || !hasSavedLayout) && !(await save())) return;
       const published = await publicMenuService.publishMenu(name);
       updateMenu({ status: published.status, has_unpublished_changes: false });
+      setPublishedAt(Date.now());
       // Publishing makes this the menu guests see, as in Biztro.
       const activated = await publicMenuService.setActiveMenu(name);
       updateMenu({ is_active: activated.active }, activated.public_url);
@@ -357,6 +383,7 @@ export function PublicMenuEditorPage() {
         { status: 'Draft', is_active: false, has_unpublished_changes: false },
         null,
       );
+      setPublishedAt(null);
       showToast.success(translate('Public menu unpublished.'));
     } catch (unpublishError) {
       showToast.error(
@@ -466,6 +493,11 @@ export function PublicMenuEditorPage() {
       <Badge variant={published ? 'success' : 'secondary'}>
         {translate(editorData.menu.status)}
       </Badge>
+      {published && publishedAt !== null && (
+        <span className="text-xs text-muted-foreground">
+          {translate('Published {{value}}', { value: timeAgo(publishedAt) })}
+        </span>
+      )}
       {unpublishedChanges && (
         <Badge variant="outline">{translate('Unpublished changes')}</Badge>
       )}
@@ -523,6 +555,7 @@ export function PublicMenuEditorPage() {
         </Button>
         <Button
           size="sm"
+          data-tour="publish"
           disabled={publishing || savingDraft || (live && !unpublishedChanges && !isDirty)}
           onClick={() => void publish(save)}
         >
@@ -555,6 +588,7 @@ export function PublicMenuEditorPage() {
         saving={saving}
         autoSaveDelay={AUTOSAVE_DELAY_MS}
         renderTopBar={renderTopBar}
+        tourStorageKey={TOUR_STORAGE_KEY}
       />
 
       <ProductGridDialog
