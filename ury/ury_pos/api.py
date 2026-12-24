@@ -108,6 +108,16 @@ def resolve_restaurant_menu(branch, room=None, order_type=None, cashier=False, c
         order_by="item_name asc"
     )
 
+    item_codes = list(dict.fromkeys(item.item for item in menu_items if item.item))
+    item_images = {}
+    if item_codes:
+        item_images = {
+            row.name: row.image
+            for row in frappe.get_all(
+                "Item", filters={"name": ["in", item_codes]}, fields=["name", "image"]
+            )
+        }
+
     menu_items_with_image = [
         {
             "item": item.item,
@@ -115,7 +125,7 @@ def resolve_restaurant_menu(branch, room=None, order_type=None, cashier=False, c
             "rate": item.rate,
             "special_dish": item.special_dish,
             "disabled": item.disabled,
-            "item_image": frappe.db.get_value("Item", item.item, "image"),
+            "item_image": item_images.get(item.item),
             "course": item.course,
             "course_label": _(item.course) if item.course else item.course,
         }
@@ -350,16 +360,21 @@ def _enrich_split_group_meta(invoices):
     for row in group_members:
         group_order.setdefault(row.custom_split_group, []).append(row.name)
 
-    for group, names in list(group_order.items()):
+    if group_order:
         children = frappe.get_all(
             "POS Invoice",
-            filters={"custom_split_from": ["in", names], "docstatus": ["<", 2]},
-            fields=["name"],
+            filters={
+                "custom_split_from": ["in", [n for names in group_order.values() for n in names]],
+                "docstatus": ["<", 2],
+            },
+            fields=["name", "custom_split_from"],
             order_by="creation asc",
         )
-        for child in children:
-            if child.name not in names:
-                names.append(child.name)
+        for names in group_order.values():
+            parents = set(names)
+            for child in children:
+                if child.custom_split_from in parents and child.name not in names:
+                    names.append(child.name)
 
     for inv in invoices:
         group = inv.get("custom_split_group")
@@ -791,9 +806,24 @@ def fav_items(customer):
     )
     item_qty = {}
 
+    rows_by_invoice = {}
+    if pos_invoices:
+        rows = frappe.get_all(
+            "POS Invoice Item",
+            filters={
+                "parent": ["in", [invoice.name for invoice in pos_invoices]],
+                "parenttype": "POS Invoice",
+                "parentfield": "items",
+            },
+            fields=["parent", "item_name", "qty"],
+            order_by="idx asc",
+        )
+        for row in rows:
+            rows_by_invoice.setdefault(row.parent, []).append(row)
+
+    # Walk invoices (not rows) so the result keeps its first-seen item order.
     for invoice in pos_invoices:
-        pos_invoice = frappe.get_doc("POS Invoice", invoice.name)
-        for item in pos_invoice.items:
+        for item in rows_by_invoice.get(invoice.name, []):
             item_name = item.item_name
             qty = item.qty
             if item_name not in item_qty:
@@ -1086,15 +1116,22 @@ def getAggregatorItem(aggregator):
         fields=["item_code", "item_name", "price_list_rate"],
         filters={"selling": 1, "price_list": priceList},
     )
+    item_codes = list(dict.fromkeys(item.item_code for item in aggregatorItem if item.item_code))
+    disabled_items = set()
+    if item_codes:
+        disabled_items = set(
+            frappe.get_all("Item", filters={"name": ["in", item_codes], "disabled": 1}, pluck="name")
+        )
     aggregatorItemList = [
         {
             "item": item.item_code,
             "item_name": item.item_name,
             "rate": item.price_list_rate,
-            "item_image": frappe.db.get_value("Item", item.item, "image"),
+            # Item Price rows carry no `item` key, so this endpoint has never returned an image.
+            "item_image": None,
         }
         for item in aggregatorItem
-        if not frappe.db.get_value("Item", item.item_code, "disabled")
+        if item.item_code not in disabled_items
     ]
     return aggregatorItemList
 

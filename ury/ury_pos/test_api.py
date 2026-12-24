@@ -8,6 +8,7 @@ from unittest.mock import patch, MagicMock
 from ury.ury_pos.api import searchPosInvoice
 from ury.ury_pos.api import get_split_group, getPosInvoice, getPosInvoiceItems
 from ury.ury_pos.api import getRestaurantMenu, resolve_restaurant_menu, getMenuCourses
+from ury.ury_pos.api import _enrich_split_group_meta, fav_items, getAggregatorItem
 from ury.ury_pos.api import submit_checklist
 import json
 from datetime import date, datetime
@@ -209,6 +210,101 @@ class TestGetMenuCourses(unittest.TestCase):
 
         with self.assertRaises(frappe.PermissionError):
             getMenuCourses("Other Branch POS Profile")
+
+
+class TestBatchedLookups(unittest.TestCase):
+    """Per-row lookups on POS boot / order list paths are single queries."""
+
+    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="2026-01-01 00:00:00")
+    @patch("ury.ury_pos.api._resolve_menu_name", return_value="Menu A")
+    @patch("ury.ury_pos.api.frappe.get_all")
+    def test_menu_images_come_from_one_query(self, mock_get_all, _mock_menu, mock_get_value):
+        row = {"rate": 1, "special_dish": 0, "disabled": 0, "course": None}
+        mock_get_all.side_effect = [
+            [
+                frappe._dict(row, item="B", item_name="Beer"),
+                frappe._dict(row, item="A", item_name="Cola"),
+            ],
+            [frappe._dict(name="A", image="/a.png")],
+        ]
+
+        result = resolve_restaurant_menu("Branch A")
+
+        self.assertEqual(
+            [(i["item"], i["item_image"]) for i in result["items"]],
+            [("B", None), ("A", "/a.png")],
+        )
+        self.assertEqual(mock_get_all.call_count, 2)
+        mock_get_value.assert_called_once_with("URY Menu", "Menu A", "modified")
+
+    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Price List A")
+    @patch("ury.ury_pos.api.getBranch", return_value="Branch A")
+    @patch("ury.ury_pos.api.frappe.get_all")
+    def test_aggregator_items_skip_disabled_with_one_query(
+        self, mock_get_all, _mock_branch, mock_get_value
+    ):
+        mock_get_all.side_effect = [
+            [
+                frappe._dict(item_code="A", item_name="Cola", price_list_rate=10),
+                frappe._dict(item_code="B", item_name="Beer", price_list_rate=20),
+            ],
+            ["B"],
+        ]
+
+        result = getAggregatorItem("Glovo")
+
+        self.assertEqual(
+            result, [{"item": "A", "item_name": "Cola", "rate": 10, "item_image": None}]
+        )
+        self.assertEqual(mock_get_all.call_count, 2)
+        mock_get_value.assert_called_once()
+
+    @patch("ury.ury_pos.api.frappe.db.sql")
+    @patch("ury.ury_pos.api.frappe.get_all")
+    def test_split_children_of_all_groups_come_from_one_query(self, mock_get_all, mock_sql):
+        mock_sql.return_value = [
+            frappe._dict(name="P1", custom_split_group="G1"),
+            frappe._dict(name="P2", custom_split_group="G2"),
+        ]
+        mock_get_all.return_value = [
+            frappe._dict(name="C2", custom_split_from="P2"),
+            frappe._dict(name="C1", custom_split_from="P1"),
+        ]
+        invoices = [
+            {"name": "P1", "custom_split_group": "G1"},
+            {"name": "P2", "custom_split_group": "G2"},
+        ]
+
+        _enrich_split_group_meta(invoices)
+
+        mock_get_all.assert_called_once()
+        self.assertEqual([i["split_siblings"] for i in invoices], [["C1"], ["C2"]])
+        self.assertEqual([i["split_total"] for i in invoices], [2, 2])
+
+    @patch("ury.ury_pos.api.getBranch", return_value="Branch A")
+    @patch("ury.ury_pos.api.frappe.has_permission", return_value=True)
+    @patch("ury.ury_pos.api.frappe.get_doc")
+    @patch("ury.ury_pos.api.frappe.get_all")
+    def test_fav_items_reads_rows_in_one_query(
+        self, mock_get_all, mock_get_doc, _mock_permission, _mock_branch
+    ):
+        mock_get_all.side_effect = [
+            [frappe._dict(name="INV-2"), frappe._dict(name="INV-1")],
+            [
+                frappe._dict(parent="INV-1", item_name="Cola", qty=1.0),
+                frappe._dict(parent="INV-2", item_name="Beer", qty=2.0),
+                frappe._dict(parent="INV-1", item_name="Beer", qty=3.0),
+            ],
+        ]
+
+        result = fav_items("Acme LLP")
+
+        # First-seen order follows the invoice list, not the row query.
+        self.assertEqual(
+            result, [{"item_name": "Beer", "qty": 5.0}, {"item_name": "Cola", "qty": 1.0}]
+        )
+        self.assertEqual(mock_get_all.call_count, 2)
+        mock_get_doc.assert_not_called()
 
 
 class TestMergeBillsSEC07(unittest.TestCase):
