@@ -25,6 +25,7 @@ import {
   TextElement,
 } from './blocks'
 import { useInsertBlock, usePlacedCatalog } from './editor-hooks'
+import { PanelSection } from './PanelSection'
 
 /** Registers `element` as a Craft drag source when the editor is enabled. */
 function useCreateConnector<T extends HTMLElement>(
@@ -49,11 +50,11 @@ export function CatalogPanel({ payload }: { payload: PublicMenuPayload }) {
   }
 
   return (
-    <section aria-label="Categories and products" className="space-y-2">
-      <PanelHeading
-        title="Categories and products"
-        hint="Drag a category onto the menu or press +."
-      />
+    <PanelSection
+      id="categories"
+      title="Categories and products"
+      hint="Drag a category onto the menu or press +."
+    >
       {courses.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           Add menu sections and items before placing catalog blocks.
@@ -73,7 +74,7 @@ export function CatalogPanel({ payload }: { payload: PublicMenuPayload }) {
           ))}
         </ul>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
@@ -214,14 +215,13 @@ const ELEMENTS: Array<{
 
 export function ElementsPanel() {
   return (
-    <section aria-label="Elements" className="space-y-2">
-      <PanelHeading title="Elements" hint="Drag onto the menu or click to add." />
+    <PanelSection id="elements" title="Elements" hint="Drag onto the menu or click to add.">
       <div className="grid grid-cols-2 gap-1.5">
         {ELEMENTS.map((entry) => (
           <ElementTile key={entry.label} {...entry} />
         ))}
       </div>
-    </section>
+    </PanelSection>
   )
 }
 
