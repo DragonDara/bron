@@ -11,7 +11,7 @@ import { menuPhoto } from '../backgrounds'
 import { useMenuFonts } from '../fonts'
 import type { PublicMenuPayload } from '../payload'
 import { toHexColor } from './BlockSettingsPanel'
-import { PanelHeading } from './EditorSidebar'
+import { PanelSection } from './PanelSection'
 import { useClearThemeOverrides } from './editor-hooks'
 import type {
   MenuEditorProps,
@@ -146,8 +146,7 @@ export function ThemePanel({
   }
 
   return (
-    <section aria-label="Themes" className="space-y-3">
-      <PanelHeading title="Themes" />
+    <PanelSection id="themes" title="Themes">
       <fieldset disabled={!enabled} className="space-y-3 disabled:opacity-60">
         <PresetPicker
           themes={themes}
@@ -238,7 +237,7 @@ export function ThemePanel({
           </div>
         </div>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
