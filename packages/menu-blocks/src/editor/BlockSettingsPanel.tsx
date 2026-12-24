@@ -1,6 +1,6 @@
 import { useEditor } from '@craftjs/core'
 import { Mouse } from 'lucide-react'
-import { useCallback } from 'react'
+import { type ReactNode, useCallback } from 'react'
 import { Button, Input, Select, Textarea } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
 import { BackgroundSetting } from './BackgroundSetting'
@@ -77,45 +77,49 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
   }
 
   return (
-    <section aria-label="Block settings" data-tour="settings" className="space-y-3">
+    <section aria-label="Block settings" data-tour="settings">
       <h2 className="sr-only">{blockLabel(name, props, payload)}</h2>
-      <fieldset disabled={!enabled} className="space-y-3 disabled:opacity-60">
+      <fieldset disabled={!enabled} className="disabled:opacity-60">
         {(name === 'HeadingElement' ||
           name === 'Heading' ||
           name === 'TextElement' ||
           name === 'Text') && (
           <>
-            <Field label="Text">
-              <Textarea
-                rows={3}
-                value={text('text')}
-                onChange={(event) => setProp('text', event.target.value, true)}
+            <SettingsGroup title="Text">
+              <Field label="Text">
+                <Textarea
+                  rows={3}
+                  value={text('text')}
+                  onChange={(event) => setProp('text', event.target.value, true)}
+                />
+              </Field>
+              <TextStyleSettings
+                props={props}
+                prefix=""
+                defaults={
+                  isHeading(name)
+                    ? { size: 20, weight: 700, align: 'center' }
+                    : { size: 16, weight: 400, align: 'left' }
+                }
+                setProp={setProp}
+                alignment
               />
-            </Field>
-            <TextStyleSettings
-              props={props}
-              prefix=""
-              defaults={
-                isHeading(name)
-                  ? { size: 20, weight: 700, align: 'center' }
-                  : { size: 16, weight: 400, align: 'left' }
-              }
-              setProp={setProp}
-              alignment
-            />
-            <ColorSetting
-              label="Text color"
-              value={props.color}
-              onChange={(value) => setProp('color', value, true)}
-            />
-            <ApplyToAllButton
-              label={isHeading(name) ? 'Apply to all headings' : 'Apply to all texts'}
-              onClick={applyToAll}
-            />
+              <ColorSetting
+                label="Text color"
+                value={props.color}
+                onChange={(value) => setProp('color', value, true)}
+              />
+            </SettingsGroup>
+            <ApplyToAll>
+              <ApplyToAllButton
+                label={isHeading(name) ? 'Apply to all headings' : 'Apply to all texts'}
+                onClick={applyToAll}
+              />
+            </ApplyToAll>
           </>
         )}
         {name === 'CategoryBlock' && (
-          <SettingsGroup title="Category title">
+          <SettingsGroup title="Category">
             <TextStyleSettings
               props={props}
               prefix="category"
@@ -124,14 +128,14 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               alignment
               casing
             />
-            <HeadingShapeSetting
-              value={text('categoryHeadingShape') || 'none'}
-              onChange={(value) => setProp('categoryHeadingShape', value)}
-            />
             <ColorSetting
               label="Heading background"
               value={props.categoryHeadingBgColor}
               onChange={(value) => setProp('categoryHeadingBgColor', value, true)}
+            />
+            <HeadingShapeSetting
+              value={text('categoryHeadingShape') || 'none'}
+              onChange={(value) => setProp('categoryHeadingShape', value)}
             />
           </SettingsGroup>
         )}
@@ -168,47 +172,55 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
                 setProp={setProp}
               />
             </SettingsGroup>
-            <BooleanSetting
-              label="Show images"
-              checked={props.showImage !== false}
-              onChange={(value) => setProp('showImage', value)}
-            />
-            <ApplyToAllButton
-              label={
-                name === 'CategoryBlock'
-                  ? 'Apply to all categories'
-                  : 'Apply to all products'
-              }
-              onClick={applyToAll}
-            />
+            <SettingsGroup title="Product image">
+              <BooleanSetting
+                label="Show"
+                checked={props.showImage !== false}
+                onChange={(value) => setProp('showImage', value)}
+              />
+            </SettingsGroup>
+            <ApplyToAll>
+              <ApplyToAllButton
+                label={
+                  name === 'CategoryBlock'
+                    ? 'Apply to all categories'
+                    : 'Apply to all products'
+                }
+                onClick={applyToAll}
+              />
+            </ApplyToAll>
           </>
         )}
         {name === 'HeaderBlock' && (
           <>
-            <BooleanSetting
-              label="Show logo"
-              checked={props.showLogo === true}
-              onChange={(value) => setProp('showLogo', value)}
-            />
-            <BooleanSetting
-              label="Show banner"
-              checked={props.showBanner === true}
-              onChange={(value) => setProp('showBanner', value)}
-            />
-            <BooleanSetting
-              label="Show address"
-              checked={props.showAddress === true}
-              onChange={(value) => setProp('showAddress', value)}
-            />
-            <BooleanSetting
-              label="Show social media"
-              checked={props.showSocialMedia === true}
-              onChange={(value) => setProp('showSocialMedia', value)}
-            />
+            <SettingsGroup title="Images">
+              <BooleanSetting
+                label="Logo"
+                checked={props.showLogo === true}
+                onChange={(value) => setProp('showLogo', value)}
+              />
+              <BooleanSetting
+                label="Cover"
+                checked={props.showBanner === true}
+                onChange={(value) => setProp('showBanner', value)}
+              />
+            </SettingsGroup>
+            <SettingsGroup title="Business">
+              <BooleanSetting
+                label="Business info"
+                checked={props.showAddress === true}
+                onChange={(value) => setProp('showAddress', value)}
+              />
+              <BooleanSetting
+                label="Social media"
+                checked={props.showSocialMedia === true}
+                onChange={(value) => setProp('showSocialMedia', value)}
+              />
+            </SettingsGroup>
           </>
         )}
         {name === 'MenuSectionBlock' && (
-          <>
+          <SettingsGroup title="Menu section">
             <Field label="Section title">
               <Input
                 size="sm"
@@ -220,10 +232,10 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               value={text('coverImage')}
               onChange={(value) => setProp('coverImage', value)}
             />
-          </>
+          </SettingsGroup>
         )}
         {name === 'ContainerBlock' && (
-          <>
+          <SettingsGroup title="Site">
             <BackgroundSetting
               value={props.backgroundImage}
               onChange={(value) => setProp('backgroundImage', value)}
@@ -238,23 +250,27 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               value={props.color}
               onChange={(value) => setProp('color', value, true)}
             />
-          </>
+          </SettingsGroup>
         )}
         {name === 'FeaturedBlock' && (
-          <>
-            <p className="text-xs text-muted-foreground">
-              Shows menu items marked as featured.
-            </p>
+          <SettingsGroup title="General">
             <BooleanSetting
               label="Autoplay"
               checked={props.autoPlay !== false}
               onChange={(value) => setProp('autoPlay', value)}
             />
-          </>
+            <p className="text-xs text-muted-foreground">
+              Shows menu items marked as featured.
+            </p>
+          </SettingsGroup>
         )}
       </fieldset>
     </section>
   )
+}
+
+function ApplyToAll({ children }: { children: ReactNode }) {
+  return <div className="py-3">{children}</div>
 }
 
 export function ColorSetting({
