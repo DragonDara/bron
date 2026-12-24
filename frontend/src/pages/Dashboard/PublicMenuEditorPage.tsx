@@ -21,6 +21,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { PublicMenuQrDialog } from '../../components/public-menu/PublicMenuQrDialog';
 import {
   publicMenuService,
+  resizeImage,
   uploadPublicMenuImage,
   type PublicMenuEditorResponse,
   type PublicMenuRecord,
@@ -195,6 +196,23 @@ export function PublicMenuEditorPage() {
       }
     },
     [colorTheme, editorData, fontTheme, name, updateMenu],
+  );
+
+  const uploadBackground = useCallback(
+    async (file: File) => {
+      if (!restaurantName) throw new Error(translate('Restaurant is required.'));
+      return uploadPublicMenuImage(await resizeImage(file), {
+        doctype: 'URY Restaurant',
+        docname: restaurantName,
+        fieldname: 'public_menu_background',
+      });
+    },
+    [restaurantName],
+  );
+  const listBackgrounds = useCallback(
+    async () =>
+      restaurantName ? publicMenuService.listBackgroundImages(restaurantName) : [],
+    [restaurantName],
   );
 
   const changeTheme = useCallback(
@@ -512,7 +530,8 @@ export function PublicMenuEditorPage() {
         fontTheme={fontTheme}
         colorTheme={colorTheme}
         onThemeChange={changeTheme}
-        onUploadImage={uploadPublicMenuImage}
+        onUploadImage={uploadBackground}
+        onListImages={listBackgrounds}
         onSaveTheme={saveTheme}
         onDeleteTheme={deleteTheme}
         onSave={handleSave}

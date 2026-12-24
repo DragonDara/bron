@@ -172,7 +172,40 @@ interface FrappeWindow extends Window {
   csrf_token?: string;
 }
 
-export async function uploadPublicMenuImage(file: File): Promise<string> {
+const BACKGROUND_MAX_SIDE = 1920;
+
+/** Downscales large photos so guests on mobile data are not sent the original. */
+export async function resizeImage(file: File, maxSide = BACKGROUND_MAX_SIDE): Promise<File> {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') {
+    return file;
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) return file;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.85),
+  );
+  return blob
+    ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
+    : file;
+}
+
+export async function uploadPublicMenuImage(
+  file: File,
+  attachTo?: { doctype: string; docname: string; fieldname: string },
+): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Choose an image file.');
   }
@@ -183,6 +216,11 @@ export async function uploadPublicMenuImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('file', file, file.name);
   formData.append('is_private', '0');
+  if (attachTo) {
+    formData.append('doctype', attachTo.doctype);
+    formData.append('docname', attachTo.docname);
+    formData.append('fieldname', attachTo.fieldname);
+  }
 
   const baseUrl = import.meta.env.VITE_FRAPPE_BASE_URL ?? '';
   const response = await fetch(`${baseUrl}/api/method/upload_file`, {
@@ -432,6 +470,14 @@ export const publicMenuService = {
       enabled: boolean;
       public_url?: string | null;
     }>(result);
+  },
+
+  async listBackgroundImages(restaurant: string): Promise<string[]> {
+    const result = await call.get<string[]>(
+      'ury.ury.api.public_menu_admin.list_public_menu_images',
+      { restaurant },
+    );
+    return unwrap<string[]>(result);
   },
 
   async revertDraft(name: string): Promise<PublicMenuRecord> {

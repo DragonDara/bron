@@ -5,9 +5,14 @@ export const EditorPayloadContext = createContext<PublicMenuPayload | null>(
   null,
 )
 
-export const ImageUploadContext = createContext<
-  ((file: File) => Promise<string>) | null
->(null)
+export type ImageLibrary = {
+  /** Uploads a page background image and resolves to its public URL. */
+  upload?: (file: File) => Promise<string>
+  /** Previously uploaded background images, newest first. */
+  list?: () => Promise<string[]>
+}
+
+export const ImageLibraryContext = createContext<ImageLibrary>({})
 
 export function useEditorPayload(): PublicMenuPayload {
   const payload = useContext(EditorPayloadContext)
