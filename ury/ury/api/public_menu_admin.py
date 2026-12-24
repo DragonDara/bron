@@ -4,7 +4,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, now_datetime
+from frappe.utils import cint, now_datetime, time_diff_in_seconds
 
 from ury.ury.public_menu.importers.biztro_snapshot import SNAPSHOT_VERSION
 from ury.ury.public_menu.editor import build_public_menu_editor_payload
@@ -35,12 +35,15 @@ def list_manageable_restaurants(branch=None):
 	if branch and branch not in ("all", "All"):
 		filters["branch"] = branch
 
-	return frappe.get_list(
+	restaurants = frappe.get_list(
 		"URY Restaurant",
 		filters=filters,
 		fields=["name", "branch", "public_slug", "public_menu_enabled", "active_public_menu"],
 		order_by="name asc",
 	)
+	for restaurant in restaurants:
+		restaurant["public_url"] = _get_public_menu_url(restaurant)
+	return restaurants
 
 
 @frappe.whitelist()
@@ -163,6 +166,12 @@ def get_editor_payload(name):
 			"modified": menu.modified,
 			"is_active": restaurant.active_public_menu == menu.name,
 			"has_unpublished_changes": _has_unpublished_changes(menu, restaurant.name),
+			# An age avoids guessing the site timezone in the browser.
+			"published_ago_seconds": (
+				int(time_diff_in_seconds(now_datetime(), menu.published_at))
+				if menu.status == "Published" and menu.published_at
+				else None
+			),
 		},
 		"payload": payload,
 		"themes": _get_public_menu_themes(restaurant.name),
