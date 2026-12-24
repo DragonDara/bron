@@ -1,16 +1,15 @@
-import { ROOT_NODE, useEditor } from '@craftjs/core'
+import { ROOT_NODE, useEditor, type NodeTree } from '@craftjs/core'
 import { type ReactElement, useCallback, useEffect, useRef } from 'react'
 
 /**
  * Inserts a block after the selected block (or at the end of the page) and
  * selects it, mirroring where a guest expects the new section to appear.
  */
-export function useInsertBlock(): (element: ReactElement) => void {
+function useInsertTree(): (tree: NodeTree) => void {
   const { actions, query } = useEditor()
 
   return useCallback(
-    (element: ReactElement) => {
-      const tree = query.parseReactElement(element).toNodeTree()
+    (tree: NodeTree) => {
       const newName = tree.nodes[tree.rootNodeId].data.name
       let parentId: string = ROOT_NODE
       let index: number | undefined
@@ -43,6 +42,47 @@ export function useInsertBlock(): (element: ReactElement) => void {
       })
     },
     [actions, query],
+  )
+}
+
+export function useInsertBlock(): (element: ReactElement) => void {
+  const { query } = useEditor()
+  const insert = useInsertTree()
+
+  return useCallback(
+    (element: ReactElement) =>
+      insert(query.parseReactElement(element).toNodeTree()),
+    [insert, query],
+  )
+}
+
+/** Copies a block with everything inside it, such as a section's categories. */
+export function useDuplicateBlock(): (id: string) => void {
+  const { query } = useEditor()
+  const insert = useInsertTree()
+
+  return useCallback(
+    (sourceId: string) => {
+      const nodes: NodeTree['nodes'] = {}
+      const clone = (id: string, parent: string | null): string => {
+        const data = structuredClone(query.node(id).toSerializedNode())
+        const newId = Math.random().toString(36).slice(2, 12)
+        const children = data.nodes.map((child) => clone(child, newId))
+        nodes[newId] = query
+          .parseSerializedNode({
+            ...data,
+            parent: parent ?? data.parent,
+            nodes: children,
+          })
+          .toNode((node) => {
+            node.id = newId
+          })
+        return newId
+      }
+      const rootNodeId = clone(sourceId, null)
+      insert({ rootNodeId, nodes })
+    },
+    [insert, query],
   )
 }
 

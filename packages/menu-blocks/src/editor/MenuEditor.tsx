@@ -220,10 +220,14 @@ function EditorWorkspace({
     )
   }, [colorTheme, fontTheme, query, serialized, updateDirty])
 
+  const currentThemes = useRef({ fontTheme, colorTheme })
+  currentThemes.current = { fontTheme, colorTheme }
+
   const save = async (options?: { auto: boolean }): Promise<boolean> => {
     if (isSaving) return false
     setSavingLocally(true)
     const serialData = query.serialize()
+    const sentThemes = currentThemes.current
     try {
       const result = await onSave(serialData, options)
       if (result === false) {
@@ -232,8 +236,13 @@ function EditorWorkspace({
       }
       failedSnapshot.current = null
       savedSnapshot.current = serialData
-      savedThemes.current = { fontTheme, colorTheme }
-      updateDirty(false)
+      savedThemes.current = sentThemes
+      // Edits made while the request was in flight are still unsaved.
+      updateDirty(
+        query.serialize() !== serialData ||
+          currentThemes.current.fontTheme !== sentThemes.fontTheme ||
+          currentThemes.current.colorTheme !== sentThemes.colorTheme,
+      )
       return true
     } finally {
       setSavingLocally(false)

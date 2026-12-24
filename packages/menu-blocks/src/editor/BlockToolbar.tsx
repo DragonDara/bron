@@ -10,7 +10,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { createElement, useCallback, useContext } from 'react'
+import { useCallback, useContext } from 'react'
 import { cn } from '@ury/ui'
 import {
   BLOCK_LABELS,
@@ -18,7 +18,7 @@ import {
   isRecord,
   StyleClipboardContext,
 } from './editor-context'
-import { useInsertBlock } from './editor-hooks'
+import { useDuplicateBlock } from './editor-hooks'
 import { styleProps } from './style-options'
 
 /** Actions shown on the selected block, as in Biztro's canvas overlay. */
@@ -32,14 +32,14 @@ export function BlockToolbar({ name }: { name: string }) {
     parent: node.data.parent,
     props: node.data.props,
   }))
-  const { actions, query, index, siblings } = useEditor((state) => {
+  const { actions, index, siblings } = useEditor((state) => {
     const parentNode = state.nodes[state.nodes[id]?.data.parent ?? '']
     const children = parentNode?.data.nodes ?? []
     return { index: children.indexOf(id), siblings: children.length }
   })
   const clipboard = useContext(StyleClipboardContext)
   const deleteBlock = useContext(DeleteBlockContext)
-  const insert = useInsertBlock()
+  const duplicate = useDuplicateBlock()
   const dragRef = useCallback(
     (element: HTMLSpanElement | null) => {
       if (element) drag(element)
@@ -52,12 +52,6 @@ export function BlockToolbar({ name }: { name: string }) {
     if (!parent) return
     // Craft inserts before `index`, so moving down skips past the node itself.
     actions.move(id, parent, offset < 0 ? index - 1 : index + 2)
-  }
-  const duplicate = () => {
-    const component = query.getOptions().resolver[name]
-    if (component) {
-      insert(createElement(component, JSON.parse(JSON.stringify(ownProps)) as object))
-    }
   }
   const paste = () => {
     const copied = clipboard.copied
@@ -100,7 +94,7 @@ export function BlockToolbar({ name }: { name: string }) {
         disabled={index < 0 || index >= siblings - 1}
         onClick={() => move(1)}
       />
-      <ToolbarButton icon={CopyPlus} label="Duplicate block" onClick={duplicate} />
+      <ToolbarButton icon={CopyPlus} label="Duplicate block" onClick={() => duplicate(id)} />
       <ToolbarButton
         icon={Paintbrush}
         label="Copy style"
