@@ -116,6 +116,7 @@ import ury.ury.api.ury_reservation_service  # noqa: F401
 
 PRODUCTION_CONFIG_DOCTYPE = "URY Item Production Configuration"
 SALES_PLAN_DOCTYPE = "URY Sales Plan"
+MAX_BATCH_ITEMS = 500
 
 POLICY_PRE_PRODUCED = "PRE_PRODUCED"
 POLICY_MADE_TO_ORDER = "MADE_TO_ORDER"
@@ -298,6 +299,44 @@ def get_item_availability(item_code, branch, company, department=None):
 
 	_verify_branch_scope(frappe.session.user, branch, company)
 
+	return _compute_item_availability(item_code, branch, company, department)
+
+
+@frappe.whitelist(allow_guest=False)
+def get_menu_availability(item_codes, branch, company, department=None):
+	"""Batch form of `get_item_availability` for menu screens.
+
+	Returns `{item_code: availability}`. An item whose computation raises is
+	logged and omitted, so one broken configuration does not hide the
+	availability of the rest of the menu.
+	"""
+	if isinstance(item_codes, str):
+		item_codes = frappe.parse_json(item_codes)
+	if not isinstance(item_codes, list):
+		frappe.throw(_("Item codes must be a list"), frappe.ValidationError)
+
+	codes = list(dict.fromkeys(code for code in item_codes if isinstance(code, str) and code))
+	if not codes:
+		frappe.throw(_("Item code is required"), frappe.ValidationError)
+	if len(codes) > MAX_BATCH_ITEMS:
+		frappe.throw(_("Too many items in a single request"), frappe.ValidationError)
+
+	_verify_branch_scope(frappe.session.user, branch, company)
+
+	result = {}
+	for code in codes:
+		try:
+			result[code] = _compute_item_availability(code, branch, company, department)
+		except Exception:
+			frappe.log_error(
+				title="Menu availability failed",
+				message=f"item={code} branch={branch}\n{frappe.get_traceback()}",
+			)
+	return result
+
+
+def _compute_item_availability(item_code, branch, company, department=None):
+	"""Availability for one item; callers must verify branch scope first."""
 	config = _resolve_production_config(item_code, branch, company, department)
 	if config is None:
 		return _fail_closed(item_code, company, branch, department, None, "CONFIGURATION_ERROR")
