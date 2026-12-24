@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye, Pencil, QrCode, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, QrCode, RotateCcw, Table2 } from 'lucide-react';
 import {
   MenuEditor,
   type MenuEditorTopBarControls,
@@ -18,6 +18,7 @@ import {
   showToast,
 } from '@ury/ui';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ProductGridDialog } from '../../components/public-menu/ProductGridDialog';
 import { PublicMenuQrDialog } from '../../components/public-menu/PublicMenuQrDialog';
 import {
   publicMenuService,
@@ -50,6 +51,8 @@ export function PublicMenuEditorPage() {
   const [menus, setMenus] = useState<PublicMenuRecord[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
   const [renameTitle, setRenameTitle] = useState<string | null>(null);
+  const [gridOpen, setGridOpen] = useState(false);
+  const [gridChanged, setGridChanged] = useState(false);
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
   const restaurantName = editorData?.payload.restaurant.name;
@@ -498,6 +501,19 @@ export function PublicMenuEditorPage() {
           </Button>
         )}
         <Button
+          variant="ghost"
+          size="sm"
+          disabled={savingDraft}
+          onClick={async () => {
+            // Saving products reloads the editor, so keep the layout first.
+            if (isDirty && !(await save())) return;
+            setGridOpen(true);
+          }}
+        >
+          <Table2 aria-hidden className="size-4" />
+          {translate('Products')}
+        </Button>
+        <Button
           variant="outline"
           size="sm"
           disabled={savingDraft || publishing}
@@ -539,6 +555,19 @@ export function PublicMenuEditorPage() {
         saving={saving}
         autoSaveDelay={AUTOSAVE_DELAY_MS}
         renderTopBar={renderTopBar}
+      />
+
+      <ProductGridDialog
+        open={gridOpen}
+        restaurant={editorData.payload.restaurant.name}
+        onClose={() => {
+          setGridOpen(false);
+          if (gridChanged) {
+            setGridChanged(false);
+            setRevision((current) => current + 1);
+          }
+        }}
+        onSaved={() => setGridChanged(true)}
       />
 
       <PublicMenuQrDialog
