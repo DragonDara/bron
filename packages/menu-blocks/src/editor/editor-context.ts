@@ -42,6 +42,7 @@ export const BLOCK_LABELS: Record<string, string> = {
   ContainerBlock: 'Page',
   HeaderBlock: 'Header',
   NavigatorBlock: 'Navigation',
+  MenuSectionBlock: 'Menu section',
   CategoryBlock: 'Category',
   FeaturedBlock: 'Featured',
   ItemBlock: 'Item',
@@ -60,6 +61,9 @@ export function blockLabel(
 ): string {
   if (isRecord(custom) && typeof custom.label === 'string' && custom.label) {
     return custom.label
+  }
+  if (name === 'MenuSectionBlock' && typeof props.title === 'string' && props.title) {
+    return props.title
   }
   if (name === 'CategoryBlock' && typeof props.course === 'string') {
     const course = payload.catalog.courses.find(
