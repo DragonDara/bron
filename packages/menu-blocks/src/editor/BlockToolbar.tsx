@@ -37,11 +37,13 @@ export function BlockToolbar({ name }: { name: string }) {
     (state, query) => {
       const parentNode = state.nodes[state.nodes[id]?.data.parent ?? '']
       const children = parentNode?.data.nodes ?? []
+      // The collector can run once more right after this block is deleted.
+      const exists = id !== ROOT_NODE && Boolean(state.nodes[id])
       return {
         index: children.indexOf(id),
         siblings: children.length,
-        moveable: id !== ROOT_NODE && query.node(id).isDraggable(),
-        deletable: id !== ROOT_NODE && query.node(id).isDeletable(),
+        moveable: exists && query.node(id).isDraggable(),
+        deletable: exists && query.node(id).isDeletable(),
       }
     },
   )
