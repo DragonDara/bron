@@ -13,7 +13,11 @@ import { MenuRenderProvider, publicMenuThemeStyles } from '../MenuRenderer'
 import type { PublicMenuPayload } from '../payload'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { MENU_BLOCK_RESOLVER } from './blocks'
-import { EditorPayloadContext, ImageUploadContext } from './editor-context'
+import {
+  EditorPayloadContext,
+  ImageUploadContext,
+  StyleClipboardContext,
+} from './editor-context'
 import { CatalogPanel, ElementsPanel } from './EditorSidebar'
 import { LayersPanel } from './EditorLayers'
 import { useThemeOverridesReset } from './editor-hooks'
@@ -105,7 +109,7 @@ export function MenuEditor({
   ...props
 }: MenuEditorProps) {
   const data = Object.keys(initialNodes).length
-    ? JSON.stringify(initialNodes)
+    ? JSON.stringify(withoutMissingChildren(initialNodes))
     : JSON.stringify(DEFAULT_LAYOUT)
 
   return (
@@ -182,8 +186,14 @@ function EditorWorkspace({
     save: () => void save(),
     saving: isSaving,
   }
+  const [copiedStyle, setCopiedStyle] = useState<Record<string, unknown> | null>(null)
+  const clipboard = useMemo(
+    () => ({ copied: copiedStyle, copy: setCopiedStyle }),
+    [copiedStyle],
+  )
 
   return (
+    <StyleClipboardContext.Provider value={clipboard}>
     <div className="flex h-full min-h-0 flex-col">
       {renderTopBar ? (
         renderTopBar(controls)
@@ -234,6 +244,7 @@ function EditorWorkspace({
           className="relative space-y-6 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto lg:border-l"
         >
           <ThemePanel
+            payload={payload}
             themes={themes}
             fontTheme={fontTheme}
             colorTheme={colorTheme}
@@ -245,6 +256,7 @@ function EditorWorkspace({
         </aside>
       </div>
     </div>
+    </StyleClipboardContext.Provider>
   )
 }
 
@@ -293,6 +305,29 @@ function DeviceFrame({
         </section>
       </MenuRenderProvider>
     </div>
+  )
+}
+
+/** Craft cannot open a layout that references a block which is not in it. */
+function withoutMissingChildren(
+  nodes: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(nodes).map(([id, node]) => {
+      if (!node || typeof node !== 'object' || !('nodes' in node)) return [id, node]
+      const children = (node as { nodes: unknown }).nodes
+      return [
+        id,
+        Array.isArray(children)
+          ? {
+              ...node,
+              nodes: children.filter(
+                (child) => typeof child === 'string' && child in nodes,
+              ),
+            }
+          : node,
+      ]
+    }),
   )
 }
 
