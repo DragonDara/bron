@@ -11,6 +11,7 @@ import {
 } from 'react'
 import {
   DEFAULT_MENU_LOCALE,
+  intlLocale,
   t,
   type MenuLocale,
 } from './i18n'
@@ -20,12 +21,14 @@ import { normalizeMenuDescription, normalizeMenuLabel } from './casing'
 import { FeaturedCarousel } from './FeaturedCarousel'
 import { collectMenuFonts, useMenuFonts } from './fonts'
 import { formatPrice } from './format'
+import { GuestTopbar, TOPBAR_HEIGHT } from './GuestTopbar'
 import { localizePublicMenuPayload } from './localize'
 import {
   MenuNavigator,
   type NavigationEntry,
   type NavigationSection,
 } from './MenuNavigator'
+import { MenuSearchDialog, type SearchEntry } from './MenuSearch'
 import type { PublicMenuPayload } from './payload'
 import { RestaurantInfoButton, RestaurantInfoDialog } from './RestaurantInfo'
 import { SocialIcon } from './SocialIcon'
@@ -53,6 +56,8 @@ type RenderContextValue = {
   representedItems: Set<string>
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void
   onShowInfo?: (trigger: HTMLButtonElement) => void
+  /** Space taken by the fixed compact header on the public page. */
+  topOffset?: number
 }
 
 const RenderContext = createContext<RenderContextValue | null>(null)
@@ -217,24 +222,34 @@ export function MenuRenderProvider({
 
 export function MenuRenderer({
   payload: sourcePayload,
-  toolbar,
   locale,
+  guest,
 }: {
   payload: PublicMenuPayload
-  toolbar?: ReactNode
   /** Guest locale for UI labels, number formatting, and content translations. */
   locale?: MenuLocale
+  /** Adds the public page chrome: compact header, search, language and footer. */
+  guest?: {
+    locales: readonly MenuLocale[]
+    onLocaleChange: (locale: MenuLocale) => void
+  }
 }) {
   const nodes = sourcePayload.layout.nodes
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
   const wasDialogOpen = useRef(false)
   const closeDetails = () => setSelectedItem(null)
   const closeInfo = useCallback(() => {
     setInfoOpen(false)
     triggerRef.current?.focus()
+  }, [])
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false)
+    searchTriggerRef.current?.focus()
   }, [])
   const context: RenderContextValue = {
     ...buildRenderContext(sourcePayload, nodes, locale, (item, trigger) => {
@@ -245,6 +260,7 @@ export function MenuRenderer({
       triggerRef.current = trigger
       setInfoOpen(true)
     },
+    topOffset: guest ? TOPBAR_HEIGHT : 0,
   }
 
   useEffect(() => {
@@ -275,26 +291,59 @@ export function MenuRenderer({
   const root = asNode(nodes.ROOT)
   const isContainerRoot = root?.type?.resolvedName === 'ContainerBlock'
   const rootChildren = rootChildIds(nodes)
-  const headerNodeId = rootChildren.find((nodeId) => {
+  const hasHeader = rootChildren.some((nodeId) => {
     const node = asNode(nodes[nodeId])
     return node?.type?.resolvedName === 'HeaderBlock' && !node.hidden
   })
   const rootProps = root?.props ?? {}
+  const themeStyles = publicMenuThemeStyles(payload.layout.themes)
+  const pageStyle = {
+    ...themeStyles,
+    // The sticky navigation needs an opaque page color behind it.
+    '--menu-page-background': safeColor(rootProps.backgroundColor),
+    '--menu-topbar-offset': guest ? `${TOPBAR_HEIGHT}px` : undefined,
+  } as MenuThemeStyle
+
+  const searchEntries = (): SearchEntry[] => {
+    const onMenu = menuItemCodes(nodes, payload.catalog.items)
+    const sourceNames = new Map(
+      sourcePayload.catalog.items.map((item) => [item.item_code, item.name]),
+    )
+    return payload.catalog.items
+      .filter((item) => onMenu.has(item.item_code))
+      .map((item) => ({
+        item,
+        course: context.coursesByName.get(item.course ?? '')?.course ?? '',
+        sourceName: sourceNames.get(item.item_code) ?? '',
+      }))
+  }
 
   return (
     <RenderContext.Provider value={context}>
+      {guest && (
+        <div style={pageStyle}>
+          <GuestTopbar
+            restaurant={payload.restaurant}
+            locale={context.locale}
+            locales={guest.locales}
+            onLocaleChange={guest.onLocaleChange}
+            onSearch={(trigger) => {
+              searchTriggerRef.current = trigger
+              setSearchOpen(true)
+            }}
+          />
+        </div>
+      )}
       <section
         className="menu-content"
         lang={locale}
         aria-label={t(context.locale, 'restaurantMenu')}
-        style={{
-          ...publicMenuThemeStyles(payload.layout.themes),
-          // The sticky navigation needs an opaque page color behind it.
-          '--menu-page-background': safeColor(rootProps.backgroundColor),
-        } as MenuThemeStyle}
+        style={pageStyle}
       >
         <div
-          className="menu-layout"
+          className={
+            guest && !hasHeader ? 'menu-layout has-topbar-spacer' : 'menu-layout'
+          }
           style={
             isContainerRoot
               ? menuContainerStyle(rootProps)
@@ -302,21 +351,34 @@ export function MenuRenderer({
           }
         >
           {isContainerRoot && <MenuBackdrop props={rootProps} />}
-          {!headerNodeId && toolbar}
           {rootChildren.map((nodeId) => (
-            <React.Fragment key={nodeId}>
-              <RenderNode
-                nodeId={nodeId}
-                path={isContainerRoot ? new Set(['ROOT']) : new Set()}
-              />
-              {nodeId === headerNodeId && toolbar}
-            </React.Fragment>
+            <RenderNode
+              key={nodeId}
+              nodeId={nodeId}
+              path={isContainerRoot ? new Set(['ROOT']) : new Set()}
+            />
           ))}
+          {guest && (
+            <MenuFooter updatedAt={payload.layout.updated_at} locale={context.locale} />
+          )}
         </div>
       </section>
       {/* Dialogs sit outside the size-contained section but keep its theme. */}
-      {(selectedItem || infoOpen) && (
-        <div style={publicMenuThemeStyles(payload.layout.themes)}>
+      {(searchOpen || selectedItem || infoOpen) && (
+        <div style={themeStyles}>
+          {searchOpen && (
+            <MenuSearchDialog
+              entries={searchEntries()}
+              currency={payload.restaurant.currency}
+              locale={context.locale}
+              covered={selectedItem !== null}
+              onSelect={(item, trigger) => {
+                triggerRef.current = trigger
+                setSelectedItem(item)
+              }}
+              onClose={closeSearch}
+            />
+          )}
           {selectedItem && (
             <ItemDetailsDialog
               item={selectedItem}
@@ -336,6 +398,29 @@ export function MenuRenderer({
         </div>
       )}
     </RenderContext.Provider>
+  )
+}
+
+function MenuFooter({
+  updatedAt,
+  locale,
+}: {
+  updatedAt: string | undefined
+  locale: MenuLocale
+}) {
+  const [year, month, day] = (updatedAt ?? '').split('-').map(Number)
+  const date =
+    year && month && day
+      ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'long' }).format(
+          new Date(year, month - 1, day),
+        )
+      : null
+
+  return (
+    <footer className="menu-footer">
+      {date && <span>{t(locale, 'updatedOn', { date })}</span>}
+      <span>{t(locale, 'poweredBy')}</span>
+    </footer>
   )
 }
 
@@ -470,6 +555,7 @@ export function MenuBlockContent({
           locale={context.locale}
           title={context.payload.restaurant.name}
           interactive={Boolean(context.onItemSelect)}
+          topOffset={context.topOffset ?? 0}
         />
       ) : (
         empty
