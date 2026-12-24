@@ -138,6 +138,8 @@ def get_editor_payload(name):
 			"font_theme": _canonical_theme_selection(menu.font_theme, "FONT", restaurant.name),
 			"color_theme": _canonical_theme_selection(menu.color_theme, "COLOR", restaurant.name),
 			"modified": menu.modified,
+			"is_active": restaurant.active_public_menu == menu.name,
+			"has_unpublished_changes": _has_unpublished_changes(menu, restaurant.name),
 		},
 		"payload": payload,
 		"themes": _get_public_menu_themes(restaurant.name),
@@ -243,7 +245,21 @@ def save_public_menu_draft(name, serial_data, font_theme=None, color_theme=None)
 	menu.font_theme = _validate_theme_selection(font_theme, "FONT", restaurant.name)
 	menu.color_theme = _validate_theme_selection(color_theme, "COLOR", restaurant.name)
 	menu.save()
-	return _serialize_menu(menu, restaurant.active_public_menu)
+	return _serialize_draft(menu, restaurant)
+
+
+@frappe.whitelist(methods=["POST"])
+def revert_public_menu_draft(name):
+	"""Replace the draft with what guests currently see."""
+	menu, restaurant = _get_menu(name, "write")
+	if menu.status != "Published" or not menu.published_data:
+		frappe.throw(_("Only a published menu can be reverted."), frappe.ValidationError)
+
+	menu.serial_data = menu.published_data
+	menu.font_theme = menu.published_font_theme
+	menu.color_theme = menu.published_color_theme
+	menu.save()
+	return _serialize_draft(menu, restaurant)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -364,7 +380,12 @@ def set_active_public_menu(name):
 	restaurant.active_public_menu = menu.name
 	restaurant.public_menu_enabled = 1
 	restaurant.save()
-	return {"name": menu.name, "active": True, "enabled": True}
+	return {
+		"name": menu.name,
+		"active": True,
+		"enabled": True,
+		"public_url": _get_public_menu_url(restaurant),
+	}
 
 
 def _get_menu(name, permission):
@@ -667,6 +688,38 @@ def _get_public_menu_url(restaurant):
 		or "qrmenu.bron.cafe"
 	)
 	return f"https://{restaurant.public_slug}.{domain}"
+
+
+def _serialize_draft(menu, restaurant):
+	return {
+		**_serialize_menu(menu, restaurant.active_public_menu),
+		"has_unpublished_changes": _has_unpublished_changes(menu, restaurant.name),
+	}
+
+
+def _has_unpublished_changes(menu, restaurant_name):
+	"""Whether the draft differs from what was last published."""
+	if menu.status != "Published" or not menu.published_data:
+		return False
+	try:
+		if json.loads(menu.serial_data or menu.published_data) != json.loads(menu.published_data):
+			return True
+	except ValueError:
+		return True
+	if (menu.font_theme or None) != (menu.published_font_theme or None):
+		return True
+	if (menu.color_theme or None) != (menu.published_color_theme or None):
+		return True
+
+	# Editing a selected custom theme changes the draft but not its published snapshot.
+	themes = get_public_menu_theme_values(menu.font_theme, menu.color_theme, restaurant_name)
+	for key, snapshot in (
+		("font", menu.get("published_font_theme_json")),
+		("color", menu.get("published_color_theme_json")),
+	):
+		if snapshot and themes[key] and json.loads(snapshot) != themes[key]["value"]:
+			return True
+	return False
 
 
 def _serialize_menu(menu, active_menu):
