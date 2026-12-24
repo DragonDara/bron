@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 
@@ -156,6 +156,22 @@ class TestRemovedApi(unittest.TestCase):
 		from ury.ury_pos import api
 
 		self.assertFalse(hasattr(api, "get_customers_by_order_type"))
+
+
+class TestFullProfilePayload(unittest.TestCase):
+	def test_full_profile_carries_default_customer_config(self):
+		from ury.ury_pos import api
+
+		config = {"order_type_customer_map": {}, "default_customer": {"customer": "CUST-A"}}
+		with (
+			patch.object(api, "getBranch", return_value="Main"),
+			patch.object(api.frappe, "get_doc", return_value=MagicMock(branch="Main")),
+			patch.object(api, "get_default_customer_config", return_value=config),
+		):
+			payload = api.getPosProfileFull("POS")
+
+		self.assertEqual(payload["order_type_customer_map"], {})
+		self.assertEqual(payload["default_customer"], {"customer": "CUST-A"})
 
 
 class TestSyncOrderFallbackWiring(unittest.TestCase):
