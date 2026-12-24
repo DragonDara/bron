@@ -304,14 +304,14 @@ function EditorWorkspace({
         <aside
           aria-label="Menu content"
           className={cn(
-            'relative min-w-0 space-y-5 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto',
+            'relative min-w-0 border-border bg-card px-3 pb-3 lg:min-h-0 lg:overflow-y-auto',
             !leftPanel.open && 'lg:invisible lg:overflow-hidden lg:p-0',
             mobilePanel === 'elements' || mobilePanel === 'layers'
               ? MOBILE_SHEET
               : 'max-lg:hidden',
           )}
         >
-          <div className={cn('space-y-5', mobilePanel === 'layers' && 'max-lg:hidden')}>
+          <div className={cn(mobilePanel === 'layers' && 'max-lg:hidden')}>
             <CatalogPanel payload={payload} />
             <ElementsPanel />
           </div>
@@ -364,7 +364,7 @@ function EditorWorkspace({
         <aside
           aria-label="Design"
           className={cn(
-            'relative min-w-0 space-y-6 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto',
+            'relative min-w-0 border-border bg-card px-3 pb-3 lg:min-h-0 lg:overflow-y-auto',
             !rightPanel.open && 'lg:invisible lg:overflow-hidden lg:p-0',
             mobilePanel === 'themes' || mobilePanel === 'settings'
               ? MOBILE_SHEET
