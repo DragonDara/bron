@@ -86,6 +86,10 @@ export interface PosProfileFull {
   custom_service_charge_end_time?: string | null;
   custom_service_charge_percentage?: number;
   custom_service_charge_order_types?: string;
+  /** Per-order-type default customer (POS Profile "Order Type Default Customers"), keyed by order type. */
+  order_type_customer_map?: Record<string, DefaultCustomerEntry>;
+  /** Profile-level default customer, or null. */
+  default_customer?: DefaultCustomerEntry | null;
 }
 
 // Combined POS Profile with both limited and full fields
