@@ -321,6 +321,8 @@ function EditorWorkspace({
         <PanelResizer
           side="left"
           label="Menu content"
+          hideLabel="Hide menu panel"
+          showLabel="Show menu panel"
           size={leftPanel}
           onResize={setLeftPanel}
         />
@@ -357,6 +359,8 @@ function EditorWorkspace({
         <PanelResizer
           side="right"
           label="Design"
+          hideLabel="Hide design panel"
+          showLabel="Show design panel"
           size={rightPanel}
           onResize={setRightPanel}
         />

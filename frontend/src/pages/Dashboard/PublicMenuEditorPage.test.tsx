@@ -142,7 +142,7 @@ describe('PublicMenuEditorPage', () => {
       );
 
       const panel = screen.getByRole('separator', { name: 'Menu content' });
-      fireEvent.click(screen.getByRole('button', { name: 'Hide Menu content' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Hide menu panel' }));
       expect(panel).toHaveAttribute('aria-valuenow', '0');
       fireEvent.keyDown(panel, { key: 'ArrowRight' });
       expect(panel).toHaveAttribute('aria-valuenow', '272');
