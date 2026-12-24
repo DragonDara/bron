@@ -15,6 +15,7 @@ const { service, showToast } = vi.hoisted(() => ({
     revertDraft: vi.fn(),
     unpublishMenu: vi.fn(),
     renameMenu: vi.fn(),
+    listBackgroundImages: vi.fn().mockResolvedValue([]),
   },
   showToast: {
     success: vi.fn(),
@@ -25,6 +26,7 @@ const { service, showToast } = vi.hoisted(() => ({
 vi.mock('../../services/public-menu', () => ({
   publicMenuService: service,
   uploadPublicMenuImage: vi.fn(),
+  resizeImage: vi.fn(),
 }));
 
 vi.mock('@ury/ui', async (importOriginal) => {
