@@ -64,6 +64,7 @@ export const publicMenuPayloadSchema = z.object({
   layout: z.object({
     title: z.string(),
     version: z.number(),
+    updated_at: z.string().optional(),
     nodes: z.record(z.string(), z.unknown()),
     themes: z
       .object({
