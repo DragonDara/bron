@@ -13,6 +13,14 @@
     "./i18n": {
       "types": "./src/i18n.ts",
       "import": "./src/i18n.ts"
+    },
+    "./availability": {
+      "types": "./src/availability.ts",
+      "import": "./src/availability.ts"
+    },
+    "./poll": {
+      "types": "./src/pollWhileVisible.ts",
+      "import": "./src/pollWhileVisible.ts"
     }
   },
   "scripts": {
