@@ -5,6 +5,10 @@ export const EditorPayloadContext = createContext<PublicMenuPayload | null>(
   null,
 )
 
+export const ImageUploadContext = createContext<
+  ((file: File) => Promise<string>) | null
+>(null)
+
 export function useEditorPayload(): PublicMenuPayload {
   const payload = useContext(EditorPayloadContext)
   if (!payload) throw new Error('Menu editor payload is not available.')

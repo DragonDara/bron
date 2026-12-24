@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback } from 'react'
 import { Button, Checkbox, Input, Select, Textarea } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
+import { BackgroundSetting } from './BackgroundSetting'
 import { blockLabel, isRecord } from './editor-context'
 import { PanelHeading } from './EditorSidebar'
 
@@ -177,8 +178,11 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
             />
             <ColorSetting
               label="Accent color"
-              value={props.color}
-              onChange={(value) => setProp('color', value, true)}
+              value={props.accentColor ?? props.color}
+              onChange={(value) => {
+                setProp('accentColor', value, true)
+                setProp('color', value, true)
+              }}
             />
             <ColorSetting
               label="Background color"
@@ -189,6 +193,10 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
         )}
         {name === 'ContainerBlock' && (
           <>
+            <BackgroundSetting
+              value={props.backgroundImage}
+              onChange={(value) => setProp('backgroundImage', value)}
+            />
             <ColorSetting
               label="Background color"
               value={props.backgroundColor}

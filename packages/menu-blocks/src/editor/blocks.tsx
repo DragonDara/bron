@@ -2,12 +2,11 @@ import { ROOT_NODE, useEditor, useNode } from '@craftjs/core'
 import { type FC, type ReactNode, useCallback } from 'react'
 import { cn } from '@ury/ui'
 import {
-  MenuAutoSections,
+  MenuBackdrop,
   MenuBlockContent,
   menuContainerStyle,
 } from '../MenuRenderer'
-import { BLOCK_LABELS, isRecord, useEditorPayload } from './editor-context'
-import { usePlacedCatalog } from './editor-hooks'
+import { BLOCK_LABELS, isRecord } from './editor-context'
 
 type CraftMetadata = {
   displayName: string
@@ -82,11 +81,13 @@ function LeafBlock({
   empty?: ReactNode
 }) {
   const props = useBlockProps()
+  const { id } = useNode()
   return (
     <BlockFrame name={name}>
       <MenuBlockContent
         name={name}
         props={props}
+        nodeId={id}
         empty={empty ? <BlockPlaceholder>{empty}</BlockPlaceholder> : null}
       >
         {missing ? <BlockPlaceholder>{missing}</BlockPlaceholder> : null}
@@ -120,38 +121,13 @@ export const ContainerBlock = defineBlock(
         )}
         style={menuContainerStyle(props)}
       >
+        <MenuBackdrop props={props} />
         {children}
-        {isRoot && <EditorAutoSections />}
       </div>
     )
   },
   { displayName: 'ContainerBlock', props: {} },
 )
-
-/** Previews catalog sections the guest page appends automatically. */
-function EditorAutoSections() {
-  const payload = useEditorPayload()
-  const placed = usePlacedCatalog()
-  const courseNames = new Set(payload.catalog.courses.map((course) => course.name))
-  const hasAutoSections = payload.catalog.items.some(
-    (item) =>
-      !placed.items.has(item.item_code) &&
-      (!item.course ||
-        !courseNames.has(item.course) ||
-        !placed.courses.has(item.course)),
-  )
-  if (!hasAutoSections) return null
-
-  return (
-    <div className="grid gap-8 rounded-md border border-dashed border-border p-2">
-      <p className="text-center text-xs text-muted-foreground">
-        Not placed in the layout: guests see these categories automatically at
-        the end of the menu.
-      </p>
-      <MenuAutoSections />
-    </div>
-  )
-}
 
 export const HeaderBlock = defineBlock(
   function HeaderBlockView() {
