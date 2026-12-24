@@ -4,6 +4,7 @@ Public menus now show only the blocks placed in the layout. Without this backfil
 layouts that relied on automatic sections would lose them for guests.
 """
 
+import hashlib
 import json
 
 import frappe
@@ -88,7 +89,10 @@ def _header_props():
 
 
 def _add_block(layout, name, props):
-	node_id = f"auto-{frappe.generate_hash(length=10)}"
+	# Derived from content so the draft and published copies get the same IDs
+	# and do not look different after the backfill.
+	key = json.dumps([name, props], sort_keys=True)
+	node_id = f"auto-{hashlib.sha1(key.encode()).hexdigest()[:10]}"
 	layout[node_id] = {
 		"type": {"resolvedName": name},
 		"isCanvas": False,

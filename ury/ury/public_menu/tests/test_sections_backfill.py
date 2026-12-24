@@ -40,6 +40,13 @@ class TestMaterializeSections(unittest.TestCase):
 		self.assertEqual(blocks[2][1], {"course": "Drinks"})
 		self.assertEqual(blocks[3][1], {"item_code": "BREAD"})
 
+	def test_draft_and_published_copies_stay_identical(self):
+		layout = json.dumps({"ROOT": node("ContainerBlock")})
+
+		self.assertEqual(
+			materialize_sections(layout, CATALOG), materialize_sections(layout, CATALOG)
+		)
+
 	def test_backfilled_layout_is_not_changed_again(self):
 		layout = {"ROOT": node("ContainerBlock")}
 		first = materialize_sections(json.dumps(layout), CATALOG)
