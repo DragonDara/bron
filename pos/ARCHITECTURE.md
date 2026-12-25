@@ -89,6 +89,7 @@ pos/
 │   ├── lib/                  # Domain API wrappers (generic utilities live in @ury/core;
 │   │   │                     #  see ../packages/core/ARCHITECTURE.md)
 │   │   ├── menu-api.ts       # getRestaurantMenu, getAggregatorMenu
+│   │   ├── menu-cache.ts     # Menu kept in localStorage for the length of a shift
 │   │   ├── order-api.ts      # syncOrder, cancelOrder, getTableOrder
 │   │   ├── payment-api.ts    # getPaymentModes
 │   │   ├── invoice-api.ts    # printInvoice, makePayment
@@ -274,6 +275,7 @@ selectors limited to those two languages unless the product requirement changes.
 
 **State handling rules:**
 - POS session state (cart, menu, profile) → `pos-store`.
+- The menu and its categories are stored in `localStorage` per POS Opening Entry (`lib/menu-cache.ts`) and are not requested again during the shift. They are downloaded anew when a shift is opened, after signing out or locking, and with **Clear cache** in the header. Menu edits made mid-shift are not visible on a terminal until one of those happens; the server still sets the price and validates items on every order. Availability is never stored there.
 - Cross-page state (user, orders list, search) → `root-store`.
 - Transient UI state (dialog open, loading flag) → component `useState`.
 - Never store derived values in state — compute them in component or via selectors.
