@@ -6,6 +6,12 @@ from ury.ury.api.ury_production_validation import normalize_production_policy
 
 
 DOCTYPE = "URY Item Production Configuration"
+CONTEXT_FIELDS = [
+	"name", "item", "branch", "department", "production_unit",
+	"production_policy", "bom", "direct_retail_warehouse",
+	"controlled_by_sales_plan", "allow_over_plan_sale", "availability_mode",
+	"product_bundle", "sourcing_mode", "external_receiving_warehouse",
+]
 
 
 @frappe.whitelist()
@@ -20,19 +26,18 @@ def resolve_production_context(item, branch, company=None, department=None):
 
 	rows = frappe.get_all(
 		DOCTYPE,
-		fields=[
-			"name", "item", "branch", "department", "production_unit",
-			"production_policy", "bom", "direct_retail_warehouse",
-			"controlled_by_sales_plan", "allow_over_plan_sale", "availability_mode",
-			"product_bundle", "sourcing_mode", "external_receiving_warehouse",
-		],
+		fields=CONTEXT_FIELDS,
 		filters=filters,
 		limit=2,
 	)
 	if len(rows) != 1:
 		return None
+	return _complete_context(rows[0], branch, company, frappe.db.get_value)
 
-	row = frappe._dict(rows[0])
+
+def _complete_context(row, branch, company, get_value):
+	"""Derive warehouse, disabled flags and company; ``get_value(doctype, name, fieldname)`` reads links."""
+	row = frappe._dict(row)
 	row.production_policy = normalize_production_policy(row.get("production_policy"))
 	if not row.production_policy:
 		return None
@@ -45,15 +50,15 @@ def resolve_production_context(item, branch, company=None, department=None):
 	# from the production unit's warehouse (with the department warehouse as
 	# a narrow fallback for older configurations).
 	if row.production_policy == "PRE_PRODUCED":
-		row.warehouse = frappe.db.get_value(
+		row.warehouse = get_value(
 			"URY Production Department", row.get("department"), "department_warehouse"
 		)
 	elif row.production_policy == "DIRECT_RETAIL":
 		row.warehouse = row.get("direct_retail_warehouse")
 	else:
-		row.warehouse = frappe.db.get_value(
+		row.warehouse = get_value(
 			"URY Production Unit", row.get("production_unit"), "warehouse"
-		) or frappe.db.get_value(
+		) or get_value(
 			"URY Production Department", row.get("department"), "department_warehouse"
 		)
 	# Derived from the linked records' own `enabled` field -- neither
@@ -65,7 +70,7 @@ def resolve_production_context(item, branch, company=None, department=None):
 	if row.get("production_unit"):
 		row.production_unit_disabled = (
 			0
-			if frappe.db.get_value("URY Production Unit", row.get("production_unit"), "enabled")
+			if get_value("URY Production Unit", row.get("production_unit"), "enabled")
 			else 1
 		)
 	else:
@@ -73,12 +78,12 @@ def resolve_production_context(item, branch, company=None, department=None):
 	if row.get("department"):
 		row.department_disabled = (
 			0
-			if frappe.db.get_value("URY Production Department", row.get("department"), "enabled")
+			if get_value("URY Production Department", row.get("department"), "enabled")
 			else 1
 		)
 	else:
 		row.department_disabled = 0
-	row.company = frappe.db.get_value("Branch", branch, "company")
+	row.company = get_value("Branch", branch, "company")
 	if company and row.company and company != row.company:
 		return None
 	return row
