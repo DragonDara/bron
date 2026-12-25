@@ -9,6 +9,7 @@ _REAL_DB_GET_VALUE = frappe.db.get_value
 
 from ury.ury.api.ury_inventory_projection import (
 	get_allocatable_qty,
+	get_allocatable_qty_map,
 	project_fg_allocatable,
 	project_component_allocatable,
 	reconcile_projection,
@@ -135,3 +136,37 @@ class TestReconcileProjection(FrappeTestCase):
 		result = reconcile_projection("URY-CAKE-001", "FG - Kitchen - URY", "URY Co", cached_qty=0)
 
 		self.assertIsNone(result)
+
+
+class TestGetAllocatableQtyMap(FrappeTestCase):
+	@patch("ury.ury.api.ury_inventory_projection.frappe.get_all")
+	def test_matches_single_item_shape_for_each_pair(self, mock_get_all):
+		rows = {
+			"Bin": [
+				frappe._dict(item_code="FLOUR", warehouse="W1", actual_qty=20, projected_qty=15),
+				frappe._dict(item_code="FLOUR", warehouse="W2", actual_qty=1, projected_qty=1),
+			],
+			"URY Stock Reservation": [
+				frappe._dict(component_item="FLOUR", warehouse="W1", qty=2),
+				frappe._dict(component_item="FLOUR", warehouse="W1", qty=3),
+			],
+		}
+		mock_get_all.side_effect = lambda doctype, **kwargs: rows[doctype]
+
+		result = get_allocatable_qty_map([("FLOUR", "W1"), ("SUGAR", "W1"), ("FLOUR", "W1")], "URY Co")
+
+		self.assertEqual(set(result), {("FLOUR", "W1"), ("SUGAR", "W1")})
+		self.assertEqual(
+			result[("FLOUR", "W1")],
+			{
+				"item_code": "FLOUR",
+				"warehouse": "W1",
+				"company": "URY Co",
+				"bin_actual_qty": 20,
+				"bin_projected_qty": 15,
+				"ury_reservation_qty": 5,
+				"allocatable_qty": 10,
+			},
+		)
+		self.assertEqual(result[("SUGAR", "W1")]["allocatable_qty"], 0)
+		self.assertEqual(mock_get_all.call_count, 2)
