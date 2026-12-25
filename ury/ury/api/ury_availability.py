@@ -97,15 +97,16 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime
 
-from ury.ury.api.ury_bom_compiler import compile_bom_vector
-from ury.ury.api.ury_production_context import resolve_production_context
+from ury.ury.api.ury_bom_compiler import compile_bom_vector, compile_bom_vectors
+from ury.ury.api.ury_production_context import resolve_production_context, resolve_production_contexts
 from ury.ury.api.ury_inventory_projection import (
 	get_allocatable_qty,
+	get_allocatable_qty_map,
 	project_component_allocatable,
 	project_fg_allocatable,
 )
 from ury.ury.api.ury_projection_service import project_mto_capacity
-from ury.ury.api.ury_sales_plan_commit import resolve_plan_item_rows
+from ury.ury.api.ury_sales_plan_commit import resolve_plan_item_rows, resolve_plan_item_rows_by_item
 
 # Imported for its side effect of making `URY Stock Reservation` a real,
 # loaded doctype module in this app (ury_inventory_projection's reservation
@@ -289,6 +290,72 @@ class _LiveReads:
 		return project_component_allocatable(component_items, warehouse, self.company)
 
 
+class _MenuReads(_LiveReads):
+	"""The same data for a whole menu, loaded in bulk up front.
+
+	The query count does not depend on the number of items. Whatever the bulk
+	reads leave out (e.g. BOMs needing manual recursion) falls back to the
+	per-item reads, so both paths give the same availability.
+	"""
+
+	def __init__(self, item_codes, branch, company, department=None):
+		super().__init__(branch, company)
+		self._item_codes = item_codes
+		self._plan_rows = None
+
+		contexts = resolve_production_contexts(item_codes, branch, company=company, department=department)
+		self._configs = {item_code: _config_from_context(row) for item_code, row in contexts.items()}
+
+		made_to_order = {}
+		stock_pairs = set()
+		for item_code, config in self._configs.items():
+			if not config or not config.warehouse:
+				continue
+			if config.production_policy == POLICY_MADE_TO_ORDER:
+				made_to_order[item_code] = config.warehouse
+			elif config.production_policy in (POLICY_PRE_PRODUCED, POLICY_DIRECT_RETAIL):
+				stock_pairs.add((item_code, config.warehouse))
+
+		self._bom_vectors = compile_bom_vectors(list(made_to_order), 1, company)
+		for item_code, vector in self._bom_vectors.items():
+			for component in vector["components"]:
+				stock_pairs.add((component["component_item"], made_to_order[item_code]))
+		self._stock = get_allocatable_qty_map(stock_pairs, company)
+
+	def config(self, item_code, department=None):
+		if item_code in self._configs:
+			return self._configs[item_code]
+		return super().config(item_code, department)
+
+	def plan(self, item_code, department):
+		if item_code not in self._configs:
+			return super().plan(item_code, department)
+		if self._plan_rows is None:
+			self._plan_rows = (
+				resolve_plan_item_rows_by_item(
+					self._item_codes, self.branch, self.company, plan_date=getdate()
+				)
+				if frappe.db.table_exists(SALES_PLAN_DOCTYPE)
+				else {}
+			)
+		rows = self._plan_rows.get(item_code, [])
+		return _plan_totals([row for row in rows if not department or row.department == department])
+
+	def unit_bom_vector(self, item_code):
+		return self._bom_vectors.get(item_code) or super().unit_bom_vector(item_code)
+
+	def finished_stock(self, item_code, warehouse):
+		return self._stock.get((item_code, warehouse)) or super().finished_stock(item_code, warehouse)
+
+	def retail_stock(self, item_code, warehouse):
+		return self._stock.get((item_code, warehouse)) or super().retail_stock(item_code, warehouse)
+
+	def component_stock(self, component_items, warehouse):
+		missing = [item for item in component_items if (item, warehouse) not in self._stock]
+		found = super().component_stock(missing, warehouse) if missing else {}
+		return {item: self._stock.get((item, warehouse)) or found[item] for item in component_items}
+
+
 def _base_response(item_code, company, branch, department, production_policy):
 	return {
 		"item_code": item_code,
@@ -359,10 +426,11 @@ def get_menu_availability(item_codes, branch, company, department=None):
 
 	_verify_branch_scope(frappe.session.user, branch, company)
 
+	reads = _MenuReads(codes, branch, company, department)
 	result = {}
 	for code in codes:
 		try:
-			result[code] = _compute_item_availability(code, branch, company, department)
+			result[code] = _compute_item_availability(code, branch, company, department, reads)
 		except Exception:
 			frappe.log_error(
 				title="Menu availability failed",
