@@ -97,15 +97,16 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime
 
-from ury.ury.api.ury_bom_compiler import compile_bom_vector
-from ury.ury.api.ury_production_context import resolve_production_context
+from ury.ury.api.ury_bom_compiler import compile_bom_vector, compile_bom_vectors
+from ury.ury.api.ury_production_context import resolve_production_context, resolve_production_contexts
 from ury.ury.api.ury_inventory_projection import (
 	get_allocatable_qty,
+	get_allocatable_qty_map,
 	project_component_allocatable,
 	project_fg_allocatable,
 )
 from ury.ury.api.ury_projection_service import project_mto_capacity
-from ury.ury.api.ury_sales_plan_commit import resolve_plan_item_rows
+from ury.ury.api.ury_sales_plan_commit import resolve_plan_item_rows, resolve_plan_item_rows_by_item
 
 # Imported for its side effect of making `URY Stock Reservation` a real,
 # loaded doctype module in this app (ury_inventory_projection's reservation
@@ -116,6 +117,7 @@ import ury.ury.api.ury_reservation_service  # noqa: F401
 
 PRODUCTION_CONFIG_DOCTYPE = "URY Item Production Configuration"
 SALES_PLAN_DOCTYPE = "URY Sales Plan"
+MAX_BATCH_ITEMS = 500
 
 POLICY_PRE_PRODUCED = "PRE_PRODUCED"
 POLICY_MADE_TO_ORDER = "MADE_TO_ORDER"
@@ -174,7 +176,12 @@ def _resolve_production_config(item_code, branch, company, department=None):
 		production_policy, department, production_unit, warehouse,
 		production_unit_disabled, department_disabled
 	"""
-	row = resolve_production_context(item_code, branch, company=company, department=department)
+	return _config_from_context(
+		resolve_production_context(item_code, branch, company=company, department=department)
+	)
+
+
+def _config_from_context(row):
 	if not row:
 		return None
 	return frappe._dict(
@@ -238,7 +245,12 @@ def _resolve_plan_remaining(item_code, branch, company, department=None):
 	# an active status -- an unfiltered query sums every submitted plan in
 	# the branch/company's entire history, including Superseded/Cancelled
 	# ones, so plan_qty/plan_remaining would inflate without bound.
-	rows = resolve_plan_item_rows(item_code, branch, company, department=department, plan_date=getdate())
+	return _plan_totals(
+		resolve_plan_item_rows(item_code, branch, company, department=department, plan_date=getdate())
+	)
+
+
+def _plan_totals(rows):
 	if not rows:
 		return None
 
@@ -250,6 +262,98 @@ def _resolve_plan_remaining(item_code, branch, company, department=None):
 	fulfilled = sum(row.get("fulfilled_qty") or 0 for row in rows)
 	plan_remaining = plan_qty - committed - fulfilled
 	return {"plan_qty": plan_qty, "plan_remaining": plan_remaining}
+
+
+class _LiveReads:
+	"""Data for one item's availability, read when asked for."""
+
+	def __init__(self, branch, company):
+		self.branch = branch
+		self.company = company
+
+	def config(self, item_code, department=None):
+		return _resolve_production_config(item_code, self.branch, self.company, department)
+
+	def plan(self, item_code, department):
+		return _resolve_plan_remaining(item_code, self.branch, self.company, department)
+
+	def unit_bom_vector(self, item_code):
+		return compile_bom_vector(item_code, 1, self.company)
+
+	def finished_stock(self, item_code, warehouse):
+		return project_fg_allocatable(item_code, warehouse, self.company)
+
+	def retail_stock(self, item_code, warehouse):
+		return get_allocatable_qty(item_code, warehouse, self.company)
+
+	def component_stock(self, component_items, warehouse):
+		return project_component_allocatable(component_items, warehouse, self.company)
+
+
+class _MenuReads(_LiveReads):
+	"""The same data for a whole menu, loaded in bulk up front.
+
+	The query count does not depend on the number of items. Whatever the bulk
+	reads leave out (e.g. BOMs needing manual recursion) falls back to the
+	per-item reads, so both paths give the same availability.
+	"""
+
+	def __init__(self, item_codes, branch, company, department=None):
+		super().__init__(branch, company)
+		self._item_codes = item_codes
+		self._plan_rows = None
+
+		contexts = resolve_production_contexts(item_codes, branch, company=company, department=department)
+		self._configs = {item_code: _config_from_context(row) for item_code, row in contexts.items()}
+
+		made_to_order = {}
+		stock_pairs = set()
+		for item_code, config in self._configs.items():
+			if not config or not config.warehouse:
+				continue
+			if config.production_policy == POLICY_MADE_TO_ORDER:
+				made_to_order[item_code] = config.warehouse
+			elif config.production_policy in (POLICY_PRE_PRODUCED, POLICY_DIRECT_RETAIL):
+				stock_pairs.add((item_code, config.warehouse))
+
+		self._bom_vectors = compile_bom_vectors(list(made_to_order), 1, company)
+		for item_code, vector in self._bom_vectors.items():
+			for component in vector["components"]:
+				stock_pairs.add((component["component_item"], made_to_order[item_code]))
+		self._stock = get_allocatable_qty_map(stock_pairs, company)
+
+	def config(self, item_code, department=None):
+		if item_code in self._configs:
+			return self._configs[item_code]
+		return super().config(item_code, department)
+
+	def plan(self, item_code, department):
+		if item_code not in self._configs:
+			return super().plan(item_code, department)
+		if self._plan_rows is None:
+			self._plan_rows = (
+				resolve_plan_item_rows_by_item(
+					self._item_codes, self.branch, self.company, plan_date=getdate()
+				)
+				if frappe.db.table_exists(SALES_PLAN_DOCTYPE)
+				else {}
+			)
+		rows = self._plan_rows.get(item_code, [])
+		return _plan_totals([row for row in rows if not department or row.department == department])
+
+	def unit_bom_vector(self, item_code):
+		return self._bom_vectors.get(item_code) or super().unit_bom_vector(item_code)
+
+	def finished_stock(self, item_code, warehouse):
+		return self._stock.get((item_code, warehouse)) or super().finished_stock(item_code, warehouse)
+
+	def retail_stock(self, item_code, warehouse):
+		return self._stock.get((item_code, warehouse)) or super().retail_stock(item_code, warehouse)
+
+	def component_stock(self, component_items, warehouse):
+		missing = [item for item in component_items if (item, warehouse) not in self._stock]
+		found = super().component_stock(missing, warehouse) if missing else {}
+		return {item: self._stock.get((item, warehouse)) or found[item] for item in component_items}
 
 
 def _base_response(item_code, company, branch, department, production_policy):
@@ -298,7 +402,47 @@ def get_item_availability(item_code, branch, company, department=None):
 
 	_verify_branch_scope(frappe.session.user, branch, company)
 
-	config = _resolve_production_config(item_code, branch, company, department)
+	return _compute_item_availability(item_code, branch, company, department)
+
+
+@frappe.whitelist(allow_guest=False)
+def get_menu_availability(item_codes, branch, company, department=None):
+	"""Batch form of `get_item_availability` for menu screens.
+
+	Returns `{item_code: availability}`. An item whose computation raises is
+	logged and omitted, so one broken configuration does not hide the
+	availability of the rest of the menu.
+	"""
+	if isinstance(item_codes, str):
+		item_codes = frappe.parse_json(item_codes)
+	if not isinstance(item_codes, list):
+		frappe.throw(_("Item codes must be a list"), frappe.ValidationError)
+
+	codes = list(dict.fromkeys(code for code in item_codes if isinstance(code, str) and code))
+	if not codes:
+		frappe.throw(_("Item code is required"), frappe.ValidationError)
+	if len(codes) > MAX_BATCH_ITEMS:
+		frappe.throw(_("Too many items in a single request"), frappe.ValidationError)
+
+	_verify_branch_scope(frappe.session.user, branch, company)
+
+	reads = _MenuReads(codes, branch, company, department)
+	result = {}
+	for code in codes:
+		try:
+			result[code] = _compute_item_availability(code, branch, company, department, reads)
+		except Exception:
+			frappe.log_error(
+				title="Menu availability failed",
+				message=f"item={code} branch={branch}\n{frappe.get_traceback()}",
+			)
+	return result
+
+
+def _compute_item_availability(item_code, branch, company, department=None, reads=None):
+	"""Availability for one item; callers must verify branch scope first."""
+	reads = reads or _LiveReads(branch, company)
+	config = reads.config(item_code, department)
 	if config is None:
 		return _fail_closed(item_code, company, branch, department, None, "CONFIGURATION_ERROR")
 
@@ -346,11 +490,13 @@ def get_item_availability(item_code, branch, company, department=None):
 	response["warehouse"] = warehouse
 
 	if production_policy == POLICY_PRE_PRODUCED:
-		_fill_pre_produced(response, item_code, branch, company, resolved_department, warehouse, config)
+		_fill_pre_produced(response, item_code, resolved_department, warehouse, config, reads)
 	elif production_policy == POLICY_MADE_TO_ORDER:
-		_fill_made_to_order(response, item_code, branch, company, resolved_department, warehouse, config)
+		_fill_made_to_order(
+			response, item_code, branch, company, resolved_department, warehouse, config, reads
+		)
 	elif production_policy == POLICY_DIRECT_RETAIL:
-		_fill_direct_retail(response, item_code, branch, company, warehouse)
+		_fill_direct_retail(response, item_code, warehouse, reads)
 	elif production_policy == POLICY_BUNDLE:
 		_fill_bundle(response, item_code, branch, company)
 	else:
@@ -395,7 +541,7 @@ def get_item_availability(item_code, branch, company, department=None):
 	return response
 
 
-def _fill_pre_produced(response, item_code, branch, company, department, warehouse, config=None):
+def _fill_pre_produced(response, item_code, department, warehouse, config, reads):
 	"""Fill `response` in place for a PRE_PRODUCED item, per V3-40's formula.
 
 	`effective_available = min(plan_remaining, fg_allocatable)`. Reason-code
@@ -407,7 +553,7 @@ def _fill_pre_produced(response, item_code, branch, company, department, warehou
 	"Stock Available", in which case the item falls through to stock-based
 	availability.
 	"""
-	fg_projection = project_fg_allocatable(item_code, warehouse, company)
+	fg_projection = reads.finished_stock(item_code, warehouse)
 	fg_available = fg_projection["allocatable_qty"]
 	never_produced = (fg_projection["bin_actual_qty"] or 0) <= 0
 
@@ -437,7 +583,7 @@ def _fill_pre_produced(response, item_code, branch, company, department, warehou
 			response["sellable"] = effective_available > 0
 		return
 
-	plan = _resolve_plan_remaining(item_code, branch, company, department)
+	plan = reads.plan(item_code, department)
 	if plan is None:
 		# Plan gate is enabled; fail closed without an active plan
 		response["reason_code"] = "NO_ACTIVE_PLAN"
@@ -473,7 +619,7 @@ def _fill_pre_produced(response, item_code, branch, company, department, warehou
 		response["sellable"] = effective_available > 0
 
 
-def _fill_made_to_order(response, item_code, branch, company, department, warehouse, config=None):
+def _fill_made_to_order(response, item_code, branch, company, department, warehouse, config, reads):
 	"""Fill `response` in place for a MADE_TO_ORDER item, per V3-40's formula.
 
 	`recipe_capacity = floor(min(component_allocatable_i / required_qty_i))`;
@@ -491,7 +637,7 @@ def _fill_made_to_order(response, item_code, branch, company, department, wareho
 	overridden by available recipe capacity.
 	"""
 	try:
-		bom_vector = compile_bom_vector(item_code, 1, company)
+		bom_vector = reads.unit_bom_vector(item_code)
 	except frappe.ValidationError:
 		response["reason_code"] = "MISSING_BOM"
 		response["sellable"] = False
@@ -500,7 +646,7 @@ def _fill_made_to_order(response, item_code, branch, company, department, wareho
 
 	components = bom_vector["components"]
 	component_items = [row["component_item"] for row in components]
-	allocatable_by_component = project_component_allocatable(component_items, warehouse, company)
+	allocatable_by_component = reads.component_stock(component_items, warehouse)
 
 	recipe_capacity = None
 	blocking_component = None
@@ -570,7 +716,7 @@ def _fill_made_to_order(response, item_code, branch, company, department, wareho
 			response["sellable"] = True
 		return
 
-	plan = _resolve_plan_remaining(item_code, branch, company, department)
+	plan = reads.plan(item_code, department)
 	if plan is None:
 		# Plan gate is enabled; fail closed without an active plan
 		response["reason_code"] = "NO_ACTIVE_PLAN"
@@ -607,14 +753,14 @@ def _fill_made_to_order(response, item_code, branch, company, department, wareho
 		response["sellable"] = effective_available > 0
 
 
-def _fill_direct_retail(response, item_code, branch, company, warehouse):
+def _fill_direct_retail(response, item_code, warehouse, reads):
 	"""Fill `response` in place for a DIRECT_RETAIL item.
 
 	Per V3-40: "availability is based on allocatable stock in the relevant
 	branch/department warehouse, still subject to reservation and final
 	transaction-time validation." No plan/BOM concept applies.
 	"""
-	allocatable = get_allocatable_qty(item_code, warehouse, company)
+	allocatable = reads.retail_stock(item_code, warehouse)
 	available_qty = allocatable["allocatable_qty"]
 
 	response["fg_available"] = available_qty

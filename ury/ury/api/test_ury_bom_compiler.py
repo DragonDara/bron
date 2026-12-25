@@ -16,6 +16,7 @@ import frappe
 from ury.ury.api.ury_bom_compiler import (
     build_demand_vector,
     compile_bom_vector,
+    compile_bom_vectors,
     compile_shared_component_index,
     get_items_affected_by_component,
 )
@@ -650,6 +651,48 @@ class TestGetItemsAffectedByComponent(unittest.TestCase):
             get_items_affected_by_component("Cheese Slice", "Delhi Branch", "")
 
         mock_throw.assert_called()
+
+
+class TestCompileBomVectors(unittest.TestCase):
+    @patch(f"{MOD}.frappe.get_all")
+    def test_compiles_flat_boms_and_leaves_the_rest_to_the_single_compiler(self, mock_get_all):
+        rows = {
+            # Ordered as the query orders them: default BOM first.
+            "BOM": [
+                frappe._dict(name="BOM-Burger-2", item="Burger"),
+                frappe._dict(name="BOM-Burger-1", item="Burger"),
+                frappe._dict(name="BOM-Dosa", item="Dosa"),
+                frappe._dict(name="BOM-Empty", item="Empty"),
+            ],
+            "BOM Item": {
+                "BOM-Dosa": [frappe._dict(parent="BOM-Dosa", item_code="Filling", bom_no="BOM-Filling")],
+                "BOM-Filling": [frappe._dict(parent="BOM-Filling", item_code="Masala", bom_no="BOM-Masala")],
+            },
+            "URY Item Production Configuration": ["Masala"],
+            "BOM Explosion Item": [
+                frappe._dict(parent="BOM-Burger-2", item_code="Patty", qty_consumed_per_unit=1, stock_uom="Nos"),
+                frappe._dict(parent="BOM-Burger-2", item_code="Bun", qty_consumed_per_unit=1, stock_uom="Nos"),
+                frappe._dict(parent="BOM-Burger-2", item_code="Bun", qty_consumed_per_unit=1, stock_uom="Nos"),
+                frappe._dict(parent="BOM-Dosa", item_code="Potato", qty_consumed_per_unit=1, stock_uom="Kg"),
+            ],
+        }
+
+        def get_all(doctype, filters=None, **kwargs):
+            if doctype == "BOM Item":
+                return [row for parent in filters["parent"][1] for row in rows[doctype].get(parent, [])]
+            return rows[doctype]
+
+        mock_get_all.side_effect = get_all
+
+        result = compile_bom_vectors(["Burger", "Dosa", "Empty", "No BOM"], 1, "URY Co")
+
+        # Dosa reaches a stocked sub-assembly two levels down, Empty has no explosion rows.
+        self.assertEqual(list(result), ["Burger"])
+        self.assertEqual(result["Burger"]["bom"], "BOM-Burger-2")
+        self.assertEqual(
+            [(row["component_item"], row["qty_per_unit"]) for row in result["Burger"]["components"]],
+            [("Bun", 2), ("Patty", 1)],
+        )
 
 
 if __name__ == "__main__":

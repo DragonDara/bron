@@ -15,6 +15,10 @@ const MIN_QUANTITY = 0;
 
 // Only the latest menu request may write menuItems (customer/room/order type can change mid-flight).
 let menuRequestSeq = 0;
+/** A menu loaded this recently, and still in the store, is not fetched again. */
+const MENU_REUSE_MS = 30_000;
+let menuRequest: { key: string; promise: Promise<void> } | null = null;
+let loadedMenu: { key: string; items: unknown[]; loadedAt: number } | null = null;
 
 // Custom error class for cart operations
 class CartError extends Error {
@@ -420,42 +424,64 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     }
   },
 
-  fetchMenuItems: async () => {
+  fetchMenuItems: () => {
     const { posProfile, selectedRoom, selectedOrderType, selectedCustomer } = get();
-    if (!posProfile?.restaurant) return;
+    if (!posProfile?.restaurant) return Promise.resolve();
 
     const customer = selectedCustomer?.id ?? null;
-    const requestId = ++menuRequestSeq;
-    try {
-      set({ menuLoading: true, error: null });
-      const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType, customer);
-      if (requestId !== menuRequestSeq) return;
-      
-      const menuItems: MenuItem[] = items.map((item: any) => ({
-        id: item.item,
-        name: item.item_name,
-        image: item.item_image || null,
-        price: typeof item.rate === 'string' ? parseFloat(item.rate) : item.rate || 0,
-        item: item.item,
-        item_name: item.item_name,
-        item_image: item.item_image,
-        course: item.course,
-        course_label: item.course_label || item.course,
-        description: item.description || '',
-        special_dish: item.special_dish || 0,
-        tax_rate: 0,
-      }));
-
-      set({ menuItems, menuCustomer: customer });
-      // fetchCategories surfaces its own error; it must not mask the menu itself loading fine.
-      await get().fetchCategories().catch(() => {});
-    } catch (error) {
-      if (requestId !== menuRequestSeq) return;
-      set({ error: 'Failed to load menu items' });
-      console.error('Error loading menu items:', error);
-    } finally {
-      if (requestId === menuRequestSeq) set({ menuLoading: false });
+    const key = JSON.stringify([posProfile.name, selectedRoom, selectedOrderType, customer]);
+    // Startup asks for the menu from both initializeApp and MenuList. Only the
+    // newest request may be joined: older ones are discarded when they resolve.
+    if (menuRequest?.key === key) return menuRequest.promise;
+    if (
+      !menuRequest &&
+      loadedMenu?.key === key &&
+      loadedMenu.items === get().menuItems &&
+      Date.now() - loadedMenu.loadedAt < MENU_REUSE_MS
+    ) {
+      return Promise.resolve();
     }
+
+    const requestId = ++menuRequestSeq;
+    const load = async () => {
+      try {
+        set({ menuLoading: true, error: null });
+        const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType, customer);
+        if (requestId !== menuRequestSeq) return;
+
+        const menuItems: MenuItem[] = items.map((item: any) => ({
+          id: item.item,
+          name: item.item_name,
+          image: item.item_image || null,
+          price: typeof item.rate === 'string' ? parseFloat(item.rate) : item.rate || 0,
+          item: item.item,
+          item_name: item.item_name,
+          item_image: item.item_image,
+          course: item.course,
+          course_label: item.course_label || item.course,
+          description: item.description || '',
+          special_dish: item.special_dish || 0,
+          tax_rate: 0,
+        }));
+
+        set({ menuItems, menuCustomer: customer });
+        loadedMenu = { key, items: menuItems, loadedAt: Date.now() };
+        // fetchCategories surfaces its own error; it must not mask the menu itself loading fine.
+        await get().fetchCategories().catch(() => {});
+      } catch (error) {
+        if (requestId !== menuRequestSeq) return;
+        set({ error: 'Failed to load menu items' });
+        console.error('Error loading menu items:', error);
+      } finally {
+        if (requestId === menuRequestSeq) set({ menuLoading: false });
+      }
+    };
+
+    const promise = load().finally(() => {
+      if (menuRequest?.promise === promise) menuRequest = null;
+    });
+    menuRequest = { key, promise };
+    return promise;
   },
 
   syncMenuWithCustomer: async () => {

@@ -24,6 +24,9 @@ export function normalizePax(value: unknown): number {
   return Math.min(MAX_PAX, n)
 }
 
+/** Newest menu request; identical calls join it and older responses are ignored. */
+let menuRequest: { key: string; promise: Promise<void> } | null = null
+
 function draftKeyForCart(state: { selectedTable: string | null; selectedOrderType: OrderType }): string | null {
   if (state.selectedTable) return state.selectedTable
   if (state.selectedOrderType === TAKEAWAY) return TAKEAWAY_DRAFT_KEY
@@ -301,23 +304,36 @@ export const useServeStore = create<ServeState>((set, get) => ({
     }
   },
 
-  fetchMenuItems: async () => {
+  fetchMenuItems: () => {
     const { posProfile, selectedRoom, selectedOrderType } = get()
-    if (!posProfile?.name) return
-    set({ menuLoading: true })
-    try {
-      const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType)
-      const mapped = mapMenuItems(items)
-      const courses = Array.from(new Set(mapped.map((i) => i.course).filter(Boolean)))
-      set({
-        menuItems: mapped,
-        categories: courses.map((name) => ({ name: name as string, label: name as string })),
-        menuLoading: false,
-      })
-    } catch (error) {
-      set({ error: (error as Error).message, menuLoading: false })
-      throw error
+    if (!posProfile?.name) return Promise.resolve()
+    const key = JSON.stringify([posProfile.name, selectedRoom, selectedOrderType])
+    if (menuRequest?.key === key) return menuRequest.promise
+
+    const isCurrent = () => menuRequest === request
+    const load = async () => {
+      try {
+        const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType)
+        if (!isCurrent()) return
+        const mapped = mapMenuItems(items)
+        const courses = Array.from(new Set(mapped.map((i) => i.course).filter(Boolean)))
+        set({
+          menuItems: mapped,
+          categories: courses.map((name) => ({ name: name as string, label: name as string })),
+          menuLoading: false,
+        })
+      } catch (error) {
+        if (!isCurrent()) return
+        set({ error: (error as Error).message, menuLoading: false })
+        throw error
+      } finally {
+        if (isCurrent()) menuRequest = null
+      }
     }
+    set({ menuLoading: true })
+    const request = { key, promise: Promise.resolve().then(load) }
+    menuRequest = request
+    return request.promise
   },
 
   addToOrder: async (item) => {

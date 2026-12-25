@@ -20,7 +20,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from ury.ury.api.ury_availability import _resolve_plan_remaining, get_item_availability
+from ury.ury.api.ury_availability import (
+    _resolve_plan_remaining,
+    get_item_availability,
+    get_menu_availability,
+)
 
 MODULE = "ury.ury.api.ury_availability"
 
@@ -1118,3 +1122,103 @@ class TestGetItemAvailabilityBranchScopePermissionBoundary(FrappeTestCase):
                 branch=self.branch.name,
                 company=self.branch.company,
             )
+
+    def test_batch_rejects_user_with_no_branch_assignment(self):
+        if not self.branch:
+            self.skipTest("No Branch fixture available on this bench to test against")
+
+        frappe.set_user(self.NEGATIVE_USER)
+        with self.assertRaises(frappe.PermissionError):
+            get_menu_availability(
+                item_codes=["_Test Item Not Reached"],
+                branch=self.branch.name,
+                company=self.branch.company,
+            )
+
+
+class TestGetMenuAvailability(FrappeTestCase):
+
+    @patch(f"{MODULE}.frappe.log_error")
+    @patch(f"{MODULE}._compute_item_availability")
+    @patch(f"{MODULE}._verify_branch_scope")
+    def test_batch_verifies_scope_once_and_omits_failing_item(self, mock_scope, mock_compute, mock_log):
+        def compute(item_code, *_args):
+            if item_code == "ITEM-BROKEN":
+                raise ValueError("broken recipe")
+            return {"item_code": item_code}
+
+        mock_compute.side_effect = compute
+
+        result = get_menu_availability('["ITEM-A", "ITEM-BROKEN", "ITEM-A", "ITEM-B"]', "Branch A", "Company A")
+
+        self.assertEqual(sorted(result), ["ITEM-A", "ITEM-B"])
+        self.assertEqual(mock_compute.call_count, 3)
+        mock_scope.assert_called_once()
+        mock_log.assert_called_once()
+
+    def test_batch_rejects_oversized_request(self):
+        with self.assertRaises(frappe.ValidationError):
+            get_menu_availability([f"ITEM-{i}" for i in range(501)], "Branch A", "Company A")
+
+    @patch(f"{MODULE}.project_component_allocatable")
+    @patch(f"{MODULE}.project_fg_allocatable")
+    @patch(f"{MODULE}.compile_bom_vector")
+    @patch(f"{MODULE}._resolve_plan_remaining")
+    @patch(f"{MODULE}._resolve_production_config")
+    @patch(f"{MODULE}.frappe.db.table_exists", return_value=True)
+    @patch(f"{MODULE}.resolve_plan_item_rows_by_item")
+    @patch(f"{MODULE}.get_allocatable_qty_map")
+    @patch(f"{MODULE}.compile_bom_vectors")
+    @patch(f"{MODULE}.resolve_production_contexts")
+    @patch(f"{MODULE}._verify_branch_scope")
+    def test_batch_loads_the_menu_in_bulk(
+        self, _scope, mock_contexts, mock_boms, mock_stock, mock_plans, _table_exists, *mock_single_reads
+    ):
+        warehouse = "Kitchen Warehouse - URY"
+        mock_contexts.return_value = {
+            "CAKE": frappe._dict(_config()),
+            "BURGER": frappe._dict(_config(production_policy="MADE_TO_ORDER")),
+            "UNKNOWN": None,
+        }
+        mock_boms.return_value = {"BURGER": {"components": [{"component_item": "BUN", "qty_per_unit": 2}]}}
+        mock_stock.return_value = {
+            ("CAKE", warehouse): {"allocatable_qty": 20, "bin_actual_qty": 20},
+            ("BUN", warehouse): {"allocatable_qty": 9, "bin_actual_qty": 9},
+        }
+        mock_plans.return_value = {
+            "CAKE": [
+                frappe._dict(department="Kitchen", qty=10, committed_qty=3, fulfilled_qty=1),
+                frappe._dict(department="Bar", qty=99, committed_qty=0, fulfilled_qty=0),
+            ],
+            "BURGER": [frappe._dict(department="Kitchen", qty=50, committed_qty=0, fulfilled_qty=0)],
+        }
+
+        result = get_menu_availability(["CAKE", "BURGER", "UNKNOWN"], "Branch A", "Company A")
+
+        self.assertEqual(result["CAKE"]["available_qty"], 6)
+        self.assertEqual(result["BURGER"]["available_qty"], 4)
+        self.assertEqual(result["BURGER"]["blocking_component"], "BUN")
+        self.assertEqual(result["UNKNOWN"]["reason_code"], "CONFIGURATION_ERROR")
+        self.assertEqual(set(mock_stock.call_args.args[0]), {("CAKE", warehouse), ("BUN", warehouse)})
+        mock_plans.assert_called_once()
+        for mock_read in mock_single_reads:
+            mock_read.assert_not_called()
+
+    @patch(f"{MODULE}.project_component_allocatable")
+    @patch(f"{MODULE}.compile_bom_vector")
+    @patch(f"{MODULE}.get_allocatable_qty_map", return_value={})
+    @patch(f"{MODULE}.compile_bom_vectors", return_value={})
+    @patch(f"{MODULE}.resolve_production_contexts")
+    @patch(f"{MODULE}._verify_branch_scope")
+    def test_batch_reads_individually_what_bulk_left_out(
+        self, _scope, mock_contexts, _boms, _stock, mock_bom, mock_components
+    ):
+        mock_contexts.return_value = {
+            "DOSA": frappe._dict(_config(production_policy="MADE_TO_ORDER", controlled_by_sales_plan=0))
+        }
+        mock_bom.return_value = {"components": [{"component_item": "MASALA", "qty_per_unit": 1}]}
+        mock_components.return_value = {"MASALA": {"allocatable_qty": 3}}
+
+        result = get_menu_availability(["DOSA"], "Branch A", "Company A")
+
+        self.assertEqual(result["DOSA"]["available_qty"], 3)
