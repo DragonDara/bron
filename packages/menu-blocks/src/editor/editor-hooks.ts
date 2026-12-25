@@ -56,36 +56,6 @@ export function useInsertBlock(): (element: ReactElement) => void {
   )
 }
 
-/** Copies a block with everything inside it, such as a section's categories. */
-export function useDuplicateBlock(): (id: string) => void {
-  const { query } = useEditor()
-  const insert = useInsertTree()
-
-  return useCallback(
-    (sourceId: string) => {
-      const nodes: NodeTree['nodes'] = {}
-      const clone = (id: string, parent: string | null): string => {
-        const data = structuredClone(query.node(id).toSerializedNode())
-        const newId = Math.random().toString(36).slice(2, 12)
-        const children = data.nodes.map((child) => clone(child, newId))
-        nodes[newId] = query
-          .parseSerializedNode({
-            ...data,
-            parent: parent ?? data.parent,
-            nodes: children,
-          })
-          .toNode((node) => {
-            node.id = newId
-          })
-        return newId
-      }
-      const rootNodeId = clone(sourceId, null)
-      insert({ rootNodeId, nodes })
-    },
-    [insert, query],
-  )
-}
-
 export const THEME_PROPS = {
   COLOR: [
     'color',

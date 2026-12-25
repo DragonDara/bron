@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye, Pencil, QrCode, RotateCcw, Table2 } from 'lucide-react';
+import { ArrowLeft, CircleHelp, Eye, Pencil, QrCode, RotateCcw, Table2 } from 'lucide-react';
 import {
   MenuEditor,
   type MenuEditorTopBarControls,
@@ -450,7 +450,11 @@ export function PublicMenuEditorPage() {
   const unpublishedChanges =
     published && (isDirty || editorData.menu.has_unpublished_changes === true);
 
-  const renderTopBar = ({ save, saving: savingDraft }: MenuEditorTopBarControls) => (
+  const renderTopBar = ({
+    save,
+    saving: savingDraft,
+    showTour,
+  }: MenuEditorTopBarControls) => (
     <header className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2">
       <Button
         variant="ghost"
@@ -564,6 +568,16 @@ export function PublicMenuEditorPage() {
             : live
               ? translate('Publish changes')
               : translate('Publish')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={translate('Show tour')}
+          title={translate('Show tour')}
+          onClick={showTour}
+        >
+          <CircleHelp aria-hidden className="size-4" />
         </Button>
       </div>
     </header>

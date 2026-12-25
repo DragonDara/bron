@@ -11,7 +11,7 @@ import {
   Type,
   type LucideIcon,
 } from 'lucide-react'
-import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
+import { type ReactElement, useCallback, useMemo } from 'react'
 import { Button, cn } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
 import {
@@ -50,11 +50,7 @@ export function CatalogPanel({ payload }: { payload: PublicMenuPayload }) {
   }
 
   return (
-    <PanelSection
-      id="categories"
-      title="Categories and products"
-      hint="Drag a category onto the menu or press +."
-    >
+    <PanelSection id="categories" title="Categories and products">
       {courses.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           Add menu sections and items before placing catalog blocks.
@@ -215,8 +211,8 @@ const ELEMENTS: Array<{
 
 export function ElementsPanel() {
   return (
-    <PanelSection id="elements" title="Elements" hint="Drag onto the menu or click to add.">
-      <div className="grid grid-cols-2 gap-1.5">
+    <PanelSection id="elements" title="Elements">
+      <div className="flex flex-col gap-1">
         {ELEMENTS.map((entry) => (
           <ElementTile key={entry.label} {...entry} />
         ))}
@@ -248,35 +244,18 @@ function ElementTile({
     <Button
       ref={ref}
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
-      className="h-auto min-w-0 justify-start gap-2 whitespace-normal py-2 text-left"
+      className="h-9 w-full min-w-0 justify-between gap-2 rounded-md bg-muted/60 px-2 text-left font-normal hover:bg-muted"
       disabled={!enabled}
       onClick={() => insert(create())}
     >
-      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      {label}
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{label}</span>
+      </span>
+      <GripVertical aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </Button>
-  )
-}
-
-export function PanelHeading({
-  title,
-  hint,
-  icon,
-}: {
-  title: string
-  hint?: string
-  icon?: ReactNode
-}) {
-  return (
-    <div className="space-y-0.5">
-      <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {icon}
-        {title}
-      </h2>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
   )
 }
 

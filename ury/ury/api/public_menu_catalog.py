@@ -12,6 +12,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from ury.ury.api.public_menu_admin import assert_public_menu_permission, get_manageable_restaurant
+from ury.ury.public_menu.catalog import public_description
 
 MAX_CHANGES = 500
 MENU_FIELDS = {"rate", "course", "disabled", "special_dish"}
@@ -42,7 +43,7 @@ def list_public_menu_items(restaurant):
 			{
 				"item_code": row.item,
 				"name": item.item_name,
-				"description": item.description or "",
+				"description": public_description(item) or "",
 				"allergens": item.get("custom_allergens") or "",
 				"course": row.course or "",
 				"rate": flt(row.rate),

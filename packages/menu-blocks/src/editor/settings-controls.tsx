@@ -1,5 +1,6 @@
-import { type ReactNode } from 'react'
-import { Button, Checkbox, Select } from '@ury/ui'
+import { type ReactNode, useState } from 'react'
+import { CaseSensitive, CaseUpper, ChevronDown, ChevronUp, Paintbrush } from 'lucide-react'
+import { Button, cn, Select, Switch } from '@ury/ui'
 import { HEADING_SHAPES } from '../MenuRenderer'
 import { FONT_SIZE_OPTIONS, FONT_WEIGHT_OPTIONS } from './style-options'
 
@@ -9,6 +10,7 @@ export type SetProp = (
   throttle?: boolean,
 ) => void
 
+/** Folding settings section, drawn like Biztro's side sections. */
 export function SettingsGroup({
   title,
   children,
@@ -16,21 +18,30 @@ export function SettingsGroup({
   title: string
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(true)
+  const Chevron = open ? ChevronUp : ChevronDown
   return (
-    <details open className="rounded-md border border-border bg-background">
-      <summary className="cursor-pointer select-none px-2 py-1.5 text-xs font-semibold">
-        {title}
-      </summary>
-      <div className="space-y-2 border-t border-border p-2">{children}</div>
-    </details>
+    <div className="-mx-3 text-sm">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between border-b border-border px-4 py-2 text-left"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="text-sm font-medium">{title}</span>
+        <Chevron aria-hidden className="size-3.5 text-muted-foreground" />
+      </button>
+      {open && <div className="flex flex-col gap-y-2 p-4">{children}</div>}
+    </div>
   )
 }
 
+/** A labelled row: small label on the left, control on the right. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
+    <label className="grid grid-cols-3 items-center gap-2">
+      <span className="text-xs font-medium">{label}</span>
+      <span className="col-span-2 flex items-center">{children}</span>
     </label>
   )
 }
@@ -45,13 +56,12 @@ export function BooleanSetting({
   onChange: (value: boolean) => void
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <Checkbox
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
+    <div className="grid grid-cols-3 items-center gap-2">
+      <span className="text-xs font-medium">{label}</span>
+      <span className="col-span-2 flex items-center">
+        <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
+      </span>
+    </div>
   )
 }
 
@@ -83,37 +93,35 @@ export function TextStyleSettings({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Size">
-          <Select
-            size="sm"
-            value={String(number('FontSize', defaults.size))}
-            onChange={(event) => setProp(key('FontSize'), Number(event.target.value))}
-          >
-            {FONT_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Weight">
-          <Select
-            size="sm"
-            value={String(number('FontWeight', defaults.weight))}
-            onChange={(event) =>
-              setProp(key('FontWeight'), Number(event.target.value))
-            }
-          >
-            {FONT_WEIGHT_OPTIONS.map((weight) => (
-              <option key={weight.value} value={weight.value}>
-                {weight.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+    <>
+      <Field label="Size">
+        <Select
+          size="sm"
+          value={String(number('FontSize', defaults.size))}
+          onChange={(event) => setProp(key('FontSize'), Number(event.target.value))}
+        >
+          {FONT_SIZE_OPTIONS.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Style">
+        <Select
+          size="sm"
+          value={String(number('FontWeight', defaults.weight))}
+          onChange={(event) =>
+            setProp(key('FontWeight'), Number(event.target.value))
+          }
+        >
+          {FONT_WEIGHT_OPTIONS.map((weight) => (
+            <option key={weight.value} value={weight.value}>
+              {weight.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {alignment && (
         <Field label="Alignment">
           <Select
@@ -128,18 +136,42 @@ export function TextStyleSettings({
         </Field>
       )}
       {casing && (
-        <Field label="Letter case">
-          <Select
-            size="sm"
-            value={text('TextTransform', 'none')}
-            onChange={(event) => setProp(key('TextTransform'), event.target.value)}
+        <div className="grid grid-cols-3 items-center gap-2">
+          <span className="text-xs font-medium">Letter case</span>
+          <span
+            role="radiogroup"
+            aria-label="Letter case"
+            className="col-span-2 inline-flex w-fit rounded-md bg-muted p-0.5"
           >
-            <option value="none">As typed</option>
-            <option value="uppercase">Uppercase</option>
-          </Select>
-        </Field>
+            {(
+              [
+                { value: 'none', label: 'As typed', icon: CaseSensitive },
+                { value: 'uppercase', label: 'Uppercase', icon: CaseUpper },
+              ] as const
+            ).map(({ value, label, icon: Icon }) => {
+              const selected = text('TextTransform', 'none') === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={label}
+                  title={label}
+                  className={cn(
+                    'flex h-7 w-9 items-center justify-center rounded text-muted-foreground',
+                    selected && 'bg-background text-foreground shadow-sm',
+                  )}
+                  onClick={() => setProp(key('TextTransform'), value)}
+                >
+                  <Icon aria-hidden className="size-3.5" />
+                </button>
+              )
+            })}
+          </span>
+        </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -172,8 +204,17 @@ export function ApplyToAllButton({
   onClick: () => void
 }) {
   return (
-    <Button type="button" size="sm" variant="outline" className="w-full" onClick={onClick}>
-      {label}
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="w-full gap-1.5 text-xs"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Paintbrush aria-hidden className="size-3.5" />
+      Apply to all
     </Button>
   )
 }

@@ -55,6 +55,8 @@ export interface MenuEditorTopBarControls {
   /** Resolves to false when the draft could not be saved. */
   save: () => Promise<boolean>
   saving: boolean
+  /** Opens the editor tour from the page's help button. */
+  showTour: () => void
 }
 
 export interface MenuEditorProps {
@@ -92,7 +94,7 @@ const DEFAULT_LAYOUT = {
     displayName: 'ContainerBlock',
     custom: {},
     hidden: false,
-    nodes: ['header', 'navigator'],
+    nodes: ['header'],
     linkedNodes: {},
   },
   header: {
@@ -105,17 +107,6 @@ const DEFAULT_LAYOUT = {
       showSocialMedia: true,
     },
     displayName: 'HeaderBlock',
-    custom: {},
-    hidden: false,
-    nodes: [],
-    linkedNodes: {},
-    parent: 'ROOT',
-  },
-  navigator: {
-    type: { resolvedName: 'NavigatorBlock' },
-    isCanvas: false,
-    props: {},
-    displayName: 'NavigatorBlock',
     custom: {},
     hidden: false,
     nodes: [],
@@ -268,10 +259,6 @@ function EditorWorkspace({
     font: fontValue,
     color: colorValue,
   })
-  const controls: MenuEditorTopBarControls = {
-    save: () => saveRef.current(),
-    saving: isSaving,
-  }
   const [copiedStyle, setCopiedStyle] = useState<Record<string, unknown> | null>(null)
   const clipboard = useMemo(
     () => ({ copied: copiedStyle, copy: setCopiedStyle }),
@@ -286,6 +273,11 @@ function EditorWorkspace({
     setTourOpen(false)
     if (tourStorageKey) window.localStorage.setItem(tourStorageKey, 'done')
   }, [tourStorageKey])
+  const controls: MenuEditorTopBarControls = {
+    save: () => saveRef.current(),
+    saving: isSaving,
+    showTour: () => setTourOpen(true),
+  }
 
   return (
     <StyleClipboardContext.Provider value={clipboard}>
@@ -312,14 +304,14 @@ function EditorWorkspace({
         <aside
           aria-label="Menu content"
           className={cn(
-            'relative min-w-0 space-y-5 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto',
+            'relative min-w-0 border-border bg-card px-3 pb-3 lg:min-h-0 lg:overflow-y-auto',
             !leftPanel.open && 'lg:invisible lg:overflow-hidden lg:p-0',
             mobilePanel === 'elements' || mobilePanel === 'layers'
               ? MOBILE_SHEET
               : 'max-lg:hidden',
           )}
         >
-          <div className={cn('space-y-5', mobilePanel === 'layers' && 'max-lg:hidden')}>
+          <div className={cn(mobilePanel === 'layers' && 'max-lg:hidden')}>
             <CatalogPanel payload={payload} />
             <ElementsPanel />
           </div>
@@ -340,8 +332,8 @@ function EditorWorkspace({
           className="relative flex min-h-0 min-w-0 flex-col bg-muted"
         >
           <h2 className="sr-only">Menu layout</h2>
-          <div className="relative min-h-0 flex-1 overflow-auto px-4 pb-24 pt-4">
-            <p className="mb-2 text-center text-xs font-medium text-muted-foreground">
+          <div className="relative min-h-0 flex-1 overflow-auto px-4 pb-24 pt-10">
+            <p className="p-2 text-center text-sm text-muted-foreground">
               {device === 'mobile' ? 'Mobile' : 'Desktop'}
             </p>
             <DeviceFrame
@@ -357,12 +349,8 @@ function EditorWorkspace({
               themeStyles={themeStyles}
             />
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-            <FloatingBar
-              device={device}
-              onDeviceChange={setDevice}
-              onHelp={() => setTourOpen(true)}
-            />
+          <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center">
+            <FloatingBar device={device} onDeviceChange={setDevice} />
           </div>
         </section>
         <PanelResizer
@@ -376,7 +364,7 @@ function EditorWorkspace({
         <aside
           aria-label="Design"
           className={cn(
-            'relative min-w-0 space-y-6 border-border bg-card p-3 lg:min-h-0 lg:overflow-y-auto',
+            'relative min-w-0 border-border bg-card px-3 pb-3 lg:min-h-0 lg:overflow-y-auto',
             !rightPanel.open && 'lg:invisible lg:overflow-hidden lg:p-0',
             mobilePanel === 'themes' || mobilePanel === 'settings'
               ? MOBILE_SHEET
@@ -457,10 +445,9 @@ function DeviceFrame({
       data-device={device}
       data-tour="preview"
       className={cn(
-        'mx-auto select-none overflow-clip bg-background text-foreground shadow-lg transition-[width] duration-200',
-        device === 'mobile'
-          ? 'w-[390px] max-w-full rounded-[2rem] border-[6px] border-foreground'
-          : 'w-full max-w-[64rem] rounded-lg border border-border',
+        // A plain bordered page like Biztro's preview frame, not a phone mock-up.
+        'mx-auto min-h-[600px] select-none overflow-clip border border-border bg-background text-foreground transition-[width] duration-300 ease-in-out',
+        device === 'mobile' ? 'w-[390px] max-w-full' : 'w-full max-w-[64rem]',
       )}
     >
       <MenuRenderProvider payload={payload} nodes={renderNodes}>

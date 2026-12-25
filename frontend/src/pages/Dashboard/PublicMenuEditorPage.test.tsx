@@ -151,6 +151,24 @@ describe('PublicMenuEditorPage', () => {
     }
   });
 
+  it('does not offer to move the header, which stays first', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle children' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Select\s*Header$/ }));
+
+    await screen.findByRole('toolbar', { name: 'Block actions' });
+    const moveDown = screen.getAllByRole('button', { name: 'Move down' });
+    // The header's layer row and canvas toolbar, plus the text block's layer row.
+    expect(moveDown.map((button) => (button as HTMLButtonElement).disabled)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it('keeps edits made during a save marked as unsaved', async () => {
     let finishSave: (value: unknown) => void = () => undefined;
     service.saveDraft.mockReturnValue(
@@ -163,51 +181,16 @@ describe('PublicMenuEditorPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Elements' })).getByRole('button', {
+        name: 'Text',
+      }),
+    );
     await act(async () => {
       finishSave({ name: 'PUBLIC-MENU-1', title: 'Lunch', status: 'Draft' });
     });
 
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
-  });
-
-  it('duplicates a menu section together with its categories', async () => {
-    service.getEditorPayload.mockResolvedValue({
-      ...editorResponse,
-      payload: {
-        ...editorResponse.payload,
-        catalog: {
-          courses: [
-            { name: 'Dinner', course: 'Dinner', icon: null, cover_image: null, sort_order: 0 },
-          ],
-          items: [],
-        },
-      },
-    });
-    renderEditor();
-    await screen.findByRole('heading', { name: 'Menu layout' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Menu section' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Dinner' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Select parent' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate block' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-
-    await waitFor(() => expect(service.saveDraft).toHaveBeenCalled());
-    const layout = JSON.parse(service.saveDraft.mock.calls[0][1]) as Record<
-      string,
-      { type: { resolvedName: string }; isCanvas: boolean; nodes: string[]; parent: string }
-    >;
-    const sections = Object.entries(layout).filter(
-      ([, value]) => value.type.resolvedName === 'MenuSectionBlock',
-    );
-    expect(sections).toHaveLength(2);
-    for (const [id, section] of sections) {
-      expect(section.isCanvas).toBe(true);
-      expect(section.nodes).toHaveLength(1);
-      expect(layout[section.nodes[0]].parent).toBe(id);
-    }
-    expect(new Set(sections.map(([, section]) => section.nodes[0])).size).toBe(2);
   });
 
   it('saves unsaved changes and makes the menu live with one publish click', async () => {
@@ -440,12 +423,10 @@ describe('PublicMenuEditorPage', () => {
     const frame = screen.getByTestId('menu-device-frame');
     expect(frame).toHaveAttribute('data-device', 'mobile');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Desktop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to desktop' }));
     expect(frame).toHaveAttribute('data-device', 'desktop');
-    expect(screen.getByRole('button', { name: 'Desktop' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to mobile' }));
+    expect(frame).toHaveAttribute('data-device', 'mobile');
   });
 
   it('shows selected block settings in the right design panel', async () => {

@@ -23,7 +23,6 @@ import {
 import { type ReactNode, useCallback, useState } from 'react'
 import { Button, cn } from '@ury/ui'
 import { blockLabel, isRecord, useEditorPayload } from './editor-context'
-import { PanelHeading } from './EditorSidebar'
 
 const LAYER_ICONS: Record<string, LucideIcon> = {
   ContainerBlock: LayoutTemplate,
@@ -41,11 +40,9 @@ const LAYER_ICONS: Record<string, LucideIcon> = {
 
 export function LayersPanel() {
   return (
-    <section aria-label="Layers" data-tour="layers" className="space-y-2">
-      <PanelHeading title="Layers" hint="Drag layers to reorder blocks." />
-      <div className="rounded-md border border-border bg-background py-1 text-sm">
-        <Layers expandRootOnLoad renderLayer={EditorLayer} />
-      </div>
+    <section aria-label="Layers" data-tour="layers" className="-mx-3 border-t border-border pt-2 text-sm">
+      <h2 className="sr-only">Layers</h2>
+      <Layers expandRootOnLoad renderLayer={EditorLayer} />
     </section>
   )
 }
@@ -71,11 +68,14 @@ function EditorLayer({ children }: { children?: ReactNode }) {
     index,
     siblingCount,
     childCount,
+    moveable,
   } = useEditor((state, query) => {
     const node = state.nodes[id]
     const parent = node?.data.parent ?? null
     const siblings = parent ? (state.nodes[parent]?.data.nodes ?? []) : []
     return {
+      // Craft throws when asked to move a block that cannot be dragged.
+      moveable: Boolean(node) && id !== ROOT_NODE && query.node(id).isDraggable(),
       enabled: state.options.enabled,
       hidden: node?.data.hidden === true,
       selected: query.getEvent('selected').contains(id),
@@ -210,7 +210,7 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index <= 0}
+              disabled={!enabled || !moveable || index <= 0}
               onClick={() => move(-1)}
             >
               <ChevronUp aria-hidden className="size-3.5" />
@@ -221,7 +221,7 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index < 0 || index >= siblingCount - 1}
+              disabled={!enabled || !moveable || index < 0 || index >= siblingCount - 1}
               onClick={() => move(1)}
             >
               <ChevronDown aria-hidden className="size-3.5" />
