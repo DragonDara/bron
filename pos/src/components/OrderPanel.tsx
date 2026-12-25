@@ -3,6 +3,7 @@ import { Trash2, Edit, FrownIcon, Plus, Loader2, MessageSquare } from 'lucide-re
 import { usePOSStore } from '../store/pos-store';
 import { cn } from '@ury/ui';
 import { formatCurrency, parseFrappeError } from '@ury/core';
+import { pollWhileVisible } from '@ury/core/poll';
 import { CustomerSelect } from './CustomerSelect';
 import { PerformerSelect } from './PerformerSelect';
 import ProductDialog from './ProductDialog';
@@ -95,10 +96,10 @@ const OrderPanel = () => {
         .then((r) => !cancelled && setKotState(r.items))
         .catch(() => {});
     load();
-    const timer = setInterval(load, 15000);
+    const stopPolling = pollWhileVisible(load, 15000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopPolling();
     };
   }, [orderId, lastModifiedTime]);
 

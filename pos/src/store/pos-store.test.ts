@@ -89,6 +89,19 @@ describe('usePOSStore customer-priced menu', () => {
     });
   });
 
+  it('shares one menu request between concurrent callers and reuses it until the menu is cleared', async () => {
+    vi.mocked(getRestaurantMenu).mockResolvedValue([menuRow('Burger', 500)]);
+    const { fetchMenuItems } = usePOSStore.getState();
+
+    await Promise.all([fetchMenuItems(), fetchMenuItems()]);
+    await fetchMenuItems();
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(1);
+
+    usePOSStore.setState({ menuItems: [] });
+    await fetchMenuItems();
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(2);
+  });
+
   it('reloads the menu for the new customer and reprices cart lines', async () => {
     vi.mocked(getRestaurantMenu).mockResolvedValue([menuRow('Burger', 500), menuRow('Tea', 120)]);
     usePOSStore.setState({ activeOrders: [cartLine('Burger', 180), cartLine('Off-menu', 99)] });

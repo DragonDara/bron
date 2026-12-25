@@ -128,37 +128,17 @@ export const SelfOrderingProfilePage: React.FC = () => {
 
   const fetchLinkOptions = async () => {
     try {
-      const restaurantRecords = await dashboardService.getModuleRecords('URY Restaurant');
-      setRestaurants(
-        restaurantRecords.map((r: any) => ({
-          value: r.name,
-          label: r.name,
-        }))
+      const [restaurantOptions, branchOptions, posOptions, customerOptions] = await Promise.all(
+        ['URY Restaurant', 'Branch', 'POS Profile', 'Customer'].map(async (doctype) =>
+          (await dashboardService.getModuleRecords<{ name: string }>(doctype, undefined, true)).map(
+            ({ name }) => ({ value: name, label: name }),
+          ),
+        ),
       );
-
-      const branchRecords = await dashboardService.getModuleRecords('Branch');
-      setBranches(
-        branchRecords.map((b: any) => ({
-          value: b.name,
-          label: b.name,
-        }))
-      );
-
-      const posRecords = await dashboardService.getModuleRecords('POS Profile');
-      setPosProfiles(
-        posRecords.map((p: any) => ({
-          value: p.name,
-          label: p.name,
-        }))
-      );
-
-      const customerRecords = await dashboardService.getModuleRecords('Customer');
-      setCustomers(
-        customerRecords.map((c: any) => ({
-          value: c.name,
-          label: c.name,
-        }))
-      );
+      setRestaurants(restaurantOptions);
+      setBranches(branchOptions);
+      setPosProfiles(posOptions);
+      setCustomers(customerOptions);
     } catch (err) {
       console.error('Failed to fetch link options:', err);
     }
@@ -166,8 +146,12 @@ export const SelfOrderingProfilePage: React.FC = () => {
 
   useEffect(() => {
     fetchProfiles();
-    fetchLinkOptions();
   }, [activeBranchId]);
+
+  // The link options are not branch-scoped, so load them once.
+  useEffect(() => {
+    fetchLinkOptions();
+  }, []);
 
   const resetForm = () => {
     setFormData({

@@ -26,6 +26,7 @@ import { usePOSStore } from '../store/pos-store';
 import { useRootStore } from '../store/root-store';
 import { t } from '../i18n';
 import { derivePOSCapabilities } from '@ury/core';
+import { pollWhileVisible } from '@ury/core/poll';
 import {
   getActiveReservations,
   getBranchReservationSettings,
@@ -220,13 +221,7 @@ export default function Reservations() {
   useEffect(() => {
     if (!branch) return;
 
-    const intervalId = setInterval(() => {
-      fetchReservationsData(selectedDate);
-    }, RESERVATION_POLL_INTERVAL_MS);
-
-    return () => {
-      clearInterval(intervalId);
-    };
+    return pollWhileVisible(() => fetchReservationsData(selectedDate), RESERVATION_POLL_INTERVAL_MS);
   }, [fetchReservationsData, branch, selectedDate]);
 
   const handleOpenEdit = (res: TableReservation) => {

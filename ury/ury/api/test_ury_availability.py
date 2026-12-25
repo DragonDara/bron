@@ -20,7 +20,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from ury.ury.api.ury_availability import _resolve_plan_remaining, get_item_availability
+from ury.ury.api.ury_availability import (
+    _resolve_plan_remaining,
+    get_item_availability,
+    get_menu_availability,
+)
 
 MODULE = "ury.ury.api.ury_availability"
 
@@ -1118,3 +1122,40 @@ class TestGetItemAvailabilityBranchScopePermissionBoundary(FrappeTestCase):
                 branch=self.branch.name,
                 company=self.branch.company,
             )
+
+    def test_batch_rejects_user_with_no_branch_assignment(self):
+        if not self.branch:
+            self.skipTest("No Branch fixture available on this bench to test against")
+
+        frappe.set_user(self.NEGATIVE_USER)
+        with self.assertRaises(frappe.PermissionError):
+            get_menu_availability(
+                item_codes=["_Test Item Not Reached"],
+                branch=self.branch.name,
+                company=self.branch.company,
+            )
+
+
+class TestGetMenuAvailability(FrappeTestCase):
+
+    @patch(f"{MODULE}.frappe.log_error")
+    @patch(f"{MODULE}._compute_item_availability")
+    @patch(f"{MODULE}._verify_branch_scope")
+    def test_batch_verifies_scope_once_and_omits_failing_item(self, mock_scope, mock_compute, mock_log):
+        def compute(item_code, *_args):
+            if item_code == "ITEM-BROKEN":
+                raise ValueError("broken recipe")
+            return {"item_code": item_code}
+
+        mock_compute.side_effect = compute
+
+        result = get_menu_availability('["ITEM-A", "ITEM-BROKEN", "ITEM-A", "ITEM-B"]', "Branch A", "Company A")
+
+        self.assertEqual(sorted(result), ["ITEM-A", "ITEM-B"])
+        self.assertEqual(mock_compute.call_count, 3)
+        mock_scope.assert_called_once()
+        mock_log.assert_called_once()
+
+    def test_batch_rejects_oversized_request(self):
+        with self.assertRaises(frappe.ValidationError):
+            get_menu_availability([f"ITEM-{i}" for i in range(501)], "Branch A", "Company A")

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, formatCurrency } from '@ury/core';
+import { pollWhileVisible } from '@ury/core/poll';
 import { KpiStrip, type KpiItemProps, DatePicker, DataTable, type DataTableColumn, PageHeader } from '@ury/ui';
 import { useBranchContext } from '../../context/BranchContext';
 import { toApiDate } from '../../lib/reportDate';
@@ -66,7 +67,7 @@ interface ItemWiseSalesData {
   items: ItemRow[];
 }
 
-const REFRESH_INTERVAL_MS = 15000;
+const REFRESH_INTERVAL_MS = 60_000;
 
 const serviceColumns: DataTableColumn<ServiceRow>[] = [
   { key: 'order_type', header: __('Order Type') },
@@ -134,8 +135,7 @@ export function TodaysSales() {
   useEffect(() => {
     const isToday = date === toApiDate(new Date());
     if (!isToday) return;
-    const interval = setInterval(fetchData, REFRESH_INTERVAL_MS);
-    return () => clearInterval(interval);
+    return pollWhileVisible(fetchData, REFRESH_INTERVAL_MS);
   }, [date, fetchData]);
 
   const kpiItems: KpiItemProps[] = data

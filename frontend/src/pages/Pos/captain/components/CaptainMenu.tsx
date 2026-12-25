@@ -5,6 +5,7 @@ import { cn, Spinner, Button, Input } from '@ury/ui';
 import { db } from '@ury/core';
 import MenuCard from '../../components/MenuCard';
 import ProductDialog from '../../components/ProductDialog';
+import { useMenuAvailability } from '../../lib/use-menu-availability';
 
 interface CaptainMenuProps {
   /** From the per-table permission map (`get_table_order_context`). When
@@ -55,6 +56,9 @@ const CaptainMenu: React.FC<CaptainMenuProps> = ({ canAddItems }) => {
       return matchesCategory && matchesSearch;
     });
   }, [menuItems, selectedCategory, searchQuery]);
+
+  // All items, not the filtered ones, so typing in search never refetches.
+  const { availabilityMap } = useMenuAvailability(menuItems, posProfile?.branch, posProfile?.company);
 
   const disabled = !canAddItems || isOrderInteractionDisabled();
 
@@ -153,8 +157,7 @@ const CaptainMenu: React.FC<CaptainMenuProps> = ({ canAddItems }) => {
                 item={item.item}
                 onClick={() => handleTap(item)}
                 disabled={disabled}
-                branch={posProfile?.branch}
-                company={posProfile?.company}
+                availability={availabilityMap[item.item]}
               />
             ))}
           </div>
