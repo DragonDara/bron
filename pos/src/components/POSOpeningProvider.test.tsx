@@ -12,7 +12,16 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-const { mockCheckPOSOpening, mockValidatePOSClose, mockGetChecklist, mockPosProfile } = vi.hoisted(() => ({
+const {
+  mockCheckPOSOpening,
+  mockValidatePOSClose,
+  mockGetChecklist,
+  mockPosProfile,
+  mockLoadShiftMenu,
+  mockClearMenuCache,
+} = vi.hoisted(() => ({
+  mockLoadShiftMenu: vi.fn(),
+  mockClearMenuCache: vi.fn(),
   mockCheckPOSOpening: vi.fn(),
   mockValidatePOSClose: vi.fn(),
   mockGetChecklist: vi.fn(),
@@ -65,8 +74,11 @@ vi.mock("../store/pos-store", () => ({
     posProfile: mockPosProfile,
     showVoluntaryClosing: false,
     setShowVoluntaryClosing: vi.fn(),
+    loadShiftMenu: mockLoadShiftMenu,
   }),
 }));
+
+vi.mock("../lib/menu-cache", () => ({ clearMenuCache: mockClearMenuCache }));
 
 vi.mock("../store/root-store", () => ({
   useRootStore: () => ({
@@ -95,6 +107,23 @@ describe("POSOpeningProvider", () => {
     );
 
     expect(screen.getByText(/common.checking_pos_status/i)).toBeInTheDocument();
+  });
+
+  it("drops the stored menu when a shift is opened, then ties the menu to that shift", async () => {
+    mockCheckPOSOpening.mockResolvedValueOnce({ message: [] }).mockResolvedValueOnce({
+      message: [{ name: "OPEN-002", company: "Test", pos_profile: "POS-001", period_start_date: "2024-01-02" }],
+    });
+
+    render(
+      <POSOpeningProvider>
+        <div>Test Content</div>
+      </POSOpeningProvider>
+    );
+    fireEvent.click(await screen.findByText("Open"));
+
+    await waitFor(() => expect(mockLoadShiftMenu).toHaveBeenCalledWith("OPEN-002"));
+    expect(mockLoadShiftMenu).toHaveBeenCalledTimes(1);
+    expect(mockClearMenuCache).toHaveBeenCalledTimes(1);
   });
 
   it("renders children when no blocking state", async () => {
