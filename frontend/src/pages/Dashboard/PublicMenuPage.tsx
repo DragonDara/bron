@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Input, Spinner, showToast } from '@ury/ui';
 import { useBranchContext } from '../../context/BranchContext';
@@ -101,6 +101,17 @@ export function PublicMenuPage() {
     }
   };
 
+  // Publishing and unpublishing change the public URL shown above the list.
+  const refreshRestaurants = async () => {
+    const request = restaurantRequest.current;
+    try {
+      const results = await publicMenuService.listRestaurants(activeBranchId);
+      if (request === restaurantRequest.current) setRestaurants(results);
+    } catch {
+      // The status line stays as it was; the menu list reports its own errors.
+    }
+  };
+
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const title = newTitle.trim();
@@ -127,7 +138,7 @@ export function PublicMenuPage() {
     setPendingMenu(menu.name);
     try {
       await action();
-      await refreshMenus();
+      await Promise.all([refreshMenus(), refreshRestaurants()]);
       showToast.success(translate(successMessage));
       return true;
     } catch (error) {
@@ -300,6 +311,17 @@ export function PublicMenuPage() {
               })}
             </span>
           )}
+          {selectedRestaurantRecord.public_url && (
+            <a
+              href={selectedRestaurantRecord.public_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              <ExternalLink aria-hidden className="h-3.5 w-3.5" />
+              {translate('Open on site')}
+            </a>
+          )}
         </div>
       )}
 
@@ -466,7 +488,11 @@ export function PublicMenuPage() {
                           onClick={() =>
                             void runMenuAction(
                               menu,
-                              () => publicMenuService.publishMenu(menu.name),
+                              async () => {
+                                await publicMenuService.publishMenu(menu.name);
+                                // Publishing makes this the menu guests see.
+                                await publicMenuService.setActiveMenu(menu.name);
+                              },
                               'Public menu published.',
                             )
                           }

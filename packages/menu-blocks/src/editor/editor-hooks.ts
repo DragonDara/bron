@@ -1,28 +1,35 @@
-import { ROOT_NODE, useEditor } from '@craftjs/core'
-import { type ReactElement, useCallback } from 'react'
+import { ROOT_NODE, useEditor, type NodeTree } from '@craftjs/core'
+import { type ReactElement, useCallback, useEffect, useRef } from 'react'
 
 /**
  * Inserts a block after the selected block (or at the end of the page) and
  * selects it, mirroring where a guest expects the new section to appear.
  */
-export function useInsertBlock(): (element: ReactElement) => void {
+function useInsertTree(): (tree: NodeTree) => void {
   const { actions, query } = useEditor()
 
   return useCallback(
-    (element: ReactElement) => {
-      const tree = query.parseReactElement(element).toNodeTree()
+    (tree: NodeTree) => {
+      const newName = tree.nodes[tree.rootNodeId].data.name
       let parentId: string = ROOT_NODE
       let index: number | undefined
       const selectedId = query.getEvent('selected').first()
+      const nodes = query.getState().nodes
       const selectedNode =
-        selectedId && selectedId !== ROOT_NODE
-          ? query.getState().nodes[selectedId]
-          : undefined
+        selectedId && selectedId !== ROOT_NODE ? nodes[selectedId] : undefined
       const parent = selectedNode?.data.parent
-      if (selectedId && parent && query.getState().nodes[parent]) {
-        parentId = parent
-        index =
-          query.getState().nodes[parent].data.nodes.indexOf(selectedId) + 1
+      if (selectedId && selectedNode?.data.name === 'MenuSectionBlock' && newName === 'CategoryBlock') {
+        parentId = selectedId
+      } else if (selectedId && parent && nodes[parent]) {
+        // Sections are not nested, so a new one goes after the top-level block.
+        let anchor = selectedId
+        let target = parent
+        while (newName === 'MenuSectionBlock' && target !== ROOT_NODE) {
+          anchor = target
+          target = nodes[target]?.data.parent ?? ROOT_NODE
+        }
+        parentId = target
+        index = nodes[target].data.nodes.indexOf(anchor) + 1
       }
       actions.addNodeTree(tree, parentId, index)
       actions.selectNode(tree.rootNodeId)
@@ -36,6 +43,104 @@ export function useInsertBlock(): (element: ReactElement) => void {
     },
     [actions, query],
   )
+}
+
+export function useInsertBlock(): (element: ReactElement) => void {
+  const { query } = useEditor()
+  const insert = useInsertTree()
+
+  return useCallback(
+    (element: ReactElement) =>
+      insert(query.parseReactElement(element).toNodeTree()),
+    [insert, query],
+  )
+}
+
+/** Copies a block with everything inside it, such as a section's categories. */
+export function useDuplicateBlock(): (id: string) => void {
+  const { query } = useEditor()
+  const insert = useInsertTree()
+
+  return useCallback(
+    (sourceId: string) => {
+      const nodes: NodeTree['nodes'] = {}
+      const clone = (id: string, parent: string | null): string => {
+        const data = structuredClone(query.node(id).toSerializedNode())
+        const newId = Math.random().toString(36).slice(2, 12)
+        const children = data.nodes.map((child) => clone(child, newId))
+        nodes[newId] = query
+          .parseSerializedNode({
+            ...data,
+            parent: parent ?? data.parent,
+            nodes: children,
+          })
+          .toNode((node) => {
+            node.id = newId
+          })
+        return newId
+      }
+      const rootNodeId = clone(sourceId, null)
+      insert({ rootNodeId, nodes })
+    },
+    [insert, query],
+  )
+}
+
+export const THEME_PROPS = {
+  COLOR: [
+    'color',
+    'backgroundColor',
+    'accentColor',
+    'categoryColor',
+    'itemColor',
+    'priceColor',
+    'descriptionColor',
+  ],
+  FONT: [
+    'fontFamily',
+    'categoryFontFamily',
+    'itemFontFamily',
+    'priceFontFamily',
+    'descriptionFontFamily',
+  ],
+}
+
+/** Removes block overrides so blocks follow the selected theme again. */
+export function useClearThemeOverrides(): (type: 'FONT' | 'COLOR') => void {
+  const { actions, query } = useEditor()
+
+  return useCallback(
+    (type) => {
+      const props = THEME_PROPS[type]
+      for (const [id, node] of Object.entries(query.getState().nodes)) {
+        const current = node.data.props as Record<string, unknown>
+        if (!props.some((prop) => prop in current)) continue
+        actions.history.ignore().setProp(id, (next: Record<string, unknown>) => {
+          for (const prop of props) delete next[prop]
+        })
+      }
+    },
+    [actions, query],
+  )
+}
+
+/**
+ * Picking a theme restyles the whole menu, as in Biztro. This covers themes
+ * selected outside the picker, such as a newly saved custom theme.
+ */
+export function useThemeOverridesReset(
+  fontTheme: string | null,
+  colorTheme: string | null,
+): void {
+  const clear = useClearThemeOverrides()
+  const previous = useRef({ fontTheme, colorTheme })
+
+  useEffect(() => {
+    const changed = previous.current
+    previous.current = { fontTheme, colorTheme }
+    if (changed.fontTheme !== fontTheme) clear('FONT')
+    if (changed.colorTheme !== colorTheme) clear('COLOR')
+  }, [clear, colorTheme, fontTheme])
 }
 
 /** Collects which catalog courses/items are already referenced by blocks. */

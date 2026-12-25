@@ -1,17 +1,18 @@
-import { ROOT_NODE, useEditor, useNode } from '@craftjs/core'
-import { type FC, type ReactNode, useCallback } from 'react'
+import { ROOT_NODE, useEditor, useNode, type Node as CraftNode } from '@craftjs/core'
+import { type FC, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import { cn } from '@ury/ui'
 import {
-  MenuAutoSections,
+  MenuBackdrop,
   MenuBlockContent,
   menuContainerStyle,
 } from '../MenuRenderer'
-import { BLOCK_LABELS, isRecord, useEditorPayload } from './editor-context'
-import { usePlacedCatalog } from './editor-hooks'
+import { BlockToolbar } from './BlockToolbar'
+import { isRecord } from './editor-context'
 
 type CraftMetadata = {
   displayName: string
   props: Record<string, unknown>
+  rules?: { canMoveIn?: (nodes: CraftNode[]) => boolean }
 }
 type CraftBlock<P> = FC<P> & { craft: CraftMetadata }
 
@@ -54,13 +55,52 @@ function BlockFrame({ name, children }: { name: string; children: ReactNode }) {
           : enabled && hovered && 'outline-dashed outline-1 -outline-offset-1 outline-primary',
       )}
     >
-      {selected && (
-        <span className="pointer-events-none absolute left-2 top-0 z-10 -translate-y-1/2 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary-foreground">
-          {BLOCK_LABELS[name] ?? name}
-        </span>
-      )}
+      {selected && enabled && <BlockToolbar name={name} />}
       {children}
     </div>
+  )
+}
+
+/** Text of a selected heading or text block, edited directly on the canvas. */
+function InlineText({ text }: { text: string }) {
+  const { id, selected } = useNode((node) => ({ selected: node.events.selected }))
+  const { actions, enabled } = useEditor((state) => ({
+    enabled: state.options.enabled,
+  }))
+  const element = useRef<HTMLElement | null>(null)
+  const editable = selected && enabled
+
+  // Writing the text only when it differs keeps the caret while typing.
+  useEffect(() => {
+    if (element.current && element.current.textContent !== text) {
+      element.current.textContent = text
+    }
+  }, [text])
+
+  const setDraggable = (draggable: boolean) => {
+    const frame = element.current?.closest('[data-menu-block]')
+    frame?.setAttribute('draggable', String(draggable))
+  }
+
+  return (
+    // The DOM translator skips <code>, so it never rewrites the guest's text.
+    <code
+      ref={element}
+      translate="no"
+      className="block cursor-text whitespace-pre-wrap font-[inherit] outline-none"
+      contentEditable={editable ? 'plaintext-only' : false}
+      suppressContentEditableWarning
+      aria-label={editable ? 'Edit text on the menu' : undefined}
+      role={editable ? 'textbox' : undefined}
+      onFocus={() => setDraggable(false)}
+      onBlur={() => setDraggable(true)}
+      onInput={(event) => {
+        const value = event.currentTarget.textContent ?? ''
+        actions.history.throttle(500).setProp(id, (props: Record<string, unknown>) => {
+          props.text = value
+        })
+      }}
+    />
   )
 }
 
@@ -76,18 +116,23 @@ function LeafBlock({
   name,
   missing,
   empty,
+  editableText,
 }: {
   name: string
   missing?: ReactNode
   empty?: ReactNode
+  editableText?: boolean
 }) {
   const props = useBlockProps()
+  const { id } = useNode()
   return (
     <BlockFrame name={name}>
       <MenuBlockContent
         name={name}
         props={props}
+        nodeId={id}
         empty={empty ? <BlockPlaceholder>{empty}</BlockPlaceholder> : null}
+        renderText={editableText ? (text) => <InlineText text={text} /> : undefined}
       >
         {missing ? <BlockPlaceholder>{missing}</BlockPlaceholder> : null}
       </MenuBlockContent>
@@ -120,38 +165,13 @@ export const ContainerBlock = defineBlock(
         )}
         style={menuContainerStyle(props)}
       >
+        <MenuBackdrop props={props} />
         {children}
-        {isRoot && <EditorAutoSections />}
       </div>
     )
   },
   { displayName: 'ContainerBlock', props: {} },
 )
-
-/** Previews catalog sections the guest page appends automatically. */
-function EditorAutoSections() {
-  const payload = useEditorPayload()
-  const placed = usePlacedCatalog()
-  const courseNames = new Set(payload.catalog.courses.map((course) => course.name))
-  const hasAutoSections = payload.catalog.items.some(
-    (item) =>
-      !placed.items.has(item.item_code) &&
-      (!item.course ||
-        !courseNames.has(item.course) ||
-        !placed.courses.has(item.course)),
-  )
-  if (!hasAutoSections) return null
-
-  return (
-    <div className="grid gap-8 rounded-md border border-dashed border-border p-2">
-      <p className="text-center text-xs text-muted-foreground">
-        Not placed in the layout: guests see these categories automatically at
-        the end of the menu.
-      </p>
-      <MenuAutoSections />
-    </div>
-  )
-}
 
 export const HeaderBlock = defineBlock(
   function HeaderBlockView() {
@@ -213,16 +233,78 @@ export const NavigatorBlock = defineBlock(
   { displayName: 'NavigatorBlock', props: {} },
 )
 
+/** A named group of categories with a cover, shown as a card in navigation. */
+export const MenuSectionBlock = defineBlock(
+  function MenuSectionBlockView({
+    children,
+  }: {
+    children?: ReactNode
+    title?: string
+    coverImage?: string
+  }) {
+    const {
+      connectors: { connect, drag },
+      selected,
+      hovered,
+      empty,
+    } = useNode((node) => ({
+      selected: node.events.selected,
+      hovered: node.events.hovered,
+      empty: node.data.nodes.length === 0,
+    }))
+    const props = useBlockProps()
+    const { enabled } = useEditor((state) => ({ enabled: state.options.enabled }))
+    const ref = useCallback(
+      (element: HTMLDivElement | null) => {
+        if (element) connect(drag(element))
+      },
+      [connect, drag],
+    )
+    const title = typeof props.title === 'string' ? props.title : ''
+
+    return (
+      <div
+        ref={ref}
+        data-menu-block="MenuSectionBlock"
+        className={cn(
+          'menu-section relative min-h-16 rounded-md border border-dashed border-border pb-2 pt-1',
+          selected && 'outline outline-2 -outline-offset-2 outline-primary',
+          !selected && enabled && hovered && 'outline-dashed outline-1 outline-primary',
+        )}
+      >
+        {selected && enabled && <BlockToolbar name="MenuSectionBlock" />}
+        <p className="text-center text-xs font-semibold uppercase opacity-60">
+          {title || 'Menu section'}
+        </p>
+        {children}
+        {empty && <BlockPlaceholder>Drag categories into this section.</BlockPlaceholder>}
+      </div>
+    )
+  },
+  {
+    displayName: 'MenuSectionBlock',
+    props: { title: '', coverImage: '' },
+    rules: {
+      canMoveIn: (nodes: CraftNode[]) =>
+        nodes.every((node) =>
+          ['CategoryBlock', 'ItemBlock', 'HeadingElement', 'TextElement'].includes(
+            node.data.name,
+          ),
+        ),
+    },
+  },
+)
+
 export const HeadingElement = defineBlock(
   function HeadingElementView(_props: { text?: string }) {
-    return <LeafBlock name="HeadingElement" />
+    return <LeafBlock name="HeadingElement" editableText />
   },
   { displayName: 'HeadingElement', props: { text: 'Heading' } },
 )
 
 export const TextElement = defineBlock(
   function TextElementView(_props: { text?: string }) {
-    return <LeafBlock name="TextElement" />
+    return <LeafBlock name="TextElement" editableText />
   },
   { displayName: 'TextElement', props: { text: 'Text' } },
 )
@@ -234,6 +316,7 @@ export const MENU_BLOCK_RESOLVER = {
   FeaturedBlock,
   ItemBlock,
   NavigatorBlock,
+  MenuSectionBlock,
   HeadingElement,
   TextElement,
   Heading: HeadingElement,

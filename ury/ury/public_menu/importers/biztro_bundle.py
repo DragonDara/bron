@@ -31,6 +31,7 @@ from ury.ury.public_menu.importers.biztro_snapshot import (
 	convert_snapshot,
 )
 from ury.ury.public_menu.slug import validate_public_slug
+from ury.ury.public_menu.themes import theme_json_id
 
 LOCALES = {"ru", "kk", "en"}
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -155,7 +156,10 @@ class _BundleImporter:
 		self.item_by_biztro_id = {}
 		self.menu_rows = []
 		self.variant_links = {}
+		self.theme_names_by_id = {}
 
+	def _theme_name(self, value):
+		return self.theme_names_by_id.get(value, value)
 	def run(self):
 		self.restaurant = self._ensure_restaurant()
 		self._import_courses()
@@ -299,7 +303,11 @@ class _BundleImporter:
 		for variant in self.bundle["variants"]:
 			variants_by_item.setdefault(variant["menuItemId"], []).append(variant)
 
-		for item in self.bundle["items"]:
+		# Biztro lists the dishes of a category by name.
+		for item in sorted(
+			self.bundle["items"],
+			key=lambda row: (row["name"] or "").strip().casefold().replace("ё", "е"),
+		):
 			name = (item["name"] or "").strip()
 			if not name:
 				continue
@@ -457,6 +465,9 @@ class _BundleImporter:
 
 	def _import_themes(self):
 		for theme in self.bundle["themes"]:
+			for theme_id in (theme.get("id"), theme_json_id(theme["themeJSON"])):
+				if theme_id:
+					self.theme_names_by_id[theme_id] = theme["name"]
 			key = {
 				"restaurant": self.restaurant.name,
 				"theme_name": theme["name"],
@@ -489,12 +500,21 @@ class _BundleImporter:
 
 		for menu in self.bundle["menus"]:
 			background = self._menu_background_url(menu)
+			section_covers = self._section_cover_urls()
 			draft, draft_report = convert_snapshot(
-				menu.get("serialJson"), categories, items, background_image=background
+				menu.get("serialJson"),
+				categories,
+				items,
+				background_image=background,
+				section_covers=section_covers,
 			)
 			published, published_report = (
 				convert_snapshot(
-					menu["publishedJson"], categories, items, background_image=background
+					menu["publishedJson"],
+					categories,
+					items,
+					background_image=background,
+					section_covers=section_covers,
 				)
 				if menu.get("publishedJson")
 				else (None, {"pruned": [], "backgrounds_dropped": 0})
@@ -518,10 +538,10 @@ class _BundleImporter:
 			doc.serial_data = json.dumps(draft, ensure_ascii=False) if draft else None
 			doc.published_data = json.dumps(published, ensure_ascii=False) if published else None
 			doc.published_at = (menu.get("publishedAt") or "")[:19].replace("T", " ") or None
-			doc.font_theme = menu.get("fontTheme")
-			doc.color_theme = menu.get("colorTheme")
-			doc.published_font_theme = menu.get("publishedFontTheme")
-			doc.published_color_theme = menu.get("publishedColorTheme")
+			doc.font_theme = self._theme_name(menu.get("fontTheme"))
+			doc.color_theme = self._theme_name(menu.get("colorTheme"))
+			doc.published_font_theme = self._theme_name(menu.get("publishedFontTheme"))
+			doc.published_color_theme = self._theme_name(menu.get("publishedColorTheme"))
 			doc.save() if existing else doc.insert()
 			self._count("reused" if existing else "created", "URY Public Menu")
 			if menu["id"] == active_menu_id:
@@ -539,6 +559,22 @@ class _BundleImporter:
 		if not self.options.media_base_url:
 			return None
 		return f"{self.options.media_base_url}/{storage_key.lstrip('/')}"
+
+	def _section_cover_urls(self):
+		"""Frappe URLs of Biztro menu section covers, keyed by section id."""
+		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
+		covers = {}
+		for section in self.bundle.get("sections") or []:
+			asset = assets.get(section.get("coverImageAssetId"))
+			if not asset:
+				continue
+			if not self.options.fetch_images:
+				self.report["images"]["pending"] += 1
+				continue
+			file_url = self._store_image("URY Restaurant", self.restaurant.name, asset)
+			if file_url:
+				covers[section["id"]] = file_url
+		return covers
 
 	def _menu_background_url(self, menu):
 		"""Frappe URL of the menu's background image, downloading it when allowed."""

@@ -14,9 +14,19 @@ Neither entry point depends on Frappe, a router, or app-specific services.
 Draft saving, authorization, theme persistence, and publishing belong to the
 Bron management app and backend APIs.
 
+The editor is a port of the Biztro menu editor (`biztroKZ`,
+`src/components/menu-editor`). Biztro is the reference: changing a menu design
+in Bron must be as easy and as complete as it is there.
+
 Theme values are applied to the guest renderer through validated `--menu-*`
-CSS variables. The editor can manage restaurant-scoped themes, while published
-menus carry theme JSON snapshots so later edits do not bypass the publish step.
+CSS variables. Block color and font props override the theme, so choosing a
+theme in the editor clears those overrides. The editor can manage
+restaurant-scoped themes, while published menus carry theme JSON snapshots so
+later edits do not bypass the publish step.
+
+Theme and block fonts are loaded on demand from Google Fonts (`src/fonts.ts`);
+Inter is bundled by the apps. Page backgrounds are either a pattern from
+`src/backgrounds.ts` (stored by its Biztro file name) or an uploaded image URL.
 
 Guest localization lives in `src/i18n.ts` (typed `ru`/`kk`/`en` label
 dictionary, `t()`, locale resolution) and `src/localize.ts`
@@ -26,21 +36,44 @@ translations). `MenuRenderer` accepts an optional `locale`; without it (the
 editor canvas) source text and Russian labels are rendered. Malformed
 translation payloads are dropped at parse time instead of hiding the menu.
 
+With the `guest` prop the renderer adds the public page chrome: fixed language
+and search buttons that move onto a compact header (logo and name) once the
+full header scrolls away (`GuestTopbar`), a typo-tolerant search over the
+dishes on the menu (`search.ts`, `MenuSearch.tsx`), and a footer with the
+publication date from `layout.updated_at`. Dialogs become bottom sheets on
+phones.
+
 The renderer supports the blocks used by the current pilot, plus featured,
 standalone-item, navigator, heading, and text blocks. Unknown blocks render
-their children when possible. Any active course absent from a snapshot is
-appended from the live catalog, so stale layouts cannot hide current menu
-items. Nodes with Craft's `hidden: true` are skipped by the renderer; a hidden
-category or item block still counts as placed, so hiding it in the editor hides
-it from guests instead of re-appending it. Snapshot `resolvedName` values and
-version 2 node props are compatibility contracts shared by the editor and
-renderer.
+their children when possible. Guests see only what the layout places: a new
+catalog section appears after it is added in the editor, while new items in a
+placed section appear automatically. Nodes with Craft's `hidden: true` are
+skipped by the renderer. `menuItemCodes` returns the items a layout makes
+visible. Snapshot `resolvedName` values and version 2 node props are
+compatibility contracts shared by the editor and renderer.
 
 The editor reuses the renderer's building blocks (`MenuRenderProvider`,
-`MenuBlockContent`, `MenuImplicitHeader`, `MenuAutoSections`) so the canvas
-shows what guests see. The editor is a three-column workspace: catalog,
-draggable elements, and layers on the left; a mobile/desktop device frame with
-a floating toolbar (undo/redo, device switch, copy/paste block, lock) in the
-centre; themes and the selected block's settings on the right. The two-column
-item grid uses a container query on `.menu-content`, so the device frame and
-the guest page lay out by available width rather than viewport width.
+`MenuBlockContent`, `MenuBackdrop`) so the canvas shows what guests see. The
+editor is a three-column workspace: catalog, draggable elements, and layers on
+the left (layers can be renamed, stored in `custom.label`); a mobile/desktop
+device frame with a floating toolbar (undo/redo, device switch, copy/paste
+style, lock) in the centre; themes and the selected block's settings on the
+right. The selected block has its own toolbar (drag, move, duplicate,
+copy/paste style, select parent, remove), and heading and text blocks are
+edited directly on the canvas. Design presets (`editor/presets.ts`) combine a
+global font theme with a global color theme. The two-column item grid uses a
+container query on `.menu-content`, so the device frame and the guest page lay
+out by available width rather than viewport width.
+
+The management app translates the editor's English copy with its DOM
+translator, so new editor strings need an entry in
+`frontend/src/i18n/ru.json`.
+
+Below the `lg` breakpoint the side panels open one at a time as bottom sheets,
+and removing a block asks for confirmation. On wider screens the side panels
+can be resized or folded away (remembered in `localStorage`). With
+`tourStorageKey`, a first-run tour explains the editor; steps point at
+`data-tour` attributes. With `autoSaveDelay`, the editor saves unsaved changes
+after a quiet period. In the management app, Publish saves, publishes, and
+makes the menu the one guests see; Revert restores the draft from the published
+snapshot.

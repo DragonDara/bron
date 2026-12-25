@@ -11,6 +11,7 @@ export interface PublicMenuRestaurant {
   public_slug?: string;
   public_menu_enabled: number;
   active_public_menu?: string;
+  public_url?: string | null;
 }
 
 export interface PublicMenuProfile {
@@ -118,6 +119,7 @@ export interface PublicMenuRecord {
   modified?: string;
   is_active: boolean;
   has_layout?: boolean;
+  has_unpublished_changes?: boolean;
 }
 
 export interface PublicMenuEditorResponse {
@@ -125,6 +127,9 @@ export interface PublicMenuEditorResponse {
     name: string;
     title: string;
     status: 'Draft' | 'Published';
+    is_active?: boolean;
+    has_unpublished_changes?: boolean;
+    published_ago_seconds?: number | null;
     snapshot_version: number;
     font_theme: string | null;
     color_theme: string | null;
@@ -169,7 +174,40 @@ interface FrappeWindow extends Window {
   csrf_token?: string;
 }
 
-export async function uploadPublicMenuImage(file: File): Promise<string> {
+const BACKGROUND_MAX_SIDE = 1920;
+
+/** Downscales large photos so guests on mobile data are not sent the original. */
+export async function resizeImage(file: File, maxSide = BACKGROUND_MAX_SIDE): Promise<File> {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') {
+    return file;
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) return file;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.85),
+  );
+  return blob
+    ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
+    : file;
+}
+
+export async function uploadPublicMenuImage(
+  file: File,
+  attachTo?: { doctype: string; docname: string; fieldname: string },
+): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Choose an image file.');
   }
@@ -180,6 +218,11 @@ export async function uploadPublicMenuImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('file', file, file.name);
   formData.append('is_private', '0');
+  if (attachTo) {
+    formData.append('doctype', attachTo.doctype);
+    formData.append('docname', attachTo.docname);
+    formData.append('fieldname', attachTo.fieldname);
+  }
 
   const baseUrl = import.meta.env.VITE_FRAPPE_BASE_URL ?? '';
   const response = await fetch(`${baseUrl}/api/method/upload_file`, {
@@ -203,7 +246,45 @@ export async function uploadPublicMenuImage(file: File): Promise<string> {
   return fileUrl;
 }
 
+export interface PublicMenuItemRow {
+  item_code: string;
+  name: string;
+  description: string;
+  allergens: string;
+  course: string;
+  rate: number;
+  disabled: number;
+  special_dish: number;
+  variants: Array<{ item_code: string; name: string; rate: number }>;
+}
+
+export interface PublicMenuItemTable {
+  can_edit_menu: boolean;
+  can_edit_items: boolean;
+  courses: string[];
+  items: PublicMenuItemRow[];
+}
+
 export const publicMenuService = {
+  async listMenuItems(restaurant: string): Promise<PublicMenuItemTable> {
+    const result = await call.get<PublicMenuItemTable>(
+      'ury.ury.api.public_menu_catalog.list_public_menu_items',
+      { restaurant },
+    );
+    return unwrap<PublicMenuItemTable>(result);
+  },
+
+  async updateMenuItems(
+    restaurant: string,
+    changes: Array<Record<string, unknown>>,
+  ): Promise<PublicMenuItemTable> {
+    const result = await call.post<PublicMenuItemTable>(
+      'ury.ury.api.public_menu_catalog.update_public_menu_items',
+      { restaurant, changes: JSON.stringify(changes) },
+    );
+    return unwrap<PublicMenuItemTable>(result);
+  },
+
   async listRestaurants(branch: string): Promise<PublicMenuRestaurant[]> {
     const result = await call.get<PublicMenuRestaurant[]>(
       'ury.ury.api.public_menu_admin.list_manageable_restaurants',
@@ -414,11 +495,36 @@ export const publicMenuService = {
     return unwrap<PublicMenuRecord>(result);
   },
 
-  async setActiveMenu(name: string): Promise<{ name: string; active: boolean; enabled: boolean }> {
-    const result = await call.post<{ name: string; active: boolean; enabled: boolean }>(
-      'ury.ury.api.public_menu_admin.set_active_public_menu',
+  async setActiveMenu(
+    name: string,
+  ): Promise<{ name: string; active: boolean; enabled: boolean; public_url?: string | null }> {
+    const result = await call.post<{
+      name: string;
+      active: boolean;
+      enabled: boolean;
+      public_url?: string | null;
+    }>('ury.ury.api.public_menu_admin.set_active_public_menu', { name });
+    return unwrap<{
+      name: string;
+      active: boolean;
+      enabled: boolean;
+      public_url?: string | null;
+    }>(result);
+  },
+
+  async listBackgroundImages(restaurant: string): Promise<string[]> {
+    const result = await call.get<string[]>(
+      'ury.ury.api.public_menu_admin.list_public_menu_images',
+      { restaurant },
+    );
+    return unwrap<string[]>(result);
+  },
+
+  async revertDraft(name: string): Promise<PublicMenuRecord> {
+    const result = await call.post<PublicMenuRecord>(
+      'ury.ury.api.public_menu_admin.revert_public_menu_draft',
       { name },
     );
-    return unwrap<{ name: string; active: boolean; enabled: boolean }>(result);
+    return unwrap<PublicMenuRecord>(result);
   },
 };

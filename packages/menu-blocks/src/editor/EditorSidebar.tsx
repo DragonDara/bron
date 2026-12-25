@@ -1,8 +1,9 @@
-import { useEditor } from '@craftjs/core'
+import { Element, useEditor } from '@craftjs/core'
 import {
   CheckCircle2,
   GripVertical,
   Heading as HeadingIcon,
+  LayoutList,
   LayoutPanelTop,
   Navigation,
   Plus,
@@ -19,10 +20,12 @@ import {
   HeaderBlock,
   HeadingElement,
   ItemBlock,
+  MenuSectionBlock,
   NavigatorBlock,
   TextElement,
 } from './blocks'
 import { useInsertBlock, usePlacedCatalog } from './editor-hooks'
+import { PanelSection } from './PanelSection'
 
 /** Registers `element` as a Craft drag source when the editor is enabled. */
 function useCreateConnector<T extends HTMLElement>(
@@ -47,11 +50,11 @@ export function CatalogPanel({ payload }: { payload: PublicMenuPayload }) {
   }
 
   return (
-    <section aria-label="Categories and products" className="space-y-2">
-      <PanelHeading
-        title="Categories and products"
-        hint="Drag a category onto the menu or press +."
-      />
+    <PanelSection
+      id="categories"
+      title="Categories and products"
+      hint="Drag a category onto the menu or press +."
+    >
       {courses.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           Add menu sections and items before placing catalog blocks.
@@ -71,7 +74,7 @@ export function CatalogPanel({ payload }: { payload: PublicMenuPayload }) {
           ))}
         </ul>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
@@ -204,6 +207,7 @@ const ELEMENTS: Array<{
 }> = [
   { label: 'Header', icon: LayoutPanelTop, create: () => <HeaderBlock /> },
   { label: 'Navigation', icon: Navigation, create: () => <NavigatorBlock /> },
+  { label: 'Menu section', icon: LayoutList, create: () => <Element canvas is={MenuSectionBlock} /> },
   { label: 'Featured', icon: Star, create: () => <FeaturedBlock /> },
   { label: 'Heading', icon: HeadingIcon, create: () => <HeadingElement text="Heading" /> },
   { label: 'Text', icon: Type, create: () => <TextElement text="Text" /> },
@@ -211,14 +215,13 @@ const ELEMENTS: Array<{
 
 export function ElementsPanel() {
   return (
-    <section aria-label="Elements" className="space-y-2">
-      <PanelHeading title="Elements" hint="Drag onto the menu or click to add." />
+    <PanelSection id="elements" title="Elements" hint="Drag onto the menu or click to add.">
       <div className="grid grid-cols-2 gap-1.5">
         {ELEMENTS.map((entry) => (
           <ElementTile key={entry.label} {...entry} />
         ))}
       </div>
-    </section>
+    </PanelSection>
   )
 }
 
@@ -247,7 +250,7 @@ function ElementTile({
       type="button"
       variant="outline"
       size="sm"
-      className="h-auto justify-start gap-2 py-2"
+      className="h-auto min-w-0 justify-start gap-2 whitespace-normal py-2 text-left"
       disabled={!enabled}
       onClick={() => insert(create())}
     >
