@@ -132,6 +132,10 @@ def compile_bom_vector(item_code, qty, company):
 			frappe.ValidationError,
 		)
 
+	return _bom_vector(item_code, bom_name, qty, company, components_by_item, source)
+
+
+def _bom_vector(item_code, bom_name, qty, company, components_by_item, source):
 	components = [
 		{
 			"component_item": component_item,
@@ -499,6 +503,14 @@ def _bom_tree_has_independently_stocked_subassembly(bom_name, visited=None):
 	return False
 
 
+def _sum_explosion_rows(rows, qty):
+	components = {}
+	for row in rows:
+		entry = components.setdefault(row.item_code, {"qty": 0.0, "stock_uom": row.stock_uom})
+		entry["qty"] += (row.qty_consumed_per_unit or 0) * qty
+	return components
+
+
 def _explode_bom_components(bom_name, qty):
 	"""Return ({component_item: {"qty", "stock_uom"}}, source_label)."""
 	if not _bom_tree_has_independently_stocked_subassembly(bom_name):
@@ -509,11 +521,7 @@ def _explode_bom_components(bom_name, qty):
 		)
 
 		if explosion_rows:
-			components = {}
-			for row in explosion_rows:
-				entry = components.setdefault(row.item_code, {"qty": 0.0, "stock_uom": row.stock_uom})
-				entry["qty"] += (row.qty_consumed_per_unit or 0) * qty
-			return components, "bom_explosion_item"
+			return _sum_explosion_rows(explosion_rows, qty), "bom_explosion_item"
 
 	components = {}
 	_explode_bom_recursive(bom_name, qty, components, visited=set())
