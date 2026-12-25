@@ -135,6 +135,56 @@ def compile_bom_vector(item_code, qty, company):
 	return _bom_vector(item_code, bom_name, qty, company, components_by_item, source)
 
 
+def compile_bom_vectors(item_codes, qty, company):
+	"""Bulk `compile_bom_vector` for BOMs that ERPNext's flattened explosion fully describes.
+
+	Returns `{item_code: vector}`. Left out, for the caller to compile one by one
+	with `compile_bom_vector`: items without an active BOM, BOMs containing a
+	pre-produced sub-assembly (manual recursion), and BOMs without explosion rows.
+	"""
+	item_codes = list(dict.fromkeys(item_codes))
+	if not item_codes:
+		return {}
+
+	filters = {"item": ["in", item_codes], "is_active": 1, "docstatus": 1}
+	if company:
+		filters["company"] = company
+	# Same preference as `_resolve_active_bom`: the default BOM, then the latest one.
+	bom_by_item = {}
+	for row in frappe.get_all(
+		BOM_DOCTYPE, filters=filters, fields=["name", "item"], order_by="is_default desc, modified desc"
+	):
+		bom_by_item.setdefault(row.item, row.name)
+	if not bom_by_item:
+		return {}
+
+	manual_boms = _boms_with_independently_stocked_subassembly(bom_by_item.values())
+	rows_by_bom = {}
+	for row in frappe.get_all(
+		BOM_EXPLOSION_ITEM_DOCTYPE,
+		filters={
+			"parent": ["in", list(bom_by_item.values())],
+			"parenttype": BOM_DOCTYPE,
+			"docstatus": ("<", 2),
+		},
+		fields=["parent", "item_code", "qty_consumed_per_unit", "stock_uom"],
+	):
+		rows_by_bom.setdefault(row.parent, []).append(row)
+
+	return {
+		item_code: _bom_vector(
+			item_code,
+			bom_name,
+			qty,
+			company,
+			_sum_explosion_rows(rows_by_bom[bom_name], qty),
+			"bom_explosion_item",
+		)
+		for item_code, bom_name in bom_by_item.items()
+		if bom_name in rows_by_bom and bom_name not in manual_boms
+	}
+
+
 def _bom_vector(item_code, bom_name, qty, company, components_by_item, source):
 	components = [
 		{
@@ -501,6 +551,57 @@ def _bom_tree_has_independently_stocked_subassembly(bom_name, visited=None):
 			return True
 
 	return False
+
+
+def _boms_with_independently_stocked_subassembly(bom_names):
+	"""Bulk form of `_bom_tree_has_independently_stocked_subassembly`: the matching BOM names."""
+	bom_names = set(bom_names)
+	sub_lines = {}
+	pending = set(bom_names)
+	while pending:
+		sub_lines.update({bom_name: [] for bom_name in pending})
+		for line in frappe.get_all(
+			BOM_ITEM_DOCTYPE,
+			filters={
+				"parent": ["in", list(pending)],
+				"parenttype": BOM_DOCTYPE,
+				"docstatus": ("<", 2),
+				"bom_no": ["is", "set"],
+			},
+			fields=["parent", "item_code", "bom_no"],
+		):
+			sub_lines[line.parent].append(line)
+		pending = {line.bom_no for lines in sub_lines.values() for line in lines} - sub_lines.keys()
+
+	sub_items = {line.item_code for lines in sub_lines.values() for line in lines}
+	if not sub_items:
+		return set()
+	stocked_items = set(
+		frappe.get_all(
+			PRODUCTION_CONFIG_DOCTYPE,
+			filters={
+				"item": ["in", list(sub_items)],
+				"active": 1,
+				"production_policy": POLICY_PRE_PRODUCED,
+			},
+			pluck="item",
+		)
+	)
+
+	def reaches_stocked_item(bom_name):
+		stack, seen = [bom_name], set()
+		while stack:
+			current = stack.pop()
+			if current in seen:
+				continue
+			seen.add(current)
+			for line in sub_lines[current]:
+				if line.item_code in stocked_items:
+					return True
+				stack.append(line.bom_no)
+		return False
+
+	return {bom_name for bom_name in bom_names if reaches_stocked_item(bom_name)}
 
 
 def _sum_explosion_rows(rows, qty):
