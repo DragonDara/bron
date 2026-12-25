@@ -102,6 +102,26 @@ describe('PublicMenuPage', () => {
     });
   });
 
+  it('does not offer publishing for a menu without a saved layout', async () => {
+    service.listMenus.mockResolvedValue([
+      {
+        name: 'PUBLIC-MENU-1',
+        title: 'Lunch',
+        status: 'Draft',
+        is_active: false,
+        has_layout: false,
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Lunch')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  });
+
   it('creates a menu for the selected restaurant', async () => {
     render(
       <MemoryRouter>

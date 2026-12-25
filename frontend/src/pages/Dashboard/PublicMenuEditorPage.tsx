@@ -40,6 +40,7 @@ export function PublicMenuEditorPage() {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [hasSavedLayout, setHasSavedLayout] = useState(false);
   const [error, setError] = useState('');
   const [menus, setMenus] = useState<PublicMenuRecord[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
@@ -74,6 +75,7 @@ export function PublicMenuEditorPage() {
         setEditorData(result);
         setFontTheme(result.menu.font_theme);
         setColorTheme(result.menu.color_theme);
+        setHasSavedLayout(Object.keys(result.payload.layout.nodes ?? {}).length > 0);
         setIsDirty(false);
       })
       .catch((loadError: unknown) => {
@@ -166,6 +168,7 @@ export function PublicMenuEditorPage() {
             : current,
         );
         setIsDirty(false);
+        setHasSavedLayout(true);
         showToast.success(translate('Draft layout saved.'));
         return true;
       } catch (saveError) {
@@ -269,7 +272,7 @@ export function PublicMenuEditorPage() {
   };
 
   const publish = async () => {
-    if (isDirty) {
+    if (isDirty || !hasSavedLayout) {
       showToast.error(translate('Save the draft before publishing.'));
       return;
     }
@@ -393,7 +396,12 @@ export function PublicMenuEditorPage() {
         </Button>
         <Button
           size="sm"
-          disabled={isDirty || publishing || savingDraft}
+          disabled={isDirty || !hasSavedLayout || publishing || savingDraft}
+          title={
+            hasSavedLayout
+              ? undefined
+              : translate('Open the menu editor and save a layout before publishing.')
+          }
           onClick={() => void publish()}
         >
           {publishing ? translate('Publishing…') : translate('Publish')}
