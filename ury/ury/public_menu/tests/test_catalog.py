@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import frappe
 
-from ury.ury.public_menu.catalog import _public_description, build_menu_catalog
+from ury.ury.public_menu.catalog import build_menu_catalog, public_description
 
 MODULE = "ury.ury.public_menu.catalog"
 
@@ -12,7 +12,7 @@ class TestBuildMenuCatalog(unittest.TestCase):
 	def test_description_repeating_the_name_is_not_published(self):
 		item = frappe._dict(item_name="Tea", description="<div>Tea</div>")
 
-		self.assertIsNone(_public_description(item))
+		self.assertIsNone(public_description(item))
 
 	def test_returns_allowlisted_items_with_menu_priced_variants(self):
 		menu_rows = [

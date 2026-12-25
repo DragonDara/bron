@@ -81,7 +81,7 @@ def build_menu_catalog(menu_name):
 			{
 				"item_code": row.item,
 				"name": item.item_name,
-				"description": _public_description(item),
+				"description": public_description(item),
 				"image": item.image,
 				"allergens": item.get("custom_allergens"),
 				"ingredients": ingredients_by_item.get(row.item, []),
@@ -101,7 +101,7 @@ def build_menu_catalog(menu_name):
 	)
 
 
-def _public_description(item):
+def public_description(item):
 	"""ERPNext copies the name into an empty description; guests need not see it twice."""
 	if strip_html(item.description or "").strip() == (item.item_name or "").strip():
 		return None

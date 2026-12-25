@@ -246,7 +246,6 @@ export function ProductGridDialog({
                               aria-label={`${translate('Allergens')}: ${item.name}`}
                               value={value('allergens') as string}
                               disabled={itemLocked}
-                              placeholder="nut, gluten"
                               onChange={(event) =>
                                 edit(item.item_code, { allergens: event.target.value })
                               }

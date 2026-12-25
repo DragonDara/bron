@@ -64,6 +64,10 @@ class TestPublicMenuCatalog(FrappeTestCase):
 		frappe.set_user(self.original_user)
 
 	def test_administrator_edits_price_and_name_through_the_documents(self):
+		listed = public_menu_catalog.list_public_menu_items(self.restaurant.name)
+		# ERPNext copies the name into an empty description; the grid leaves it blank.
+		self.assertEqual(listed["items"][0]["description"], "")
+
 		result = public_menu_catalog.update_public_menu_items(
 			self.restaurant.name,
 			json.dumps([{"item_code": self.item.name, "name": "Tom yum", "rate": 1500}]),
