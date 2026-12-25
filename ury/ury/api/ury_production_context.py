@@ -35,6 +35,58 @@ def resolve_production_context(item, branch, company=None, department=None):
 	return _complete_context(rows[0], branch, company, frappe.db.get_value)
 
 
+def resolve_production_contexts(items, branch, company=None, department=None):
+	"""Bulk form of ``resolve_production_context``: ``{item: context or None}``.
+
+	An item whose configuration is stored in a different letter case is left out
+	of the result (the database ignores case); resolve it individually.
+	"""
+	items = list(dict.fromkeys(items))
+	if not items or not branch:
+		return {}
+
+	filters = {"item": ["in", items], "branch": branch, "active": 1}
+	if department:
+		filters["department"] = department
+
+	rows_by_item = {}
+	for row in frappe.get_all(DOCTYPE, fields=CONTEXT_FIELDS, filters=filters):
+		rows_by_item.setdefault(row.item, []).append(row)
+	rows = [row for item_rows in rows_by_item.values() for row in item_rows]
+
+	linked = {
+		"URY Production Unit": _linked_values(
+			"URY Production Unit", {row.production_unit for row in rows}, ["warehouse", "enabled"]
+		),
+		"URY Production Department": _linked_values(
+			"URY Production Department", {row.department for row in rows}, ["department_warehouse", "enabled"]
+		),
+		"Branch": {branch: {"company": frappe.db.get_value("Branch", branch, "company")}},
+	}
+
+	def get_value(doctype, name, fieldname):
+		return linked[doctype].get(name, {}).get(fieldname)
+
+	result = {}
+	known_spellings = {item.casefold() for item in rows_by_item}
+	for item in items:
+		item_rows = rows_by_item.get(item, [])
+		if not item_rows and item.casefold() in known_spellings:
+			continue
+		result[item] = (
+			_complete_context(item_rows[0], branch, company, get_value) if len(item_rows) == 1 else None
+		)
+	return result
+
+
+def _linked_values(doctype, names, fields):
+	names = [name for name in names if name]
+	if not names:
+		return {}
+	rows = frappe.get_all(doctype, filters={"name": ["in", names]}, fields=["name", *fields])
+	return {row.name: row for row in rows}
+
+
 def _complete_context(row, branch, company, get_value):
 	"""Derive warehouse, disabled flags and company; ``get_value(doctype, name, fieldname)`` reads links."""
 	row = frappe._dict(row)
