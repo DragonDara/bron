@@ -139,11 +139,14 @@ def get_allocatable_qty(item_code, warehouse, company):
 		as_dict=True,
 	)
 
-	bin_actual_qty = bin_row.actual_qty if bin_row else 0
-	bin_projected_qty = bin_row.projected_qty if bin_row else 0
-
 	reservation_qty = active_ury_reservation_qty(item_code, warehouse, company)
 
+	return _allocatable_result(item_code, warehouse, company, bin_row, reservation_qty)
+
+
+def _allocatable_result(item_code, warehouse, company, bin_row, reservation_qty):
+	bin_actual_qty = bin_row.actual_qty if bin_row else 0
+	bin_projected_qty = bin_row.projected_qty if bin_row else 0
 	allocatable_qty = (bin_projected_qty or 0) - (reservation_qty or 0)
 
 	return {
