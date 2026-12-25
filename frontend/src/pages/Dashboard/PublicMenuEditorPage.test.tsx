@@ -151,6 +151,24 @@ describe('PublicMenuEditorPage', () => {
     }
   });
 
+  it('does not offer to move the header, which stays first', async () => {
+    renderEditor();
+    await screen.findByRole('heading', { name: 'Menu layout' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle children' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Select\s*Header$/ }));
+
+    await screen.findByRole('toolbar', { name: 'Block actions' });
+    const moveDown = screen.getAllByRole('button', { name: 'Move down' });
+    // The header's layer row and canvas toolbar, plus the text block's layer row.
+    expect(moveDown.map((button) => (button as HTMLButtonElement).disabled)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it('keeps edits made during a save marked as unsaved', async () => {
     let finishSave: (value: unknown) => void = () => undefined;
     service.saveDraft.mockReturnValue(

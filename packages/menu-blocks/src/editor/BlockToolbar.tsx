@@ -99,13 +99,13 @@ export function BlockToolbar({ name }: { name: string }) {
           <ToolbarButton
             icon={ArrowUp}
             label="Move up"
-            disabled={index <= 0}
+            disabled={!moveable || index <= 0}
             onClick={() => move(-1)}
           />
           <ToolbarButton
             icon={ArrowDown}
             label="Move down"
-            disabled={index < 0 || index >= siblings - 1}
+            disabled={!moveable || index < 0 || index >= siblings - 1}
             onClick={() => move(1)}
           />
         </>

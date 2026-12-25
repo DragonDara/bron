@@ -68,11 +68,14 @@ function EditorLayer({ children }: { children?: ReactNode }) {
     index,
     siblingCount,
     childCount,
+    moveable,
   } = useEditor((state, query) => {
     const node = state.nodes[id]
     const parent = node?.data.parent ?? null
     const siblings = parent ? (state.nodes[parent]?.data.nodes ?? []) : []
     return {
+      // Craft throws when asked to move a block that cannot be dragged.
+      moveable: Boolean(node) && id !== ROOT_NODE && query.node(id).isDraggable(),
       enabled: state.options.enabled,
       hidden: node?.data.hidden === true,
       selected: query.getEvent('selected').contains(id),
@@ -207,7 +210,7 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index <= 0}
+              disabled={!enabled || !moveable || index <= 0}
               onClick={() => move(-1)}
             >
               <ChevronUp aria-hidden className="size-3.5" />
@@ -218,7 +221,7 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index < 0 || index >= siblingCount - 1}
+              disabled={!enabled || !moveable || index < 0 || index >= siblingCount - 1}
               onClick={() => move(1)}
             >
               <ChevronDown aria-hidden className="size-3.5" />
