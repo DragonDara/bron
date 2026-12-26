@@ -1,0 +1,193 @@
+import { ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { formatPrice } from './format'
+import { t, type MenuLocale } from './i18n'
+import {
+  formatTime,
+  localMoment,
+  OPENING_WEEKDAYS,
+  openingStatus,
+} from './opening-hours'
+import type { PublicMenuPayload } from './payload'
+
+type Restaurant = PublicMenuPayload['restaurant']
+
+function addressText(address: Restaurant['address']): string {
+  return [
+    address.address_line1,
+    address.address_line2,
+    address.city,
+    address.state,
+    address.country,
+    address.pincode,
+  ]
+    .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    .join(', ')
+}
+
+function activeServices(restaurant: Restaurant, locale: MenuLocale): string[] {
+  return [
+    restaurant.services?.dine_in ? t(locale, 'dineIn') : null,
+    restaurant.services?.takeout ? t(locale, 'takeout') : null,
+    restaurant.services?.delivery ? t(locale, 'delivery') : null,
+  ].filter((service): service is string => service !== null)
+}
+
+/** Open/closed pill; it opens the contacts, hours and services dialog. */
+export function RestaurantInfoButton({
+  restaurant,
+  locale,
+  onOpen,
+}: {
+  restaurant: Restaurant
+  locale: MenuLocale
+  onOpen?: (trigger: HTMLButtonElement) => void
+}) {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const hours = restaurant.opening_hours
+  const hasHours = OPENING_WEEKDAYS.some((day) => (hours?.days[day]?.length ?? 0) > 0)
+  if (
+    !hasHours &&
+    !restaurant.phone &&
+    !addressText(restaurant.address) &&
+    activeServices(restaurant, locale).length === 0
+  ) {
+    return null
+  }
+  const status = hours && hasHours ? openingStatus(hours, now, locale) : null
+  const label = status?.label ?? t(locale, 'hoursAndContacts')
+
+  return (
+    <button
+      type="button"
+      className="restaurant-info-button"
+      aria-haspopup="dialog"
+      aria-label={status ? `${t(locale, 'hoursAndContacts')}: ${label}` : label}
+      onClick={(event) => onOpen?.(event.currentTarget)}
+    >
+      {status && (
+        <span
+          aria-hidden
+          className={status.open ? 'restaurant-status-dot is-open' : 'restaurant-status-dot'}
+        />
+      )}
+      <span>{label}</span>
+      <ChevronRight aria-hidden size={14} />
+    </button>
+  )
+}
+
+export function RestaurantInfoDialog({
+  restaurant,
+  locale,
+  onClose,
+}: {
+  restaurant: Restaurant
+  locale: MenuLocale
+  onClose: () => void
+}) {
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const address = addressText(restaurant.address)
+  const phoneHref = restaurant.phone?.replace(/[^\d+*#;]/g, '')
+  const services = activeServices(restaurant, locale)
+  const hours = restaurant.opening_hours
+  const days = hours
+    ? OPENING_WEEKDAYS.filter((day) => (hours.days[day]?.length ?? 0) > 0)
+    : []
+  const today = hours ? localMoment(new Date(), hours.timezone).day : null
+
+  useEffect(() => {
+    closeButton.current?.focus()
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  return (
+    <div
+      className="menu-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="menu-item-dialog restaurant-information"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="menu-info-dialog-title"
+      >
+        <button
+          ref={closeButton}
+          className="menu-dialog-close"
+          type="button"
+          aria-label={t(locale, 'closeDetails')}
+          onClick={onClose}
+        >
+          ×
+        </button>
+        <h2 id="menu-info-dialog-title">{restaurant.name}</h2>
+        {(address || restaurant.phone) && (
+          <address className="restaurant-contact">
+            {address && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {address}
+              </a>
+            )}
+            {restaurant.phone && phoneHref && (
+              <a href={`tel:${phoneHref}`}>{restaurant.phone}</a>
+            )}
+          </address>
+        )}
+        {hours && days.length > 0 && (
+          <section aria-label={t(locale, 'openingHours')}>
+            <h3>{t(locale, 'openingHours')}</h3>
+            <ul className="restaurant-opening-hours">
+              {days.map((day) => (
+                <li key={day} aria-current={day === today ? 'date' : undefined}>
+                  <span>{t(locale, day)}</span>
+                  <span>
+                    {hours.days[day]
+                      .map(
+                        ({ service, opens, closes }) =>
+                          `${service ? `${service}: ` : ''}${formatTime(opens)}–${formatTime(closes)}`,
+                      )
+                      .join(', ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {services.length > 0 && (
+          <section aria-label={t(locale, 'services')}>
+            <h3>{t(locale, 'services')}</h3>
+            <ul className="restaurant-services">
+              {services.map((service) => (
+                <li key={service}>{service}</li>
+              ))}
+            </ul>
+            {restaurant.services?.delivery && restaurant.delivery_fee !== undefined && (
+              <p>
+                {t(locale, 'deliveryFee', {
+                  value: formatPrice(restaurant.delivery_fee, restaurant.currency, locale),
+                })}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}

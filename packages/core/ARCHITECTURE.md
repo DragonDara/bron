@@ -52,6 +52,15 @@ Dev setup: set `VITE_FRAPPE_BASE_URL` in the app's `.env.local` to point at the 
 - `logout()` → ends the Frappe session.
 
 All three swallow errors (log + safe fallback) — callers branch on the return value, not try/catch.
+Concurrent calls to `getLoggedUser()` / `getUserRoles(email)` share one request; nothing is cached after it settles.
+
+### Availability (`availability.ts`, import `@ury/core/availability`)
+`createAvailabilityLoader(() => call, ttlMs)` backs each app's `getItemAvailability`. Lookups made in the same tick are sent as one `get_menu_availability` request (a single item uses `get_item_availability`), concurrent lookups share a request, and `skipCache` never reuses a request already sent. Built on `batchedLoader.ts`.
+
+Menu screens own one load, one realtime subscription and one fallback poll for the whole list; do not fetch or poll per card.
+
+### Polling (`pollWhileVisible.ts`, import `@ury/core/poll`)
+`pollWhileVisible(task, intervalMs)` is `setInterval` that pauses in hidden tabs and never overlaps a pending run. Use it for periodic backend requests. Both helpers are subpath exports so tests that mock `@ury/core` keep the real implementation.
 
 ### Role permissions (`frappe/roles.ts`)
 - `isUserRestrictedFromTableOrders(user, posProfile)` — true if the user holds any role in the profile's `role_restricted_for_table_order` table.

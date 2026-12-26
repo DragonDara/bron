@@ -1,7 +1,7 @@
 """Build the live, allowlisted public catalog from a restaurant's active menu."""
 
 import frappe
-from frappe.utils import flt
+from frappe.utils import flt, strip_html
 
 from ury.ury.public_menu.ingredients import resolve_item_ingredients
 
@@ -81,7 +81,7 @@ def build_menu_catalog(menu_name):
 			{
 				"item_code": row.item,
 				"name": item.item_name,
-				"description": item.description,
+				"description": public_description(item),
 				"image": item.image,
 				"allergens": item.get("custom_allergens"),
 				"ingredients": ingredients_by_item.get(row.item, []),
@@ -99,6 +99,13 @@ def build_menu_catalog(menu_name):
 		course_names,
 		ingredient_item_codes,
 	)
+
+
+def public_description(item):
+	"""ERPNext copies the name into an empty description; guests need not see it twice."""
+	if strip_html(item.description or "").strip() == (item.item_name or "").strip():
+		return None
+	return item.description
 
 
 def _get_courses(course_names):

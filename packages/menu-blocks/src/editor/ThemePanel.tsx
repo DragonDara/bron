@@ -1,20 +1,28 @@
-import { Palette, Type } from 'lucide-react'
+import { ROOT_NODE, useEditor } from '@craftjs/core'
+import { ChevronDown, ChevronUp, Palette, Sparkles, Type } from 'lucide-react'
 import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
   useState,
 } from 'react'
-import { Button, Input, Select } from '@ury/ui'
-import { PanelHeading } from './EditorSidebar'
+import { Button, Input, cn } from '@ury/ui'
+import { menuPhoto } from '../backgrounds'
+import { useMenuFonts } from '../fonts'
+import type { PublicMenuPayload } from '../payload'
 import { toHexColor } from './BlockSettingsPanel'
+import { PanelSection } from './PanelSection'
+import { useClearThemeOverrides } from './editor-hooks'
 import type {
   MenuEditorProps,
   PublicMenuEditorTheme,
   PublicMenuEditorThemeInput,
 } from './MenuEditor'
+import { applyColors, extractImageColors, invertPalette } from './palette'
+import { MENU_DESIGN_PRESETS, MENU_PHOTO_PRESETS } from './presets'
 
 type ThemeType = PublicMenuEditorTheme['type']
+type Preset = { name: string; font: string; color: string; background?: string }
 
 const FONT_FIELDS = [
   { key: 'fontDisplay', label: 'Heading font' },
@@ -48,6 +56,7 @@ type ThemeForm = {
 }
 
 export function ThemePanel({
+  payload,
   themes,
   fontTheme,
   colorTheme,
@@ -55,6 +64,7 @@ export function ThemePanel({
   onSaveTheme,
   onDeleteTheme,
 }: {
+  payload: PublicMenuPayload
   themes: PublicMenuEditorTheme[]
   fontTheme: string | null
   colorTheme: string | null
@@ -64,16 +74,31 @@ export function ThemePanel({
 }) {
   const [form, setForm] = useState<ThemeForm | null>(null)
   const [busy, setBusy] = useState(false)
+  const { actions, enabled, background } = useEditor((state) => {
+    const value = state.nodes[ROOT_NODE]?.data.props.backgroundImage as unknown
+    return {
+      enabled: state.options.enabled,
+      background: typeof value === 'string' && value ? value : 'none',
+    }
+  })
+  const clearOverrides = useClearThemeOverrides()
 
-  const selectedOf = (type: ThemeType) =>
-    themes.find(
-      (theme) =>
-        theme.type === type &&
-        theme.name === (type === 'FONT' ? fontTheme : colorTheme),
-    )
+  const selectTheme = (type: ThemeType, name: string | null) => {
+    clearOverrides(type)
+    onChange(type, name)
+  }
+
+  const applyPreset = (preset: Preset) => {
+    selectTheme('FONT', preset.font)
+    selectTheme('COLOR', preset.color)
+    actions.history.ignore().setProp(ROOT_NODE, (props: Record<string, unknown>) => {
+      props.backgroundImage = preset.background ?? 'none'
+    })
+  }
 
   const openForm = (type: ThemeType, theme?: PublicMenuEditorTheme) => {
-    const base = theme ?? selectedOf(type)
+    const base =
+      theme ?? findTheme(themes, type, type === 'FONT' ? fontTheme : colorTheme)
     const value = {
       ...DEFAULT_THEME_VALUES[type],
       ...asStringRecord(base?.value),
@@ -112,52 +137,47 @@ export function ThemePanel({
     }
   }
 
-  const selectedColors = asStringRecord(selectedOf('COLOR')?.value)
+  const sectionProps = {
+    themes,
+    busy,
+    onDelete: onDeleteTheme
+      ? (theme: PublicMenuEditorTheme) => void deleteTheme(theme)
+      : undefined,
+  }
 
   return (
-    <section aria-label="Themes" className="space-y-4">
-      <PanelHeading title="Themes" />
-      <ThemeTypeSection
-        type="FONT"
-        title="Typography"
-        icon={<Type aria-hidden className="size-3.5" />}
-        themes={themes}
-        selected={fontTheme}
-        onSelect={(value) => onChange('FONT', value)}
-        onCustomize={onSaveTheme ? () => openForm('FONT') : undefined}
-        customizeLabel="New font theme"
-        onEdit={(theme) => openForm('FONT', theme)}
-        onDelete={onDeleteTheme ? (theme) => void deleteTheme(theme) : undefined}
-        busy={busy}
-      />
-      <ThemeTypeSection
-        type="COLOR"
-        title="Colors"
-        icon={<Palette aria-hidden className="size-3.5" />}
-        themes={themes}
-        selected={colorTheme}
-        onSelect={(value) => onChange('COLOR', value)}
-        onCustomize={onSaveTheme ? () => openForm('COLOR') : undefined}
-        customizeLabel="Customize colors"
-        onEdit={(theme) => openForm('COLOR', theme)}
-        onDelete={onDeleteTheme ? (theme) => void deleteTheme(theme) : undefined}
-        busy={busy}
-      >
-        {Object.keys(selectedColors).length > 0 && (
-          <div className="flex gap-1" aria-hidden>
-            {COLOR_FIELDS.map(({ key }) => {
-              const color = toHexColor(selectedColors[key])
-              return color ? (
-                <span
-                  key={key}
-                  className="size-5 rounded-full border border-border"
-                  style={{ backgroundColor: color }}
-                />
-              ) : null
-            })}
-          </div>
-        )}
-      </ThemeTypeSection>
+    <PanelSection id="themes" title="Themes">
+      <fieldset disabled={!enabled} className="space-y-3 disabled:opacity-60">
+        <PresetPicker
+          themes={themes}
+          fontTheme={fontTheme}
+          colorTheme={colorTheme}
+          background={background}
+          onApply={applyPreset}
+        />
+        <ThemeTypeSection
+          {...sectionProps}
+          type="FONT"
+          title="Typography"
+          icon={<Type aria-hidden className="size-3.5" />}
+          selected={fontTheme}
+          onSelect={(value) => selectTheme('FONT', value)}
+          onCustomize={onSaveTheme ? () => openForm('FONT') : undefined}
+          customizeLabel="New font theme"
+          onEdit={(theme) => openForm('FONT', theme)}
+        />
+        <ThemeTypeSection
+          {...sectionProps}
+          type="COLOR"
+          title="Colors"
+          icon={<Palette aria-hidden className="size-3.5" />}
+          selected={colorTheme}
+          onSelect={(value) => selectTheme('COLOR', value)}
+          onCustomize={onSaveTheme ? () => openForm('COLOR') : undefined}
+          customizeLabel="Customize colors"
+          onEdit={(theme) => openForm('COLOR', theme)}
+        />
+      </fieldset>
 
       {form && onSaveTheme && (
         <div
@@ -181,29 +201,21 @@ export function ThemePanel({
               }
             />
           </label>
-          {form.type === 'FONT'
-            ? FONT_FIELDS.map(({ key, label }) => (
-                <label key={key} className="block space-y-1 text-sm">
-                  <span className="text-xs font-medium text-muted-foreground">{label}</span>
-                  <Input
-                    size="sm"
-                    value={form.value[key] ?? ''}
-                    onChange={(event) => setFormValue(setForm, key, event.target.value)}
-                  />
-                </label>
-              ))
-            : COLOR_FIELDS.map(({ key, label }) => (
-                <label key={key} className="flex items-center gap-2 text-sm">
-                  <Input
-                    type="color"
-                    size="sm"
-                    className="h-8 w-10 shrink-0 cursor-pointer p-0.5"
-                    value={toHexColor(form.value[key]) ?? '#000000'}
-                    onChange={(event) => setFormValue(setForm, key, event.target.value)}
-                  />
-                  <span className="text-xs">{label}</span>
-                </label>
-              ))}
+          {form.type === 'FONT' ? (
+            FONT_FIELDS.map(({ key, label }) => (
+              <label key={key} className="block space-y-1 text-sm">
+                <span className="text-xs font-medium text-muted-foreground">{label}</span>
+                <Input
+                  size="sm"
+                  value={form.value[key] ?? ''}
+                  onChange={(event) => setFormValue(setForm, key, event.target.value)}
+                />
+              </label>
+            ))
+          ) : (
+            <ColorFields payload={payload} form={form} setForm={setForm} />
+          )}
+          <ThemePreview form={form} payload={payload} />
           <div className="flex gap-2 pt-1">
             <Button
               type="button"
@@ -225,7 +237,175 @@ export function ThemePanel({
           </div>
         </div>
       )}
-    </section>
+    </PanelSection>
+  )
+}
+
+function Disclosure({
+  label,
+  value,
+  icon,
+  children,
+}: {
+  label: string
+  value: string
+  icon: ReactNode
+  children: (close: () => void) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const Chevron = open ? ChevronUp : ChevronDown
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${label}: ${value}`}
+        className="flex w-full items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 text-left text-sm hover:bg-muted"
+        onClick={() => setOpen((current) => !current)}
+      >
+        {icon}
+        <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+        <span className="min-w-0 flex-1 truncate">{value}</span>
+        <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      {open && children(() => setOpen(false))}
+    </div>
+  )
+}
+
+function PresetPicker({
+  themes,
+  fontTheme,
+  colorTheme,
+  background,
+  onApply,
+}: {
+  themes: PublicMenuEditorTheme[]
+  fontTheme: string | null
+  colorTheme: string | null
+  background: string
+  onApply: (preset: Preset) => void
+}) {
+  const [photos, setPhotos] = useState(false)
+  const available = (list: Preset[]) =>
+    list.flatMap((preset) => {
+      const font = findTheme(themes, 'FONT', preset.font)
+      const color = findTheme(themes, 'COLOR', preset.color)
+      return font && color
+        ? [{ preset, font: asStringRecord(font.value), color: asStringRecord(color.value) }]
+        : []
+    })
+  const colorPresets = available(MENU_DESIGN_PRESETS)
+  const photoPresets = available(MENU_PHOTO_PRESETS)
+  if (colorPresets.length + photoPresets.length === 0) return null
+  const active = [...colorPresets, ...photoPresets].find(
+    ({ preset }) =>
+      preset.font === fontTheme &&
+      preset.color === colorTheme &&
+      (preset.background ?? 'none') === background,
+  )
+
+  return (
+    <Disclosure
+      label="Preset"
+      value={active?.preset.name ?? 'Choose'}
+      icon={<Sparkles aria-hidden className="size-3.5 text-muted-foreground" />}
+    >
+      {() => (
+        <div className="space-y-1.5">
+          <div role="tablist" aria-label="Preset type" className="grid grid-cols-2 gap-1">
+            {[false, true].map((withPhotos) => (
+              <button
+                key={String(withPhotos)}
+                type="button"
+                role="tab"
+                aria-selected={photos === withPhotos}
+                className={cn(
+                  'rounded-md border px-2 py-1 text-xs',
+                  photos === withPhotos ? 'border-primary bg-muted font-medium' : 'border-border',
+                )}
+                onClick={() => setPhotos(withPhotos)}
+              >
+                {withPhotos ? 'With photo' : 'Colors only'}
+              </button>
+            ))}
+          </div>
+          <PresetGrid
+            key={String(photos)}
+            presets={photos ? photoPresets : colorPresets}
+            activeName={active?.preset.name}
+            onApply={onApply}
+          />
+        </div>
+      )}
+    </Disclosure>
+  )
+}
+
+function PresetGrid({
+  presets,
+  activeName,
+  onApply,
+}: {
+  presets: Array<{
+    preset: Preset
+    font: Record<string, string>
+    color: Record<string, string>
+  }>
+  activeName: string | undefined
+  onApply: (preset: Preset) => void
+}) {
+  useMenuFonts(presets.map(({ preset, font }) => font.fontDisplay ?? preset.font))
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Design presets"
+      className="grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5"
+    >
+      {presets.map(({ preset, font, color }) => {
+        const photo = menuPhoto(preset.background)
+        return (
+          <button
+            key={preset.name}
+            type="button"
+            role="radio"
+            aria-checked={activeName === preset.name}
+            className={cn(
+              'relative overflow-hidden rounded-md border p-2 text-left',
+              activeName === preset.name
+                ? 'border-primary ring-1 ring-primary'
+                : 'border-border',
+              photo && 'h-20',
+            )}
+            style={{
+              backgroundColor: toHexColor(color.surfaceColor),
+              color: toHexColor(color.textColor),
+            }}
+            onClick={() => onApply(preset)}
+          >
+            {photo && (
+              <img
+                src={photo.thumbnail}
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 size-full object-cover opacity-50"
+              />
+            )}
+            <span
+              className="relative block truncate text-sm font-bold"
+              style={{ fontFamily: `"${font.fontDisplay}"` }}
+            >
+              {preset.name}
+            </span>
+            <span className="relative">
+              <Swatches value={color} />
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -241,7 +421,6 @@ function ThemeTypeSection({
   onEdit,
   onDelete,
   busy,
-  children,
 }: {
   type: ThemeType
   title: string
@@ -254,32 +433,28 @@ function ThemeTypeSection({
   onEdit: (theme: PublicMenuEditorTheme) => void
   onDelete?: (theme: PublicMenuEditorTheme) => void
   busy: boolean
-  children?: ReactNode
 }) {
   const ofType = themes.filter((theme) => theme.type === type)
   const editable = ofType.filter((theme) => theme.editable)
+  const current = findTheme(themes, type, selected)
 
   return (
     <div className="space-y-2">
-      <label className="block space-y-1 text-sm">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          {icon}
-          {title}
-        </span>
-        <Select
-          size="sm"
-          value={selected ?? ''}
-          onChange={(event) => onSelect(event.target.value || null)}
-        >
-          <option value="">Default</option>
-          {ofType.map((theme) => (
-            <option key={theme.name} value={theme.name}>
-              {theme.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      {children}
+      <Disclosure label={title} value={selected ?? 'Default'} icon={icon}>
+        {(close) => (
+          <ThemeList
+            type={type}
+            label={title}
+            themes={ofType}
+            selected={selected}
+            onSelect={(value) => {
+              onSelect(value)
+              close()
+            }}
+          />
+        )}
+      </Disclosure>
+      {type === 'COLOR' && current && <Swatches value={asStringRecord(current.value)} />}
       {onCustomize && (
         <Button type="button" size="xs" variant="outline" onClick={onCustomize}>
           {customizeLabel}
@@ -292,14 +467,11 @@ function ThemeTypeSection({
               key={theme.id}
               className="flex items-center justify-between gap-2 text-xs"
             >
-              <span className="truncate">{theme.name}</span>
+              <span className="truncate" translate="no">
+                {theme.name}
+              </span>
               <span className="flex shrink-0 gap-1">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => onEdit(theme)}
-                >
+                <Button type="button" size="xs" variant="ghost" onClick={() => onEdit(theme)}>
                   Edit
                 </Button>
                 {onDelete && (
@@ -320,6 +492,246 @@ function ThemeTypeSection({
       )}
     </div>
   )
+}
+
+function ThemeList({
+  type,
+  label,
+  themes,
+  selected,
+  onSelect,
+}: {
+  type: ThemeType
+  label: string
+  themes: PublicMenuEditorTheme[]
+  selected: string | null
+  onSelect: (value: string | null) => void
+}) {
+  const values = themes.map((theme) => asStringRecord(theme.value))
+  useMenuFonts(
+    type === 'FONT'
+      ? values.flatMap((value) => [value.fontDisplay, value.fontText]).filter(Boolean)
+      : [],
+  )
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border bg-background p-1"
+    >
+      <ThemeOption checked={selected === null} onClick={() => onSelect(null)}>
+        Default
+      </ThemeOption>
+      {themes.map((theme, index) => {
+        const value = values[index]
+        return (
+          <ThemeOption
+            key={theme.name}
+            checked={selected === theme.name}
+            onClick={() => onSelect(theme.name)}
+          >
+            <span className="block" translate="no">
+              {theme.name}
+            </span>
+            {type === 'FONT' ? (
+              <span className="block truncate text-xs text-muted-foreground" translate="no">
+                <span style={{ fontFamily: `"${value.fontDisplay}"` }}>
+                  {value.fontDisplay}
+                </span>
+                {' · '}
+                <span style={{ fontFamily: `"${value.fontText}"` }}>{value.fontText}</span>
+              </span>
+            ) : (
+              <Swatches value={value} />
+            )}
+          </ThemeOption>
+        )
+      })}
+    </div>
+  )
+}
+
+function ThemeOption({
+  checked,
+  onClick,
+  children,
+}: {
+  checked: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      className={cn(
+        'block w-full rounded px-2 py-1 text-left text-sm hover:bg-muted',
+        checked && 'bg-muted font-medium',
+      )}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Swatches({ value }: { value: Record<string, string> }) {
+  return (
+    <span className="mt-1 flex gap-1" aria-hidden>
+      {COLOR_FIELDS.map(({ key }) => {
+        const color = toHexColor(value[key])
+        return color ? (
+          <span
+            key={key}
+            className="size-4 rounded-full border border-border"
+            style={{ backgroundColor: color }}
+          />
+        ) : null
+      })}
+    </span>
+  )
+}
+
+function ColorFields({
+  payload,
+  form,
+  setForm,
+}: {
+  payload: PublicMenuPayload
+  form: ThemeForm
+  setForm: Dispatch<SetStateAction<ThemeForm | null>>
+}) {
+  const [extracting, setExtracting] = useState(false)
+  const [error, setError] = useState('')
+  const logo = payload.restaurant.logo
+
+  const fromLogo = async () => {
+    if (!logo) return
+    setExtracting(true)
+    setError('')
+    try {
+      const colors = await extractImageColors(logo)
+      setForm((current) =>
+        current ? { ...current, value: applyColors(current.value, colors) } : current,
+      )
+    } catch {
+      setError('Could not read colors from the logo.')
+    } finally {
+      setExtracting(false)
+    }
+  }
+
+  return (
+    <>
+      {COLOR_FIELDS.map(({ key, label }) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <Input
+            type="color"
+            size="sm"
+            className="h-8 w-10 shrink-0 cursor-pointer p-0.5"
+            value={toHexColor(form.value[key]) ?? '#000000'}
+            onChange={(event) => setFormValue(setForm, key, event.target.value)}
+          />
+          <span className="text-xs">{label}</span>
+        </label>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {logo && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={extracting}
+            onClick={() => void fromLogo()}
+          >
+            Colors from logo
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() =>
+            setForm((current) =>
+              current ? { ...current, value: invertPalette(current.value) } : current,
+            )
+          }
+        >
+          Invert
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
+function ThemePreview({
+  form,
+  payload,
+}: {
+  form: ThemeForm
+  payload: PublicMenuPayload
+}) {
+  const value = form.value
+  useMenuFonts(
+    form.type === 'FONT'
+      ? [value.fontDisplay, value.fontText].filter((font) => (font ?? '').length > 2)
+      : [],
+  )
+  const item = payload.catalog.items[0]
+  const course = payload.catalog.courses.find((entry) => entry.name === item?.course)
+  const color = (key: string) =>
+    form.type === 'COLOR' ? toHexColor(value[key]) : undefined
+  const font = (key: string) =>
+    form.type === 'FONT' && value[key] ? `"${value[key]}"` : undefined
+
+  return (
+    <div
+      role="img"
+      aria-label="Theme preview"
+      className="space-y-1 rounded-md border border-border p-3 text-center"
+      translate="no"
+      style={{
+        backgroundColor: color('surfaceColor'),
+        color: color('textColor'),
+        fontFamily: font('fontText'),
+      }}
+    >
+      <p
+        className="text-base font-bold"
+        style={{ color: color('brandColor'), fontFamily: font('fontDisplay') }}
+      >
+        {payload.restaurant.name}
+      </p>
+      <p
+        className="text-sm font-bold"
+        style={{ color: color('accentColor'), fontFamily: font('fontDisplay') }}
+      >
+        {course?.course ?? 'Menu'}
+      </p>
+      <p className="flex justify-between text-sm">
+        <span style={{ fontFamily: font('fontDisplay') }}>{item?.name ?? 'Product'}</span>
+        <span>{item?.price ?? 99}</span>
+      </p>
+      <p className="text-xs" style={{ color: color('mutedColor') }}>
+        {item?.description ?? 'Description'}
+      </p>
+    </div>
+  )
+}
+
+function findTheme(
+  themes: PublicMenuEditorTheme[],
+  type: ThemeType,
+  name: string | null,
+): PublicMenuEditorTheme | undefined {
+  return themes.find((theme) => theme.type === type && theme.name === name)
 }
 
 function setFormValue(

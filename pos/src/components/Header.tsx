@@ -13,6 +13,7 @@ import {
   Languages,
 } from 'lucide-react';
 import { Button, Input } from '@ury/ui';
+import { clearMenuCache } from '../lib/menu-cache';
 import { isCashierOnly } from '../lib/roles';
 import { useRootStore } from '../store/root-store';
 import { usePOSStore } from '../store/pos-store';
@@ -101,6 +102,7 @@ const Header = () => {
     try {
       await logout();
       sessionStorage.clear();
+      clearMenuCache();
       window.location.href = '/login?redirect-to=%2Fpos';
     } catch {
       showToast.error(t('errors.failed_logout'));
@@ -118,6 +120,7 @@ const Header = () => {
       await logout();
       // Cached profiles and permissions belong to the previous operator.
       sessionStorage.clear();
+      clearMenuCache();
       window.location.href = '/pos';
     } catch {
       showToast.error(t('errors.failed_logout'));

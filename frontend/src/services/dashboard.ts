@@ -151,9 +151,13 @@ export const dashboardService = {
     }
   },
 
-  async getModuleRecords<T = any>(doctype: string, branch?: string): Promise<T[]> {
+  async getModuleRecords<T = any>(doctype: string, branch?: string, namesOnly?: boolean): Promise<T[]> {
     try {
-      const res = await call<T[]>('ury.ury.api.dashboard.get_module_records', { doctype, branch });
+      const res = await call<T[]>('ury.ury.api.dashboard.get_module_records', {
+        doctype,
+        branch,
+        names_only: namesOnly ? 1 : undefined,
+      });
       return Array.isArray(res) ? res : ((res as any)?.message || []);
     } catch {
       return [];

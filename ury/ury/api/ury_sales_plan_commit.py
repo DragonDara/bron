@@ -64,6 +64,22 @@ def resolve_plan_item_rows(item_code, branch, company, department=None, plan_dat
     )
 
 
+def resolve_plan_item_rows_by_item(item_codes, branch, company, plan_date=None):
+    """Bulk form of `resolve_plan_item_rows`: `{item_code: rows}`, each row with its `department`."""
+    plan_names = _matching_plan_names(branch, company, plan_date=plan_date)
+    if not plan_names or not item_codes:
+        return {}
+
+    rows_by_item = {}
+    for row in frappe.get_all(
+        SALES_PLAN_ITEM_DOCTYPE,
+        filters={"parent": ["in", plan_names], "item_code": ["in", list(item_codes)]},
+        fields=["name", "parent", "item_code", "department", "qty", "committed_qty", "fulfilled_qty"],
+    ):
+        rows_by_item.setdefault(row.item_code, []).append(row)
+    return rows_by_item
+
+
 def resolve_single_plan_item_row(item_code, branch, company, department=None, plan_date=None):
     """Resolve the one `URY Sales Plan Item` row a given order line maps to.
 

@@ -4,7 +4,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, now_datetime
+from frappe.utils import cint, now_datetime, time_diff_in_seconds
 
 from ury.ury.public_menu.importers.biztro_snapshot import SNAPSHOT_VERSION
 from ury.ury.public_menu.editor import build_public_menu_editor_payload
@@ -17,9 +17,13 @@ from ury.ury.public_menu.sections import get_public_menu_sections
 from ury.ury.public_menu.themes import (
 	get_public_menu_theme_values,
 	resolve_public_menu_theme,
+	theme_json_id,
 	validate_public_menu_theme,
 )
 from ury.ury.public_menu.translations import save_course_name_translations
+
+# `attached_to_field` marking the File records offered again as page backgrounds.
+MENU_BACKGROUND_FIELD = "public_menu_background"
 
 
 @frappe.whitelist()
@@ -31,12 +35,15 @@ def list_manageable_restaurants(branch=None):
 	if branch and branch not in ("all", "All"):
 		filters["branch"] = branch
 
-	return frappe.get_list(
+	restaurants = frappe.get_list(
 		"URY Restaurant",
 		filters=filters,
 		fields=["name", "branch", "public_slug", "public_menu_enabled", "active_public_menu"],
 		order_by="name asc",
 	)
+	for restaurant in restaurants:
+		restaurant["public_url"] = _get_public_menu_url(restaurant)
+	return restaurants
 
 
 @frappe.whitelist()
@@ -101,6 +108,26 @@ def update_public_menu_section(restaurant, course, section):
 
 
 @frappe.whitelist()
+def list_public_menu_images(restaurant):
+	"""Background images previously uploaded for this restaurant's menus."""
+	_assert_permission("URY Public Menu", "read")
+	restaurant_doc = _get_restaurant(restaurant, "read")
+	urls = frappe.get_all(
+		"File",
+		filters={
+			"attached_to_doctype": "URY Restaurant",
+			"attached_to_name": restaurant_doc.name,
+			"attached_to_field": MENU_BACKGROUND_FIELD,
+			"is_private": 0,
+		},
+		pluck="file_url",
+		order_by="creation desc",
+		limit=20,
+	)
+	return list(dict.fromkeys(urls))
+
+
+@frappe.whitelist()
 def list_public_menus(restaurant):
 	"""List public layouts for one authorized restaurant."""
 	restaurant_doc = _get_restaurant(restaurant, "read")
@@ -111,8 +138,16 @@ def list_public_menus(restaurant):
 		fields=["name", "title", "status", "published_at", "modified"],
 		order_by="modified desc",
 	)
+	with_layout = set(
+		frappe.get_list(
+			"URY Public Menu",
+			filters={"restaurant": restaurant_doc.name},
+			or_filters={"serial_data": ["is", "set"], "published_data": ["is", "set"]},
+			pluck="name",
+		)
+	)
 	active_menu = restaurant_doc.active_public_menu
-	return [_serialize_menu(menu, active_menu) for menu in menus]
+	return [{**_serialize_menu(menu, active_menu), "has_layout": menu.name in with_layout} for menu in menus]
 
 
 @frappe.whitelist()
@@ -129,6 +164,14 @@ def get_editor_payload(name):
 			"font_theme": _canonical_theme_selection(menu.font_theme, "FONT", restaurant.name),
 			"color_theme": _canonical_theme_selection(menu.color_theme, "COLOR", restaurant.name),
 			"modified": menu.modified,
+			"is_active": restaurant.active_public_menu == menu.name,
+			"has_unpublished_changes": _has_unpublished_changes(menu, restaurant.name),
+			# An age avoids guessing the site timezone in the browser.
+			"published_ago_seconds": (
+				int(time_diff_in_seconds(now_datetime(), menu.published_at))
+				if menu.status == "Published" and menu.published_at
+				else None
+			),
 		},
 		"payload": payload,
 		"themes": _get_public_menu_themes(restaurant.name),
@@ -195,9 +238,11 @@ def delete_public_menu_theme(restaurant, name):
 		published_field = "published_color_theme"
 		published_snapshot = "published_color_theme_json"
 
+	# Imported layouts may reference the theme by its Biztro id instead of its name.
+	references = [value for value in (theme.theme_name, theme_json_id(theme.theme_json)) if value]
 	if frappe.db.exists(
 		"URY Public Menu",
-		{"restaurant": restaurant_doc.name, draft_field: theme.theme_name},
+		{"restaurant": restaurant_doc.name, draft_field: ["in", references]},
 	):
 		frappe.throw(
 			_("This theme is used by a public menu draft. Select another theme before deleting it."),
@@ -208,7 +253,7 @@ def delete_public_menu_theme(restaurant, name):
 			"URY Public Menu",
 			{
 				"restaurant": restaurant_doc.name,
-				published_field: theme.theme_name,
+				published_field: ["in", references],
 				published_snapshot: empty_snapshot,
 			},
 		):
@@ -232,7 +277,21 @@ def save_public_menu_draft(name, serial_data, font_theme=None, color_theme=None)
 	menu.font_theme = _validate_theme_selection(font_theme, "FONT", restaurant.name)
 	menu.color_theme = _validate_theme_selection(color_theme, "COLOR", restaurant.name)
 	menu.save()
-	return _serialize_menu(menu, restaurant.active_public_menu)
+	return _serialize_draft(menu, restaurant)
+
+
+@frappe.whitelist(methods=["POST"])
+def revert_public_menu_draft(name):
+	"""Replace the draft with what guests currently see."""
+	menu, restaurant = _get_menu(name, "write")
+	if menu.status != "Published" or not menu.published_data:
+		frappe.throw(_("Only a published menu can be reverted."), frappe.ValidationError)
+
+	menu.serial_data = menu.published_data
+	menu.font_theme = menu.published_font_theme
+	menu.color_theme = menu.published_color_theme
+	menu.save()
+	return _serialize_draft(menu, restaurant)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -296,14 +355,22 @@ def delete_public_menu(name):
 @frappe.whitelist(methods=["POST"])
 def publish_public_menu(name):
 	menu, restaurant = _get_menu(name, "write")
-	_parse_layout(menu.serial_data)
+	# Imported menus may carry only a published snapshot; the editor shows it as the draft.
+	layout_source = menu.serial_data or menu.published_data
+	if not layout_source:
+		frappe.throw(
+			_("Open the menu editor and save a layout before publishing."),
+			frappe.ValidationError,
+		)
+	_parse_layout(layout_source)
 	if cint(menu.snapshot_version) != SNAPSHOT_VERSION:
 		frappe.throw(_("This public menu snapshot version is not supported."), frappe.ValidationError)
 	font_theme = _validate_theme_selection(menu.font_theme, "FONT", restaurant.name)
 	color_theme = _validate_theme_selection(menu.color_theme, "COLOR", restaurant.name)
 	themes = get_public_menu_theme_values(font_theme, color_theme, restaurant.name)
 
-	menu.published_data = menu.serial_data
+	menu.serial_data = layout_source
+	menu.published_data = layout_source
 	menu.status = "Published"
 	menu.published_at = now_datetime()
 	menu.font_theme = font_theme
@@ -345,7 +412,12 @@ def set_active_public_menu(name):
 	restaurant.active_public_menu = menu.name
 	restaurant.public_menu_enabled = 1
 	restaurant.save()
-	return {"name": menu.name, "active": True, "enabled": True}
+	return {
+		"name": menu.name,
+		"active": True,
+		"enabled": True,
+		"public_url": _get_public_menu_url(restaurant),
+	}
 
 
 def _get_menu(name, permission):
@@ -506,6 +578,7 @@ def _parse_editor_layout(value):
 		"FeaturedBlock",
 		"ItemBlock",
 		"NavigatorBlock",
+		"MenuSectionBlock",
 		"HeadingElement",
 		"TextElement",
 		"Heading",
@@ -650,6 +723,38 @@ def _get_public_menu_url(restaurant):
 	return f"https://{restaurant.public_slug}.{domain}"
 
 
+def _serialize_draft(menu, restaurant):
+	return {
+		**_serialize_menu(menu, restaurant.active_public_menu),
+		"has_unpublished_changes": _has_unpublished_changes(menu, restaurant.name),
+	}
+
+
+def _has_unpublished_changes(menu, restaurant_name):
+	"""Whether the draft differs from what was last published."""
+	if menu.status != "Published" or not menu.published_data:
+		return False
+	try:
+		if json.loads(menu.serial_data or menu.published_data) != json.loads(menu.published_data):
+			return True
+	except ValueError:
+		return True
+	if (menu.font_theme or None) != (menu.published_font_theme or None):
+		return True
+	if (menu.color_theme or None) != (menu.published_color_theme or None):
+		return True
+
+	# Editing a selected custom theme changes the draft but not its published snapshot.
+	themes = get_public_menu_theme_values(menu.font_theme, menu.color_theme, restaurant_name)
+	for key, snapshot in (
+		("font", menu.get("published_font_theme_json")),
+		("color", menu.get("published_color_theme_json")),
+	):
+		if snapshot and themes[key] and json.loads(snapshot) != themes[key]["value"]:
+			return True
+	return False
+
+
 def _serialize_menu(menu, active_menu):
 	return {
 		"name": menu.name,
@@ -658,4 +763,5 @@ def _serialize_menu(menu, active_menu):
 		"published_at": menu.get("published_at"),
 		"modified": menu.get("modified"),
 		"is_active": menu.name == active_menu,
+		"has_layout": bool(menu.get("serial_data") or menu.get("published_data")),
 	}

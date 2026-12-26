@@ -1,7 +1,9 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MenuRenderer } from './MenuRenderer'
+import { MenuRenderer, menuItemCodes } from './MenuRenderer'
+import { collectMenuFonts } from './fonts'
+import { openingStatus } from './opening-hours'
 import type { PublicMenuPayload } from './payload'
 
 const payload: PublicMenuPayload = {
@@ -82,15 +84,134 @@ const payload: PublicMenuPayload = {
   },
 }
 
+function withNodes(nodes: Record<string, unknown>): PublicMenuPayload {
+  return { ...payload, layout: { ...payload.layout, nodes } }
+}
+
 describe('MenuRenderer', () => {
-  it('rehydrates snapshot blocks from the live catalog and appends missing courses', () => {
+  it('shows only placed blocks, rehydrated from the live catalog', () => {
     const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
 
     expect(markup).toContain('Dinner menu')
     expect(markup).toContain('Soup')
-    expect(markup).toContain('Drinks')
-    expect(markup).toContain('Tea')
+    expect(markup).not.toContain('Drinks')
+    expect(markup).not.toContain('Tea')
     expect(markup).toContain('₸')
+  })
+
+  it('lists navigator links in page order, including headings', () => {
+    const navigatorPayload = withNodes({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['navigator', 'drinks', 'heading', 'dinner'],
+      },
+      navigator: { type: { resolvedName: 'NavigatorBlock' } },
+      drinks: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Drinks' },
+      },
+      heading: {
+        type: { resolvedName: 'HeadingElement' },
+        props: { text: 'Evening' },
+      },
+      dinner: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Dinner' },
+      },
+    })
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={navigatorPayload} />,
+    )
+    const navigator = markup.slice(
+      markup.indexOf('<nav'),
+      markup.indexOf('</nav>'),
+    )
+
+    expect(navigator.match(/>[^<>]+<\/a>/g)).toEqual([
+      '>Drinks</a>',
+      '>Evening</a>',
+      '>Dinner menu</a>',
+    ])
+    expect(markup).toContain('href="#menu-heading-heading"')
+    expect(markup).toContain('id="menu-heading-heading"')
+  })
+
+  it('draws heading shapes and background patterns stored by Biztro', () => {
+    const styledPayload = withNodes({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: { backgroundImage: 'noise.svg' },
+        nodes: ['dinner'],
+      },
+      dinner: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: {
+          course: 'Dinner',
+          categoryHeadingShape: 'ribbon',
+          categoryHeadingBgColor: '#a7a03f',
+          itemFontFamily: 'Source Sans 3',
+        },
+      },
+    })
+
+    const markup = renderToStaticMarkup(
+      <MenuRenderer payload={styledPayload} />,
+    )
+
+    expect(markup).toContain('heading-shape heading-shape-ribbon')
+    expect(markup).toContain('--heading-bg-color:#a7a03f')
+    expect(markup).toMatch(/background-image:url\([^)]*noise/)
+    expect(markup).toContain('font-family:&quot;Source Sans 3&quot;')
+  })
+
+  it('groups categories into menu section cards that filter the navigation', () => {
+    const sectionPayload = withNodes({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['navigator', 'food', 'drinks'],
+      },
+      navigator: { type: { resolvedName: 'NavigatorBlock' } },
+      food: {
+        type: { resolvedName: 'MenuSectionBlock' },
+        props: { title: 'Kitchen', coverImage: '/files/kitchen.jpg' },
+        nodes: ['dinner'],
+      },
+      drinks: {
+        type: { resolvedName: 'MenuSectionBlock' },
+        props: { title: 'Bar' },
+        nodes: ['tea'],
+      },
+      dinner: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Dinner' } },
+      tea: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Drinks' } },
+    })
+
+    const markup = renderToStaticMarkup(<MenuRenderer payload={sectionPayload} />)
+    const navigator = markup.slice(markup.indexOf('<nav'), markup.indexOf('</nav>'))
+
+    expect(navigator).toContain('href="#menu-section-food"')
+    expect(navigator).toContain('src="/files/kitchen.jpg"')
+    expect(navigator).toContain('>Dinner menu</a>')
+    expect(navigator).not.toContain('>Drinks</a>')
+    expect(markup).toContain('id="menu-section-drinks"')
+    expect(markup).toContain('Tea')
+  })
+
+  it('returns the items a layout makes visible', () => {
+    expect([
+      ...menuItemCodes(payload.layout.nodes, payload.catalog.items),
+    ]).toEqual(['SOUP'])
+  })
+
+  it('collects the web fonts a theme and its blocks need', () => {
+    expect(
+      collectMenuFonts(
+        { fontDisplay: 'Playfair Display', fontText: 'Inter' },
+        { dinner: { props: { itemFontFamily: "'Outfit', sans-serif" } } },
+      ),
+    ).toEqual(['Outfit', 'Playfair Display'])
   })
 
   it('renders user-authored text as text rather than markup', () => {
@@ -151,7 +272,7 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('--menu-color-surface:#ffffff')
   })
 
-  it('skips hidden blocks without re-appending their course', () => {
+  it('skips hidden blocks', () => {
     const hiddenPayload: PublicMenuPayload = {
       ...payload,
       layout: {
@@ -172,7 +293,6 @@ describe('MenuRenderer', () => {
 
     expect(markup).not.toContain('Dinner menu')
     expect(markup).not.toContain('Soup')
-    expect(markup).toContain('Tea')
   })
 
   it('does not expose unsafe theme values as CSS variables', () => {
@@ -224,14 +344,63 @@ describe('MenuRenderer', () => {
     }
 
     const markup = renderToStaticMarkup(
-      <MenuRenderer payload={profilePayload} locale="en" />,
+      <MenuRenderer
+        payload={{
+          ...profilePayload,
+          layout: {
+            ...profilePayload.layout,
+            nodes: {
+              ...profilePayload.layout.nodes,
+              header: {
+                type: { resolvedName: 'HeaderBlock' },
+                props: { showAddress: true },
+                nodes: [],
+              },
+            },
+          },
+        }}
+        locale="en"
+      />,
     )
 
-    expect(markup).toContain('Dine in')
-    expect(markup).toContain('Delivery')
-    expect(markup).toContain('Delivery fee:')
-    expect(markup).toContain('Opening hours')
-    expect(markup).toContain('Monday')
-    expect(markup).toContain('09:00–22:00')
+    expect(markup).toContain('Hours and contacts:')
+    expect(markup).toContain('restaurant-status-dot')
+  })
+
+  it('tells whether the restaurant is open in its own time zone', () => {
+    const hours = {
+      timezone: 'Asia/Almaty',
+      days: {
+        monday: [{ service: '', opens: '18:00:00', closes: '02:00:00' }],
+      },
+    }
+
+    // Tuesday 01:00 in Almaty still belongs to Monday's late opening.
+    expect(
+      openingStatus(hours, new Date('2026-12-28T20:00:00Z'), 'en'),
+    ).toEqual({ open: true, label: 'Open until 02:00' })
+    expect(
+      openingStatus(hours, new Date('2026-12-28T12:00:00Z'), 'en'),
+    ).toEqual({ open: false, label: 'Closed · opens at 18:00' })
+  })
+
+  it('shows ALL CAPS names in normal case and asks the waiter for unpriced dishes', () => {
+    const [soup] = payload.catalog.items
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        locale="en"
+        payload={{
+          ...payload,
+          catalog: {
+            ...payload.catalog,
+            items: [{ ...soup, name: 'СУП ТОМ ЯМ', price: 0, allergens: 'seafood' }],
+          },
+        }}
+      />,
+    )
+
+    expect(markup).toContain('Суп Том Ям')
+    expect(markup).toContain('Ask your waiter')
+    expect(markup).toContain('title="Seafood"')
   })
 })

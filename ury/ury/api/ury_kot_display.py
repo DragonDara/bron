@@ -260,6 +260,75 @@ def production_unit_counts(units=None):
     }
 
 
+def _load_kot_docs(names):
+    """Batched equivalent of ``frappe.get_doc("URY KOT", name)``; returns {name: doc}.
+
+    Documents are hydrated from bulk rows so they serialize exactly like
+    individually loaded ones, custom fields and child tables included.
+    """
+    if not names:
+        return {}
+
+    values_by_name = {
+        row.name: dict(row, doctype="URY KOT")
+        for row in frappe.get_all("URY KOT", filters={"name": ["in", names]}, fields=["*"])
+    }
+
+    for table in frappe.get_meta("URY KOT").get_table_fields():
+        child_rows = frappe.get_all(
+            table.options,
+            filters={
+                "parent": ["in", names],
+                "parenttype": "URY KOT",
+                "parentfield": table.fieldname,
+            },
+            fields=["*"],
+            order_by="idx asc",
+        )
+        for child in child_rows:
+            if child.parent in values_by_name:
+                values_by_name[child.parent].setdefault(table.fieldname, []).append(child)
+
+    return {name: frappe.get_doc(values) for name, values in values_by_name.items()}
+
+
+def _get_visible_kot_docs(names):
+    """Load KOTs in the given order, dropping those whose production unit
+    does not display the invoice's order type."""
+    docs_by_name = _load_kot_docs(names)
+    docs = [docs_by_name[name] for name in names if name in docs_by_name]
+
+    production_filters = {}
+    for doc in docs:
+        if doc.production and doc.production not in production_filters:
+            prod_doc = frappe.get_doc("URY Production Unit", doc.production)
+            if prod_doc.enable_order_type_wise_display_on_mosaic:
+                production_filters[doc.production] = [row.order_type for row in prod_doc.get("order_type", [])]
+            else:
+                production_filters[doc.production] = None
+
+    filtered_invoices = list(dict.fromkeys(
+        doc.invoice for doc in docs
+        if doc.invoice and production_filters.get(doc.production) is not None
+    ))
+    order_types = {}
+    if filtered_invoices:
+        order_types = {
+            row.name: row.order_type
+            for row in frappe.get_all(
+                "POS Invoice",
+                filters={"name": ["in", filtered_invoices]},
+                fields=["name", "order_type"],
+            )
+        }
+
+    return [
+        doc for doc in docs
+        if production_filters.get(doc.production) is None
+        or order_types.get(doc.invoice) in production_filters[doc.production]
+    ]
+
+
 @frappe.whitelist()
 def kot_list():
     today = frappe.utils.now()
@@ -296,30 +365,10 @@ def kot_list():
         order_by="creation desc",
     )
     cancelled_original_kots = _get_cancel_confirmed_original_kots(branch)
-    production_filters = {}
-    KOT = []
-    for kot in kotList:
-        if kot.name in cancelled_original_kots:
-            continue
-
-        kotdoc = frappe.get_doc("URY KOT", kot.name)
-
-        if kotdoc.production:
-            if kotdoc.production not in production_filters:
-                prod_doc = frappe.get_doc("URY Production Unit", kotdoc.production)
-                if prod_doc.enable_order_type_wise_display_on_mosaic:
-                    production_filters[kotdoc.production] = [row.order_type for row in prod_doc.get("order_type", [])]
-                else:
-                    production_filters[kotdoc.production] = None
-
-            allowed_order_types = production_filters[kotdoc.production]
-            if allowed_order_types is not None:
-                invoice_order_type = frappe.db.get_value("POS Invoice", kotdoc.invoice, "order_type")
-                if invoice_order_type not in allowed_order_types:
-                    continue
-
-        kotjson = json.loads(frappe.as_json(kotdoc))
-        KOT.append(kotjson)
+    kot_docs = _get_visible_kot_docs(
+        [kot.name for kot in kotList if kot.name not in cancelled_original_kots]
+    )
+    KOT = [json.loads(frappe.as_json(kotdoc)) for kotdoc in kot_docs]
     _attach_item_states(KOT)
     dashboard = build_dashboard_summary(KOT)
     return {
@@ -366,32 +415,8 @@ def served_kot_list():
         filters=filters,
         order_by="creation desc",
     )
-    production_filters = {}
-
-    print(kotList,"kotList..................")
-    KOT = []
-    for kot in kotList:
-        kotdoc = frappe.get_doc("URY KOT", kot.name)
-        print(kot.name,".................kotdoc")
-        
-        if kotdoc.production:
-            if kotdoc.production not in production_filters:
-                prod_doc = frappe.get_doc("URY Production Unit", kotdoc.production)
-                if prod_doc.enable_order_type_wise_display_on_mosaic:
-                    production_filters[kotdoc.production] = [row.order_type for row in prod_doc.get("order_type", [])]
-                else:
-                    production_filters[kotdoc.production] = None
-            
-            allowed_order_types = production_filters[kotdoc.production]
-            if allowed_order_types is not None:
-                invoice_order_type = frappe.db.get_value("POS Invoice", kotdoc.invoice, "order_type")
-                if invoice_order_type not in allowed_order_types:
-                    continue
-
-        invoice=frappe.db.get_value("URY KOT",kot.name,"invoice")
-        print(invoice,".....................invoice")
-        kotjson = json.loads(frappe.as_json(kotdoc))
-        KOT.append(kotjson)
+    kot_docs = _get_visible_kot_docs([kot.name for kot in kotList])
+    KOT = [json.loads(frappe.as_json(kotdoc)) for kotdoc in kot_docs]
     _attach_item_states(KOT)
     return {
         "KOT": KOT,

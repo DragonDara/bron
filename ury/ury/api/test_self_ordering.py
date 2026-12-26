@@ -28,6 +28,7 @@ from ury.ury.api.self_ordering import (
     get_payment_status,
     share_payment_link,
     register_communication_provider,
+    _linked_item_options,
 )
 
 
@@ -1412,6 +1413,41 @@ class TestQRPickup(unittest.TestCase):
 
         result = get_customer_order("session-token")
         self.assertIsNone(result["pickup_code"])
+
+
+class TestLinkedItemOptions(unittest.TestCase):
+    @patch(f"{MOD}.frappe.db.get_values")
+    @patch(f"{MOD}.frappe.db.get_value")
+    @patch(f"{MOD}.frappe.get_all")
+    @patch(f"{MOD}.frappe.db.exists", return_value=True)
+    def test_items_and_prices_are_batched(
+        self, _mock_exists, mock_get_all, mock_get_value, mock_get_values
+    ):
+        mock_get_all.side_effect = [
+            [frappe._dict(item="B"), frappe._dict(item="GONE"), frappe._dict(item="A")],
+            [
+                frappe._dict(name="A", item_code="A", item_name="Cola", image="/a.png"),
+                frappe._dict(name="B", item_code="B", item_name="Beer", image=None),
+            ],
+        ]
+        # Two prices for A: the first in default order wins, as with get_value.
+        mock_get_values.return_value = [
+            frappe._dict(item_code="A", price_list_rate=10),
+            frappe._dict(item_code="A", price_list_rate=99),
+        ]
+
+        result = _linked_item_options("Item Add On", "PARENT", invoice_price_list="PL")
+
+        self.assertEqual(
+            result,
+            [
+                {"item_code": "B", "item_name": "Beer", "image": None, "rate": None},
+                {"item_code": "A", "item_name": "Cola", "image": "/a.png", "rate": 10},
+            ],
+        )
+        self.assertEqual(mock_get_all.call_count, 2)
+        mock_get_values.assert_called_once()
+        mock_get_value.assert_not_called()
 
 
 class TestGetPaymentStatus(unittest.TestCase):

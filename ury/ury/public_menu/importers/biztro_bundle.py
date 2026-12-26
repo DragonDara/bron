@@ -25,11 +25,13 @@ from urllib.parse import urlparse
 import frappe
 from frappe.utils import cint, flt
 
+from ury.ury.public_menu.cache import invalidate_public_menu_cache
 from ury.ury.public_menu.importers.biztro_snapshot import (
 	SNAPSHOT_VERSION,
 	convert_snapshot,
 )
 from ury.ury.public_menu.slug import validate_public_slug
+from ury.ury.public_menu.themes import theme_json_id
 
 LOCALES = {"ru", "kk", "en"}
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -84,6 +86,59 @@ def import_biztro_bundle(
 	return report
 
 
+def import_biztro_item_photos(
+	bundle_path,
+	restaurant,
+	dry_run=1,
+	media_dir=None,
+	media_base_url=None,
+):
+	"""Copy Biztro item photos onto an existing bron restaurant's menu, matched by name.
+
+	For restaurants whose bron catalog is the source of truth: nothing but `Item.image`
+	changes, and only for Items in the restaurant's active URY Menu that have no image.
+	Names are compared case-insensitively with collapsed whitespace and ё == е; ambiguous
+	and unmatched Biztro items are reported, never guessed. Run as:
+
+		bench --site pos.bron.cafe execute \
+			ury.ury.public_menu.importers.biztro_bundle.import_biztro_item_photos \
+			--kwargs '{"bundle_path": "/path/thetochka.json", "restaurant": "...",
+			"media_dir": "/path/biztrokz-media", "dry_run": 1}'
+	"""
+	dry_run = cint(dry_run)
+	with open(bundle_path, encoding="utf-8") as handle:
+		bundle = json.load(handle)
+
+	importer = _BundleImporter(
+		bundle,
+		restaurant_name=restaurant,
+		options=frappe._dict(
+			media_base_url=(media_base_url or "").rstrip("/"),
+			media_dir=media_dir,
+			fetch_images=not dry_run and bool(media_base_url or media_dir),
+		),
+	)
+	try:
+		report = importer.import_item_photos()
+	except Exception:
+		frappe.db.rollback()
+		raise
+
+	if dry_run:
+		frappe.db.rollback()
+	else:
+		# Image fields are written with db.set_value, which skips the Item cache hooks.
+		invalidate_public_menu_cache([restaurant])
+		frappe.db.commit()
+	report["dry_run"] = bool(dry_run)
+	print(json.dumps(report, ensure_ascii=False, indent=2))
+	return report
+
+
+def _normalize_item_name(value):
+	return " ".join((value or "").casefold().replace("ё", "е").split())
+
+
 class _BundleImporter:
 	def __init__(self, bundle, restaurant_name, options):
 		self.bundle = bundle
@@ -101,7 +156,10 @@ class _BundleImporter:
 		self.item_by_biztro_id = {}
 		self.menu_rows = []
 		self.variant_links = {}
+		self.theme_names_by_id = {}
 
+	def _theme_name(self, value):
+		return self.theme_names_by_id.get(value, value)
 	def run(self):
 		self.restaurant = self._ensure_restaurant()
 		self._import_courses()
@@ -113,6 +171,55 @@ class _BundleImporter:
 		self._import_themes()
 		self._import_public_menus()
 		self._import_images()
+		return self.report
+
+	def import_item_photos(self):
+		if not frappe.db.exists("URY Restaurant", self.restaurant_name):
+			frappe.throw(f"Restaurant {self.restaurant_name!r} does not exist.")
+		self.restaurant = frappe.get_doc("URY Restaurant", self.restaurant_name)
+		if not self.restaurant.active_menu:
+			frappe.throw(f"Restaurant {self.restaurant_name!r} has no active URY Menu.")
+
+		rows = frappe.get_all(
+			"URY Menu Item",
+			filters={"parent": self.restaurant.active_menu, "parenttype": "URY Menu"},
+			fields=["item"],
+		)
+		codes = list(dict.fromkeys(row.item for row in rows if row.item))
+		items_by_name = {}
+		for item in frappe.get_all(
+			"Item", filters={"name": ["in", codes or [""]]}, fields=["name", "item_name", "image"]
+		):
+			items_by_name.setdefault(_normalize_item_name(item.item_name), []).append(item)
+
+		photos = {"matched": 0, "already_set": 0, "unmatched": [], "ambiguous": []}
+		self.report["photos"] = photos
+		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
+		claimed = set()
+		for source in self.bundle["items"]:
+			asset = assets.get(source.get("imageAssetId"))
+			if not asset:
+				continue
+			name = (source.get("name") or "").strip()
+			matches = items_by_name.get(_normalize_item_name(name), [])
+			if not matches:
+				photos["unmatched"].append(name)
+				continue
+			if len(matches) > 1:
+				photos["ambiguous"].append(name)
+				continue
+			target = matches[0]
+			if target.image or target.name in claimed:
+				photos["already_set"] += 1
+				continue
+			claimed.add(target.name)
+			photos["matched"] += 1
+			if not self.options.fetch_images:
+				self.report["images"]["pending"] += 1
+				continue
+			file_url = self._store_image("Item", target.name, asset, "image")
+			if file_url:
+				frappe.db.set_value("Item", target.name, "image", file_url)
 		return self.report
 
 	def _count(self, bucket, key):
@@ -196,7 +303,11 @@ class _BundleImporter:
 		for variant in self.bundle["variants"]:
 			variants_by_item.setdefault(variant["menuItemId"], []).append(variant)
 
-		for item in self.bundle["items"]:
+		# Biztro lists the dishes of a category by name.
+		for item in sorted(
+			self.bundle["items"],
+			key=lambda row: (row["name"] or "").strip().casefold().replace("ё", "е"),
+		):
 			name = (item["name"] or "").strip()
 			if not name:
 				continue
@@ -354,6 +465,9 @@ class _BundleImporter:
 
 	def _import_themes(self):
 		for theme in self.bundle["themes"]:
+			for theme_id in (theme.get("id"), theme_json_id(theme["themeJSON"])):
+				if theme_id:
+					self.theme_names_by_id[theme_id] = theme["name"]
 			key = {
 				"restaurant": self.restaurant.name,
 				"theme_name": theme["name"],
@@ -386,12 +500,21 @@ class _BundleImporter:
 
 		for menu in self.bundle["menus"]:
 			background = self._menu_background_url(menu)
+			section_covers = self._section_cover_urls()
 			draft, draft_report = convert_snapshot(
-				menu.get("serialJson"), categories, items, background_image=background
+				menu.get("serialJson"),
+				categories,
+				items,
+				background_image=background,
+				section_covers=section_covers,
 			)
 			published, published_report = (
 				convert_snapshot(
-					menu["publishedJson"], categories, items, background_image=background
+					menu["publishedJson"],
+					categories,
+					items,
+					background_image=background,
+					section_covers=section_covers,
 				)
 				if menu.get("publishedJson")
 				else (None, {"pruned": [], "backgrounds_dropped": 0})
@@ -415,10 +538,10 @@ class _BundleImporter:
 			doc.serial_data = json.dumps(draft, ensure_ascii=False) if draft else None
 			doc.published_data = json.dumps(published, ensure_ascii=False) if published else None
 			doc.published_at = (menu.get("publishedAt") or "")[:19].replace("T", " ") or None
-			doc.font_theme = menu.get("fontTheme")
-			doc.color_theme = menu.get("colorTheme")
-			doc.published_font_theme = menu.get("publishedFontTheme")
-			doc.published_color_theme = menu.get("publishedColorTheme")
+			doc.font_theme = self._theme_name(menu.get("fontTheme"))
+			doc.color_theme = self._theme_name(menu.get("colorTheme"))
+			doc.published_font_theme = self._theme_name(menu.get("publishedFontTheme"))
+			doc.published_color_theme = self._theme_name(menu.get("publishedColorTheme"))
 			doc.save() if existing else doc.insert()
 			self._count("reused" if existing else "created", "URY Public Menu")
 			if menu["id"] == active_menu_id:
@@ -436,6 +559,22 @@ class _BundleImporter:
 		if not self.options.media_base_url:
 			return None
 		return f"{self.options.media_base_url}/{storage_key.lstrip('/')}"
+
+	def _section_cover_urls(self):
+		"""Frappe URLs of Biztro menu section covers, keyed by section id."""
+		assets = {asset["id"]: asset for asset in self.bundle["mediaAssets"]}
+		covers = {}
+		for section in self.bundle.get("sections") or []:
+			asset = assets.get(section.get("coverImageAssetId"))
+			if not asset:
+				continue
+			if not self.options.fetch_images:
+				self.report["images"]["pending"] += 1
+				continue
+			file_url = self._store_image("URY Restaurant", self.restaurant.name, asset)
+			if file_url:
+				covers[section["id"]] = file_url
+		return covers
 
 	def _menu_background_url(self, menu):
 		"""Frappe URL of the menu's background image, downloading it when allowed."""

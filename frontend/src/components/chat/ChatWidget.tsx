@@ -84,6 +84,7 @@ function buildChatContext(activeReport: ReturnType<typeof useActiveReportContext
 }
 
 const POLL_INTERVAL_MS = 1500;
+const POLL_MAX_INTERVAL_MS = 5000;
 const POLL_TIMEOUT_MS = 120_000;
 
 /** Polls `get_run_result` until the Agent Run is done. Never throws. */
@@ -92,8 +93,11 @@ async function pollRun(
   runId: string
 ): Promise<{ text: string } | { error: string }> {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
+  // Quick answers arrive fast; slow runs are polled progressively less often.
+  let delay = POLL_INTERVAL_MS;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(delay * 1.5, POLL_MAX_INTERVAL_MS);
     let data: any;
     try {
       data = (await call.get('ury.ury.api.ury_chat.get_run_result', { agent_run_id: runId })).message;

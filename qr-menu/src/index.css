@@ -39,23 +39,21 @@ input {
   font: inherit;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 .public-menu {
   width: min(100%, 48rem);
   margin: 0 auto;
-  padding-bottom: 4rem;
+}
+
+.public-menu .menu-layout {
+  min-height: 100vh;
 }
 
 .menu-empty,
 .menu-state {
   padding: 2rem 1rem;
   text-align: center;
-}
-
-.menu-toolbar {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.menu-language {
-  justify-self: end;
 }
