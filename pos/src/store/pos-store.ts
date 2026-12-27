@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { getCurrencyCode, getCurrencySymbol, setCurrency } from '@ury/core';
 import { getRestaurantMenu, getAggregatorMenu, MenuItem as APIMenuItem } from '../lib/menu-api';
+import { bindMenuCacheToShift, CachedMenu, getCachedMenu, saveCachedMenu } from '../lib/menu-cache';
 import { getCurrencyInfo, PosProfileCombined, getCombinedPosProfile } from '../lib/pos-profile-api';
 import { getMenuCourses } from '../lib/menu-course-api';
 import { getCustomerGroups, getCustomerTerritories } from '../lib/customer-api';
@@ -15,6 +16,7 @@ const MIN_QUANTITY = 0;
 
 // Only the latest menu request may write menuItems (customer/room/order type can change mid-flight).
 let menuRequestSeq = 0;
+let menuRequest: { key: string; promise: Promise<void> } | null = null;
 
 // Custom error class for cart operations
 class CartError extends Error {
@@ -173,11 +175,13 @@ interface POSState {
 }
 
 interface POSStore extends POSState {
+  /** Shows the menu stored for this shift, or downloads it when there is none. */
   fetchMenuItems: () => Promise<void>;
+  /** Downloads the menu again if the stored one belongs to another shift. */
+  loadShiftMenu: (shift: string) => void;
   /** Reloads the menu when the selected customer changed and reprices cart lines from it. */
   syncMenuWithCustomer: () => Promise<void>;
   fetchAggregatorMenu: (aggregator: string) => Promise<void>;
-  fetchCategories: () => Promise<void>;
   fetchPaymentModes: () => Promise<void>;
   addToOrder: (item: OrderItem) => Promise<void>;
   removeFromOrder: (uniqueId: string) => Promise<void>;
@@ -420,17 +424,17 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     }
   },
 
-  fetchMenuItems: async () => {
+  fetchMenuItems: () => {
     const { posProfile, selectedRoom, selectedOrderType, selectedCustomer } = get();
-    if (!posProfile?.restaurant) return;
+    if (!posProfile?.restaurant) return Promise.resolve();
 
     const customer = selectedCustomer?.id ?? null;
-    const requestId = ++menuRequestSeq;
-    try {
-      set({ menuLoading: true, error: null });
-      const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType, customer);
-      if (requestId !== menuRequestSeq) return;
-      
+    const key = JSON.stringify([posProfile.name, selectedRoom, selectedOrderType, customer]);
+    // Startup asks for the menu from both initializeApp and MenuList. Only the
+    // newest request may be joined: older ones are discarded when they resolve.
+    if (menuRequest?.key === key) return menuRequest.promise;
+
+    const showMenu = ({ items, courses }: CachedMenu) => {
       const menuItems: MenuItem[] = items.map((item: any) => ({
         id: item.item,
         name: item.item_name,
@@ -445,16 +449,54 @@ export const usePOSStore = create<POSStore>((set, get) => ({
         special_dish: item.special_dish || 0,
         tax_rate: 0,
       }));
+      set({ menuItems, categories: courses, menuCustomer: customer });
+    };
 
-      set({ menuItems, menuCustomer: customer });
-      // fetchCategories surfaces its own error; it must not mask the menu itself loading fine.
-      await get().fetchCategories().catch(() => {});
-    } catch (error) {
-      if (requestId !== menuRequestSeq) return;
-      set({ error: 'Failed to load menu items' });
-      console.error('Error loading menu items:', error);
-    } finally {
-      if (requestId === menuRequestSeq) set({ menuLoading: false });
+    const requestId = ++menuRequestSeq;
+    const cached = getCachedMenu(key);
+    if (cached) {
+      menuRequest = null;
+      showMenu(cached);
+      set({ menuLoading: false, error: null });
+      return Promise.resolve();
+    }
+
+    const load = async () => {
+      try {
+        set({ menuLoading: true, error: null });
+        const menuArgs = [posProfile.name, selectedRoom, selectedOrderType, customer] as const;
+        const [items, courses] = await Promise.all([
+          getRestaurantMenu(...menuArgs),
+          // Missing categories must not hide a menu that loaded fine.
+          getMenuCourses(...menuArgs).catch(() => null),
+        ]);
+        if (requestId !== menuRequestSeq) return;
+
+        showMenu({ items, courses: courses ?? [] });
+        if (!courses) {
+          set({ error: 'Failed to load menu categories' });
+        } else if (items.length > 0) {
+          saveCachedMenu(key, { items, courses });
+        }
+      } catch (error) {
+        if (requestId !== menuRequestSeq) return;
+        set({ error: 'Failed to load menu items' });
+        console.error('Error loading menu items:', error);
+      } finally {
+        if (requestId === menuRequestSeq) set({ menuLoading: false });
+      }
+    };
+
+    const promise = load().finally(() => {
+      if (menuRequest?.promise === promise) menuRequest = null;
+    });
+    menuRequest = { key, promise };
+    return promise;
+  },
+
+  loadShiftMenu: (shift) => {
+    if (bindMenuCacheToShift(shift) && get().selectedOrderType !== 'Aggregators') {
+      void get().fetchMenuItems();
     }
   },
 
@@ -492,32 +534,6 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     } catch (error) {
       set({ error: 'Failed to load aggregator menu', menuLoading: false });
       console.error('Error loading aggregator menu:', error);
-    }
-  },
-
-  fetchCategories: async () => {
-    const { posProfile, selectedRoom, selectedOrderType, menuCustomer } = get();
-    if (!posProfile?.name) return;
-
-    const cacheKey = `menuCategories:${posProfile.name}:${selectedRoom ?? ''}:${selectedOrderType ?? ''}:${menuCustomer ?? ''}`;
-
-    try {
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
-        try {
-          set({ categories: JSON.parse(cached) });
-          return;
-        } catch {
-          sessionStorage.removeItem(cacheKey);
-        }
-      }
-
-      const courses = await getMenuCourses(posProfile.name, selectedRoom, selectedOrderType, menuCustomer);
-      sessionStorage.setItem(cacheKey, JSON.stringify(courses));
-      set({ categories: courses });
-    } catch (error) {
-      set({ error: 'Failed to load menu categories' });
-      throw error;
     }
   },
 

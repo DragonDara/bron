@@ -1,4 +1,4 @@
-export { MenuRenderer } from './MenuRenderer'
+export { MenuRenderer, menuItemCodes } from './MenuRenderer'
 export {
   DEFAULT_MENU_LOCALE,
   MENU_LOCALES,

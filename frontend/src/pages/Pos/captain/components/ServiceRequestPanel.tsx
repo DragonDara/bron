@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, Check, Clock, Loader2, X } from 'lucide-react';
+import { pollWhileVisible } from '@ury/core/poll';
 import { Button, cn, showToast } from '@ury/ui';
 import {
   acknowledgeServiceRequest,
@@ -50,8 +51,7 @@ const ServiceRequestPanel: React.FC<Props> = ({ branch }) => {
 
   useEffect(() => {
     load();
-    const interval = window.setInterval(load, POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
+    return pollWhileVisible(load, POLL_INTERVAL_MS);
   }, [load]);
 
   const handleAcknowledge = async (name: string) => {

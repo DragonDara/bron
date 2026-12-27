@@ -139,11 +139,58 @@ def get_allocatable_qty(item_code, warehouse, company):
 		as_dict=True,
 	)
 
-	bin_actual_qty = bin_row.actual_qty if bin_row else 0
-	bin_projected_qty = bin_row.projected_qty if bin_row else 0
-
 	reservation_qty = active_ury_reservation_qty(item_code, warehouse, company)
 
+	return _allocatable_result(item_code, warehouse, company, bin_row, reservation_qty)
+
+
+def get_allocatable_qty_map(pairs, company):
+	"""Bulk form of `get_allocatable_qty`: `{(item_code, warehouse): result}` for every pair."""
+	pairs = list(dict.fromkeys(pairs))
+	if not pairs:
+		return {}
+
+	item_codes = list({item_code for item_code, _ in pairs})
+	warehouses = list({warehouse for _, warehouse in pairs})
+
+	bins = {
+		(row.item_code, row.warehouse): row
+		for row in frappe.get_all(
+			BIN_DOCTYPE,
+			filters={"item_code": ["in", item_codes], "warehouse": ["in", warehouses]},
+			fields=["item_code", "warehouse", "actual_qty", "projected_qty"],
+		)
+	}
+
+	reserved = {}
+	for row in frappe.get_all(
+		RESERVATION_DOCTYPE,
+		filters={
+			"component_item": ["in", item_codes],
+			"warehouse": ["in", warehouses],
+			"company": company,
+			"status": ["in", list(ACTIVE_STATUSES)],
+		},
+		fields=["component_item", "warehouse", "qty"],
+	):
+		key = (row.component_item, row.warehouse)
+		reserved[key] = reserved.get(key, 0) + (row.qty or 0)
+
+	return {
+		(item_code, warehouse): _allocatable_result(
+			item_code,
+			warehouse,
+			company,
+			bins.get((item_code, warehouse)),
+			reserved.get((item_code, warehouse), 0),
+		)
+		for item_code, warehouse in pairs
+	}
+
+
+def _allocatable_result(item_code, warehouse, company, bin_row, reservation_qty):
+	bin_actual_qty = bin_row.actual_qty if bin_row else 0
+	bin_projected_qty = bin_row.projected_qty if bin_row else 0
 	allocatable_qty = (bin_projected_qty or 0) - (reservation_qty or 0)
 
 	return {

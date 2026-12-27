@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { pollWhileVisible } from '@ury/core/poll';
 import {
   getItemAvailability,
   ItemAvailability,
 } from './availability-api';
+import { useMenuAvailabilityChannel } from './realtime';
 
 export type AvailabilityTier = 0 | 1 | 2;
 
@@ -56,24 +58,24 @@ export function sortMenuItemsByAvailability<T extends { item: string; name: stri
   });
 }
 
-const CHECK_CONCURRENCY = 8;
+const POLL_INTERVAL_MS = 45_000;
 
-const runWithConcurrency = async <T, R>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results: R[] = new Array(items.length);
-  let cursor = 0;
-  const laneCount = Math.max(1, Math.min(limit, items.length));
-  const lanes = new Array(laneCount).fill(0).map(async () => {
-    while (cursor < items.length) {
-      const current = cursor++;
-      results[current] = await worker(items[current]);
-    }
-  });
-  await Promise.all(lanes);
-  return results;
+/** Lookups made in one tick are sent as a single batch request by the loader. */
+const fetchAvailability = async (
+  itemCodes: string[],
+  branch: string,
+  company: string,
+  skipCache: boolean,
+): Promise<Record<string, ItemAvailability>> => {
+  const entries = await Promise.all(
+    itemCodes.map((item_code) =>
+      getItemAvailability({ item_code, branch, company }, { skipCache })
+        .then((result) => [item_code, result] as const)
+        // Fail-open: an item without data renders as available.
+        .catch(() => null),
+    ),
+  );
+  return Object.fromEntries(entries.filter((entry) => entry !== null));
 };
 
 export interface UseMenuAvailabilityResult {
@@ -81,74 +83,69 @@ export interface UseMenuAvailabilityResult {
   refetchItem: (itemCode: string) => Promise<void>;
 }
 
+/**
+ * Owns availability for a whole menu list: one initial batch load, one realtime
+ * subscription and one visibility-aware fallback poll, however many items.
+ */
 export function useMenuAvailability(
   items: Array<{ item: string }>,
   branch?: string,
   company?: string
 ): UseMenuAvailabilityResult {
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, ItemAvailability>>({});
-  const activeFetchRef = useRef<number>(0);
-  const fetchedKeyRef = useRef<string>('');
+  const scopeKeyRef = useRef('');
 
   const distinctItemCodes = Array.from(new Set(items.map((i) => i.item).filter(Boolean))).sort();
-  const itemsKey = distinctItemCodes.join(',');
+  const itemsKey = JSON.stringify(distinctItemCodes);
 
   useEffect(() => {
     let cancelled = false;
-    const fetchId = ++activeFetchRef.current;
+    scopeKeyRef.current = `${branch}:${company}:${itemsKey}`;
+    const itemCodes = JSON.parse(itemsKey) as string[];
 
-    if (!branch || !company || distinctItemCodes.length === 0) {
-      if (Object.keys(availabilityMap).length > 0) {
-        setAvailabilityMap({});
-      }
+    if (!branch || !company || itemCodes.length === 0) {
+      setAvailabilityMap((prev) => (Object.keys(prev).length > 0 ? {} : prev));
       return;
     }
 
-    const currentKey = `${branch}:${company}:${itemsKey}`;
-    if (fetchedKeyRef.current === currentKey) {
-      return;
-    }
-    fetchedKeyRef.current = currentKey;
-
-    runWithConcurrency(distinctItemCodes, CHECK_CONCURRENCY, async (item_code) => {
-      try {
-        const result = await getItemAvailability({ item_code, branch, company });
-        return [item_code, result] as const;
-      } catch {
-        return [item_code, null] as const;
-      }
-    }).then((results) => {
-      if (cancelled || fetchId !== activeFetchRef.current) return;
-      const next: Record<string, ItemAvailability> = {};
-      for (const [item_code, result] of results) {
-        if (result) {
-          next[item_code] = result;
-        }
-      }
-      setAvailabilityMap(next);
+    fetchAvailability(itemCodes, branch, company, false).then((next) => {
+      if (!cancelled) setAvailabilityMap(next);
     });
 
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey, branch, company]);
 
-  const refetchItem = async (itemCode: string) => {
-    if (!branch || !company || !itemCode) return;
-    try {
-      const result = await getItemAvailability(
-        { item_code: itemCode, branch, company },
-        { skipCache: true }
-      );
-      setAvailabilityMap((prev) => ({
-        ...prev,
-        [itemCode]: result,
-      }));
-    } catch {
-      // Fail-open
-    }
-  };
+  const refresh = useCallback(
+    async (itemCodes: string[]) => {
+      if (!branch || !company || itemCodes.length === 0) return;
+      const scopeKey = scopeKeyRef.current;
+      const updates = await fetchAvailability(itemCodes, branch, company, true);
+      if (scopeKey !== scopeKeyRef.current) return;
+      setAvailabilityMap((prev) => ({ ...prev, ...updates }));
+    },
+    [branch, company],
+  );
+
+  useMenuAvailabilityChannel(branch, (payload) => {
+    const affected = new Set(payload.affected_items ?? []);
+    void refresh(distinctItemCodes.filter((code) => affected.has(code)));
+  });
+
+  // Fallback for when the realtime connection is unavailable.
+  useEffect(() => {
+    const itemCodes = JSON.parse(itemsKey) as string[];
+    if (!branch || !company || itemCodes.length === 0) return;
+    return pollWhileVisible(() => refresh(itemCodes), POLL_INTERVAL_MS);
+  }, [itemsKey, branch, company, refresh]);
+
+  const refetchItem = useCallback(
+    async (itemCode: string) => {
+      if (itemCode) await refresh([itemCode]);
+    },
+    [refresh],
+  );
 
   return { availabilityMap, refetchItem };
 }

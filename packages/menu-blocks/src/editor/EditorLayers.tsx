@@ -7,19 +7,42 @@ import {
   ChevronsUpDown,
   Eye,
   EyeOff,
+  Heading,
+  LayoutList,
+  LayoutPanelTop,
+  LayoutTemplate,
+  List,
+  Navigation,
+  Pencil,
+  SquareDashed,
+  Star,
+  Type,
+  UtensilsCrossed,
+  type LucideIcon,
 } from 'lucide-react'
-import { type ReactNode, useCallback } from 'react'
+import { type ReactNode, useCallback, useState } from 'react'
 import { Button, cn } from '@ury/ui'
 import { blockLabel, isRecord, useEditorPayload } from './editor-context'
-import { PanelHeading } from './EditorSidebar'
+
+const LAYER_ICONS: Record<string, LucideIcon> = {
+  ContainerBlock: LayoutTemplate,
+  HeaderBlock: LayoutPanelTop,
+  NavigatorBlock: Navigation,
+  MenuSectionBlock: LayoutList,
+  CategoryBlock: List,
+  ItemBlock: UtensilsCrossed,
+  FeaturedBlock: Star,
+  HeadingElement: Heading,
+  Heading,
+  TextElement: Type,
+  Text: Type,
+}
 
 export function LayersPanel() {
   return (
-    <section aria-label="Layers" className="space-y-2">
-      <PanelHeading title="Layers" hint="Drag layers to reorder blocks." />
-      <div className="rounded-md border border-border bg-background py-1 text-sm">
-        <Layers expandRootOnLoad renderLayer={EditorLayer} />
-      </div>
+    <section aria-label="Layers" data-tour="layers" className="-mx-3 border-t border-border pt-2 text-sm">
+      <h2 className="sr-only">Layers</h2>
+      <Layers expandRootOnLoad renderLayer={EditorLayer} />
     </section>
   )
 }
@@ -40,20 +63,25 @@ function EditorLayer({ children }: { children?: ReactNode }) {
     selected,
     name,
     props,
+    custom,
     parentId,
     index,
     siblingCount,
     childCount,
+    moveable,
   } = useEditor((state, query) => {
     const node = state.nodes[id]
     const parent = node?.data.parent ?? null
     const siblings = parent ? (state.nodes[parent]?.data.nodes ?? []) : []
     return {
+      // Craft throws when asked to move a block that cannot be dragged.
+      moveable: Boolean(node) && id !== ROOT_NODE && query.node(id).isDraggable(),
       enabled: state.options.enabled,
       hidden: node?.data.hidden === true,
       selected: query.getEvent('selected').contains(id),
       name: node?.data.name ?? '',
       props: node?.data.props,
+      custom: node?.data.custom as unknown,
       parentId: parent,
       index: siblings.indexOf(id),
       siblingCount: siblings.length,
@@ -61,7 +89,22 @@ function EditorLayer({ children }: { children?: ReactNode }) {
     }
   })
   const isRoot = id === ROOT_NODE
-  const label = blockLabel(name, isRecord(props) ? props : {}, payload)
+  const label = blockLabel(name, isRecord(props) ? props : {}, payload, custom)
+  const [draft, setDraft] = useState<string | null>(null)
+  const Icon = LAYER_ICONS[name] ?? SquareDashed
+
+  const rename = () => {
+    if (draft === null) return
+    const next = draft.trim()
+    actions.setCustom(id, (value: Record<string, unknown>) => {
+      if (next && next !== blockLabel(name, isRecord(props) ? props : {}, payload)) {
+        value.label = next
+      } else {
+        delete value.label
+      }
+    })
+    setDraft(null)
+  }
 
   const layerRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -119,18 +162,35 @@ function EditorLayer({ children }: { children?: ReactNode }) {
             <span className="sr-only">{hidden ? 'Show block' : 'Hide block'}</span>
           </Button>
         )}
-        <div ref={headerRef} className="flex min-w-0 flex-1 items-center">
-          <button
-            type="button"
-            className={cn(
-              'min-w-0 flex-1 truncate text-left text-xs',
-              !isRoot && enabled && 'cursor-grab',
-            )}
-            onClick={() => actions.selectNode(id)}
-          >
-            <span className="sr-only">Select </span>
-            {label}
-          </button>
+        <div ref={headerRef} className="flex min-w-0 flex-1 items-center gap-1">
+          <Icon aria-hidden className="size-3.5 shrink-0" />
+          {draft === null ? (
+            <button
+              type="button"
+              className={cn(
+                'min-w-0 flex-1 truncate text-left text-xs',
+                !isRoot && enabled && 'cursor-grab',
+              )}
+              onClick={() => actions.selectNode(id)}
+              onDoubleClick={() => enabled && !isRoot && setDraft(label)}
+            >
+              <span className="sr-only">Select </span>
+              {label}
+            </button>
+          ) : (
+            <input
+              autoFocus
+              aria-label="Layer name"
+              className="min-w-0 flex-1 rounded border border-input bg-background px-1 text-xs text-foreground"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={rename}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') rename()
+                if (event.key === 'Escape') setDraft(null)
+              }}
+            />
+          )}
         </div>
         {!isRoot && (
           <div className="flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
@@ -139,7 +199,18 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index <= 0}
+              disabled={!enabled}
+              onClick={() => setDraft(label)}
+            >
+              <Pencil aria-hidden className="size-3" />
+              <span className="sr-only">Rename layer</span>
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-6"
+              disabled={!enabled || !moveable || index <= 0}
               onClick={() => move(-1)}
             >
               <ChevronUp aria-hidden className="size-3.5" />
@@ -150,7 +221,7 @@ function EditorLayer({ children }: { children?: ReactNode }) {
               size="icon"
               variant="ghost"
               className="size-6"
-              disabled={!enabled || index < 0 || index >= siblingCount - 1}
+              disabled={!enabled || !moveable || index < 0 || index >= siblingCount - 1}
               onClick={() => move(1)}
             >
               <ChevronDown aria-hidden className="size-3.5" />

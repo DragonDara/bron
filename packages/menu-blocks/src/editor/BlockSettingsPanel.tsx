@@ -1,15 +1,25 @@
-import { ROOT_NODE, useEditor } from '@craftjs/core'
-import { Trash2 } from 'lucide-react'
+import { useEditor } from '@craftjs/core'
+import { Mouse } from 'lucide-react'
 import { type ReactNode, useCallback } from 'react'
-import { Button, Checkbox, Input, Select, Textarea } from '@ury/ui'
+import { Button, Input, Select, Textarea } from '@ury/ui'
 import type { PublicMenuPayload } from '../payload'
-import { blockLabel, isRecord } from './editor-context'
-import { PanelHeading } from './EditorSidebar'
+import { BackgroundSetting } from './BackgroundSetting'
+import { CoverSetting } from './CoverSetting'
+import { blockLabel, isHeading, isRecord } from './editor-context'
+import {
+  ApplyToAllButton,
+  BooleanSetting,
+  Field,
+  HeadingShapeSetting,
+  SettingsGroup,
+  TextStyleSettings,
+} from './settings-controls'
+import { SHARED_STYLE_PROPS } from './style-options'
 
-type PropValue = string | boolean | undefined
+type PropValue = string | number | boolean | undefined
 
 export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) {
-  const { actions, selectedId, name, props, enabled, deletable } = useEditor(
+  const { actions, query, selectedId, name, props, enabled } = useEditor(
     (state, query) => {
       const candidate = query.getEvent('selected').first()
       const node = candidate ? state.nodes[candidate] : undefined
@@ -18,10 +28,6 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
         selectedId: node ? candidate : undefined,
         name: node?.data.name ?? '',
         props: isRecord(node?.data.props) ? node.data.props : {},
-        deletable:
-          node !== undefined && candidate !== ROOT_NODE
-            ? query.node(candidate).isDeletable()
-            : false,
       }
     },
   )
@@ -41,154 +47,199 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
 
   if (!selectedId) {
     return (
-      <section aria-label="Block settings" className="space-y-2">
-        <PanelHeading title="Settings" />
-        <p className="rounded-md border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-          Select a component to edit.
-        </p>
+      <section
+        aria-label="Block settings"
+        data-tour="settings"
+        className="flex flex-col items-center justify-center gap-2 px-5 py-12 text-center"
+      >
+        <span className="rounded-full bg-primary/10 p-2 text-primary">
+          <Mouse aria-hidden className="size-6" />
+        </span>
+        <p className="text-sm text-muted-foreground">Select a component to edit.</p>
       </section>
     )
   }
 
   const text = (key: string) => (typeof props[key] === 'string' ? props[key] : '')
 
+  const applyToAll = () => {
+    const keys = SHARED_STYLE_PROPS[isHeading(name) ? 'HeadingElement' : name]
+      ?? SHARED_STYLE_PROPS.TextElement
+    for (const [id, node] of Object.entries(query.getState().nodes)) {
+      if (id === selectedId || node.data.name !== name) continue
+      actions.history.throttle(1000).setProp(id, (next: Record<string, unknown>) => {
+        for (const key of keys) {
+          if (props[key] === undefined) delete next[key]
+          else next[key] = props[key]
+        }
+      })
+    }
+  }
+
   return (
-    <section aria-label="Block settings" className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 truncate text-sm font-semibold">
-          <span className="text-muted-foreground">Settings: </span>
-          {blockLabel(name, props, payload)}
-        </h2>
-        {deletable && (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 shrink-0 text-destructive"
-            disabled={!enabled}
-            onClick={() => actions.delete(selectedId)}
-          >
-            <Trash2 aria-hidden className="size-4" />
-            <span className="sr-only">Delete block</span>
-          </Button>
-        )}
-      </div>
-      <fieldset disabled={!enabled} className="space-y-3 disabled:opacity-60">
+    <section aria-label="Block settings" data-tour="settings">
+      <h2 className="sr-only">{blockLabel(name, props, payload)}</h2>
+      <fieldset disabled={!enabled} className="disabled:opacity-60">
         {(name === 'HeadingElement' ||
           name === 'Heading' ||
           name === 'TextElement' ||
           name === 'Text') && (
           <>
-            <Field label="Text">
-              <Textarea
-                rows={3}
-                value={text('text')}
-                onChange={(event) => setProp('text', event.target.value, true)}
+            <SettingsGroup title="Text">
+              <Field label="Text">
+                <Textarea
+                  rows={3}
+                  value={text('text')}
+                  onChange={(event) => setProp('text', event.target.value, true)}
+                />
+              </Field>
+              <TextStyleSettings
+                props={props}
+                prefix=""
+                defaults={
+                  isHeading(name)
+                    ? { size: 20, weight: 700, align: 'center' }
+                    : { size: 16, weight: 400, align: 'left' }
+                }
+                setProp={setProp}
+                alignment
               />
-            </Field>
-            <AlignmentSetting
-              value={text('textAlign')}
-              onChange={(value) => setProp('textAlign', value)}
-            />
-            <ColorSetting
-              label="Text color"
-              value={props.color}
-              onChange={(value) => setProp('color', value, true)}
-            />
+              <ColorSetting
+                label="Text color"
+                value={props.color}
+                onChange={(value) => setProp('color', value, true)}
+              />
+            </SettingsGroup>
+            <ApplyToAll>
+              <ApplyToAllButton
+                label={isHeading(name) ? 'Apply to all headings' : 'Apply to all texts'}
+                onClick={applyToAll}
+              />
+            </ApplyToAll>
           </>
         )}
         {name === 'CategoryBlock' && (
-          <>
-            <Field label="Category">
-              <Select
-                size="sm"
-                value={text('course')}
-                onChange={(event) => setProp('course', event.target.value)}
-              >
-                <option value="">—</option>
-                {payload.catalog.courses.map((course) => (
-                  <option key={course.name} value={course.name}>
-                    {course.course}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <BooleanSetting
-              label="Show images"
-              checked={props.showImage !== false}
-              onChange={(value) => setProp('showImage', value)}
+          <SettingsGroup title="Category">
+            <TextStyleSettings
+              props={props}
+              prefix="category"
+              defaults={{ size: 20, weight: 700, align: 'center' }}
+              setProp={setProp}
+              alignment
+              casing
             />
             <ColorSetting
-              label="Category title color"
-              value={props.categoryColor}
-              onChange={(value) => setProp('categoryColor', value, true)}
+              label="Heading background"
+              value={props.categoryHeadingBgColor}
+              onChange={(value) => setProp('categoryHeadingBgColor', value, true)}
             />
-            <ColorSetting
-              label="Price color"
-              value={props.priceColor}
-              onChange={(value) => setProp('priceColor', value, true)}
+            <HeadingShapeSetting
+              value={text('categoryHeadingShape') || 'none'}
+              onChange={(value) => setProp('categoryHeadingShape', value)}
             />
-          </>
+          </SettingsGroup>
         )}
         {name === 'ItemBlock' && (
-          <>
-            <Field label="Item">
+          <SettingsGroup title="General">
+            <Field label="Background">
               <Select
                 size="sm"
-                value={text('item_code')}
-                onChange={(event) => setProp('item_code', event.target.value)}
+                value={props.backgroundMode === 'custom' ? 'custom' : 'none'}
+                onChange={(event) => setProp('backgroundMode', event.target.value)}
               >
-                <option value="">—</option>
-                {payload.catalog.items.map((item) => (
-                  <option key={item.item_code} value={item.item_code}>
-                    {item.name}
-                  </option>
-                ))}
+                <option value="none">None</option>
+                <option value="custom">Custom</option>
               </Select>
             </Field>
-            <BooleanSetting
-              label="Show images"
-              checked={props.showImage !== false}
-              onChange={(value) => setProp('showImage', value)}
-            />
+          </SettingsGroup>
+        )}
+        {(name === 'CategoryBlock' || name === 'ItemBlock') && (
+          <>
+            <SettingsGroup title="Product">
+              <TextStyleSettings
+                props={props}
+                prefix="item"
+                defaults={{ size: 16, weight: 500 }}
+                setProp={setProp}
+                casing
+              />
+            </SettingsGroup>
+            <SettingsGroup title="Price">
+              <TextStyleSettings
+                props={props}
+                prefix="price"
+                defaults={{ size: 14, weight: 400 }}
+                setProp={setProp}
+              />
+            </SettingsGroup>
+            <SettingsGroup title="Product image">
+              <BooleanSetting
+                label="Show"
+                checked={props.showImage !== false}
+                onChange={(value) => setProp('showImage', value)}
+              />
+            </SettingsGroup>
+            <ApplyToAll>
+              <ApplyToAllButton
+                label={
+                  name === 'CategoryBlock'
+                    ? 'Apply to all categories'
+                    : 'Apply to all products'
+                }
+                onClick={applyToAll}
+              />
+            </ApplyToAll>
           </>
         )}
         {name === 'HeaderBlock' && (
           <>
-            <BooleanSetting
-              label="Show logo"
-              checked={props.showLogo === true}
-              onChange={(value) => setProp('showLogo', value)}
-            />
-            <BooleanSetting
-              label="Show banner"
-              checked={props.showBanner === true}
-              onChange={(value) => setProp('showBanner', value)}
-            />
-            <BooleanSetting
-              label="Show address"
-              checked={props.showAddress === true}
-              onChange={(value) => setProp('showAddress', value)}
-            />
-            <BooleanSetting
-              label="Show social media"
-              checked={props.showSocialMedia === true}
-              onChange={(value) => setProp('showSocialMedia', value)}
-            />
-            <ColorSetting
-              label="Accent color"
-              value={props.color}
-              onChange={(value) => setProp('color', value, true)}
-            />
-            <ColorSetting
-              label="Background color"
-              value={props.backgroundColor}
-              onChange={(value) => setProp('backgroundColor', value, true)}
-            />
+            <SettingsGroup title="Images">
+              <BooleanSetting
+                label="Logo"
+                checked={props.showLogo === true}
+                onChange={(value) => setProp('showLogo', value)}
+              />
+              <BooleanSetting
+                label="Cover"
+                checked={props.showBanner === true}
+                onChange={(value) => setProp('showBanner', value)}
+              />
+            </SettingsGroup>
+            <SettingsGroup title="Business">
+              <BooleanSetting
+                label="Business info"
+                checked={props.showAddress === true}
+                onChange={(value) => setProp('showAddress', value)}
+              />
+              <BooleanSetting
+                label="Social media"
+                checked={props.showSocialMedia === true}
+                onChange={(value) => setProp('showSocialMedia', value)}
+              />
+            </SettingsGroup>
           </>
         )}
+        {name === 'MenuSectionBlock' && (
+          <SettingsGroup title="Menu section">
+            <Field label="Section title">
+              <Input
+                size="sm"
+                value={text('title')}
+                onChange={(event) => setProp('title', event.target.value, true)}
+              />
+            </Field>
+            <CoverSetting
+              value={text('coverImage')}
+              onChange={(value) => setProp('coverImage', value)}
+            />
+          </SettingsGroup>
+        )}
         {name === 'ContainerBlock' && (
-          <>
+          <SettingsGroup title="Site">
+            <BackgroundSetting
+              value={props.backgroundImage}
+              onChange={(value) => setProp('backgroundImage', value)}
+            />
             <ColorSetting
               label="Background color"
               value={props.backgroundColor}
@@ -199,73 +250,27 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               value={props.color}
               onChange={(value) => setProp('color', value, true)}
             />
-          </>
+          </SettingsGroup>
         )}
         {name === 'FeaturedBlock' && (
-          <p className="text-xs text-muted-foreground">
-            Shows menu items marked as featured.
-          </p>
-        )}
-        {name === 'NavigatorBlock' && (
-          <p className="text-xs text-muted-foreground">
-            Shows links to every category that has items.
-          </p>
+          <SettingsGroup title="General">
+            <BooleanSetting
+              label="Autoplay"
+              checked={props.autoPlay !== false}
+              onChange={(value) => setProp('autoPlay', value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Shows menu items marked as featured.
+            </p>
+          </SettingsGroup>
         )}
       </fieldset>
     </section>
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block space-y-1 text-sm">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-function AlignmentSetting({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (value: string | undefined) => void
-}) {
-  return (
-    <Field label="Alignment">
-      <Select
-        size="sm"
-        value={value}
-        onChange={(event) => onChange(event.target.value || undefined)}
-      >
-        <option value="">Default</option>
-        <option value="left">Left</option>
-        <option value="center">Center</option>
-        <option value="right">Right</option>
-      </Select>
-    </Field>
-  )
-}
-
-function BooleanSetting({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (value: boolean) => void
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <Checkbox
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
-  )
+function ApplyToAll({ children }: { children: ReactNode }) {
+  return <div className="py-3">{children}</div>
 }
 
 export function ColorSetting({

@@ -89,8 +89,6 @@ const MenuList: React.FC<MenuListProps> = ({ onItemClick }) => {
                 item={item.item}
                 onClick={() => onItemClick(item)}
                 disabled={isInteractionDisabled}
-                branch={posProfile?.branch}
-                company={posProfile?.company}
                 availability={availabilityMap[item.item]}
               />
             ))}

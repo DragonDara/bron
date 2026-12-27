@@ -27,6 +27,7 @@ class TestBuildPublicMenuPayload(unittest.TestCase):
 			published_font_theme=None,
 			published_color_theme=None,
 			private_notes="internal",
+			published_at="2026-01-15 09:30:00",
 		)
 		catalog = {"courses": [], "items": []}
 		profile = {"name": "Restaurant A", "currency": "KZT"}
@@ -65,6 +66,7 @@ class TestBuildPublicMenuPayload(unittest.TestCase):
 				"version": 2,
 				"nodes": {"ROOT": {"type": "Container"}},
 				"themes": {"font": None, "color": None},
+				"updated_at": "2026-01-15",
 			},
 		)
 		self.assertNotIn("DRAFT", payload["layout"]["nodes"])

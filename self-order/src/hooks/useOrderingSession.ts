@@ -260,15 +260,18 @@ export function useOrderingSession(initialContext?: OrderingContext) {
       // getItemAvailability(..., { skipCache: true }) contract documented
       // in lib/availability.ts.
       if (context.restaurant && context.company) {
-        for (const entry of cartItems) {
-          const availability = await getItemAvailability(
-            { item_code: entry.item.item, branch: context.restaurant, company: context.company },
-            { skipCache: true },
-          )
-          if (!availability.sellable) {
-            setError(`${entry.item.item_name}: ${getAvailabilityMessage(availability.reason_code)}`)
-            return false
-          }
+        const { restaurant: branch, company } = context
+        // Parallel lookups are sent as one batch request.
+        const results = await Promise.all(
+          cartItems.map((entry) =>
+            getItemAvailability({ item_code: entry.item.item, branch, company }, { skipCache: true }),
+          ),
+        )
+        const rejected = results.findIndex((availability) => !availability.sellable)
+        if (rejected >= 0) {
+          const { item_name } = cartItems[rejected].item
+          setError(`${item_name}: ${getAvailabilityMessage(results[rejected].reason_code)}`)
+          return false
         }
       }
 

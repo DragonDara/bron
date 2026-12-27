@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const callGetMock = vi.fn();
+const callPostMock = vi.fn();
 
 vi.mock('@ury/core', () => ({
   call: {
     get: (...args: any[]) => callGetMock(...args),
+    post: (...args: any[]) => callPostMock(...args),
   },
 }));
 
@@ -39,6 +41,7 @@ const buildAvailability = (overrides: Partial<ItemAvailability> = {}): ItemAvail
 describe('availability-api (pos)', () => {
   beforeEach(() => {
     callGetMock.mockReset();
+    callPostMock.mockReset();
     invalidateAvailabilityCache();
   });
 
@@ -103,5 +106,47 @@ describe('availability-api (pos)', () => {
     expect(callGetMock).toHaveBeenCalledTimes(2);
     expect(cached.available_qty).toBe(5);
     expect(live.available_qty).toBe(0);
+  });
+
+  it('sends lookups made in the same tick as one batch request, once per item', async () => {
+    callPostMock.mockResolvedValueOnce({
+      message: { 'ITEM-A': buildAvailability({ item_code: 'ITEM-A' }) },
+    });
+    const scope = { branch: 'Kozhikode', company: 'URY' };
+
+    const [a1, a2, broken] = await Promise.allSettled([
+      getItemAvailability({ item_code: 'ITEM-A', ...scope }),
+      getItemAvailability({ item_code: 'ITEM-A', ...scope }),
+      getItemAvailability({ item_code: 'ITEM-BROKEN', ...scope }),
+    ]);
+
+    expect(callGetMock).not.toHaveBeenCalled();
+    expect(callPostMock).toHaveBeenCalledExactlyOnceWith(
+      'ury.ury.api.ury_availability.get_menu_availability',
+      { item_codes: JSON.stringify(['ITEM-A', 'ITEM-BROKEN']), ...scope, department: undefined },
+    );
+    expect(a1).toEqual(a2);
+    expect(a1.status).toBe('fulfilled');
+    // An item the server omitted fails on its own, not the whole batch.
+    expect(broken.status).toBe('rejected');
+  });
+
+  it('does not let a skipCache lookup reuse a request already sent to the server', async () => {
+    const responses: Array<(value: unknown) => void> = [];
+    callGetMock.mockImplementation(() => new Promise((resolve) => responses.push(resolve)));
+    const params = { item_code: 'ITEM-001', branch: 'Kozhikode', company: 'URY' };
+
+    const stale = getItemAvailability(params);
+    await Promise.resolve();
+    const live = getItemAvailability(params, { skipCache: true });
+    await Promise.resolve();
+    expect(callGetMock).toHaveBeenCalledTimes(2);
+
+    responses[1]({ message: buildAvailability({ available_qty: 0 }) });
+    responses[0]({ message: buildAvailability({ available_qty: 5 }) });
+    await Promise.all([stale, live]);
+
+    // The older response arrived last and must not overwrite the newer one.
+    expect((await getItemAvailability(params)).available_qty).toBe(0);
   });
 });

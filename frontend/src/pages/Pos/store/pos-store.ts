@@ -203,6 +203,11 @@ const calculateItemPrice = (item: OrderItem): number => {
   return basePrice + addonsTotal;
 };
 
+/** A menu loaded this recently, and still in the store, is not fetched again. */
+const MENU_REUSE_MS = 30_000;
+let menuRequest: { key: string; promise: Promise<void> } | null = null;
+let loadedMenu: { key: string; items: MenuItem[]; loadedAt: number } | null = null;
+
 export const usePOSStore = create<POSStore>((set, get) => ({
   menuItems: [],
   categories: [],
@@ -352,38 +357,59 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     storage.setItem(CURRENCY_SYMBOL_CODE_KEY, currency);
   },
 
-  fetchMenuItems: async () => {
+  fetchMenuItems: () => {
     const { posProfile, selectedRoom, selectedOrderType } = get();
-    if (!posProfile?.restaurant) return;
+    if (!posProfile?.restaurant) return Promise.resolve();
 
-    try {
-      set({ menuLoading: true, error: null });
-      const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType);
-      
-      const menuItems: MenuItem[] = items.map((item: any) => ({
-        id: item.item,
-        name: item.item_name,
-        image: item.item_image || null,
-        price: typeof item.rate === 'string' ? parseFloat(item.rate) : item.rate || 0,
-        item: item.item,
-        item_name: item.item_name,
-        item_image: item.item_image,
-        course: item.course,
-        course_label: item.course_label || item.course,
-        description: item.description || '',
-        special_dish: item.special_dish || 0,
-        tax_rate: 0,
-      }));
-
-      set({ menuItems });
-      // fetchCategories surfaces its own error; it must not mask the menu itself loading fine.
-      await get().fetchCategories().catch(() => {});
-    } catch (error) {
-      set({ error: 'Failed to load menu items' });
-      console.error('Error loading menu items:', error);
-    } finally {
-      set({ menuLoading: false });
+    const key = JSON.stringify([posProfile.name, selectedRoom, selectedOrderType]);
+    // Startup asks for the menu from both initializeApp and MenuList.
+    if (menuRequest?.key === key) return menuRequest.promise;
+    if (
+      !menuRequest &&
+      loadedMenu?.key === key &&
+      loadedMenu.items === get().menuItems &&
+      Date.now() - loadedMenu.loadedAt < MENU_REUSE_MS
+    ) {
+      return Promise.resolve();
     }
+
+    const load = async () => {
+      try {
+        set({ menuLoading: true, error: null });
+        const items = await getRestaurantMenu(posProfile.name, selectedRoom, selectedOrderType);
+
+        const menuItems: MenuItem[] = items.map((item: any) => ({
+          id: item.item,
+          name: item.item_name,
+          image: item.item_image || null,
+          price: typeof item.rate === 'string' ? parseFloat(item.rate) : item.rate || 0,
+          item: item.item,
+          item_name: item.item_name,
+          item_image: item.item_image,
+          course: item.course,
+          course_label: item.course_label || item.course,
+          description: item.description || '',
+          special_dish: item.special_dish || 0,
+          tax_rate: 0,
+        }));
+
+        set({ menuItems });
+        loadedMenu = { key, items: menuItems, loadedAt: Date.now() };
+        // fetchCategories surfaces its own error; it must not mask the menu itself loading fine.
+        await get().fetchCategories().catch(() => {});
+      } catch (error) {
+        set({ error: 'Failed to load menu items' });
+        console.error('Error loading menu items:', error);
+      } finally {
+        set({ menuLoading: false });
+      }
+    };
+
+    const promise = load().finally(() => {
+      if (menuRequest?.promise === promise) menuRequest = null;
+    });
+    menuRequest = { key, promise };
+    return promise;
   },
 
   fetchAggregatorMenu: async (aggregator: string) => {

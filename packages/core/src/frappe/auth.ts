@@ -12,7 +12,29 @@ interface UserDoc {
   }>;
 }
 
-export const getLoggedUser = async (): Promise<LoggedUserResponse> => {
+type UserDetails = { roles: string[]; full_name: string };
+
+// Guards, headers and pages ask for the same user at once, so concurrent
+// callers share one request. Nothing is kept after it settles, so roles can
+// never go stale.
+const pendingRequests = new Map<string, Promise<unknown>>();
+
+const shareInFlight = <T>(key: string, request: () => Promise<T>): Promise<T> => {
+  let pending = pendingRequests.get(key) as Promise<T> | undefined;
+  if (!pending) {
+    pending = request().finally(() => pendingRequests.delete(key));
+    pendingRequests.set(key, pending);
+  }
+  return pending;
+};
+
+export const getLoggedUser = (): Promise<LoggedUserResponse> =>
+  shareInFlight('logged-user', fetchLoggedUser);
+
+export const getUserRoles = (email: string): Promise<UserDetails> =>
+  shareInFlight(`user-roles:${email}`, () => fetchUserRoles(email));
+
+const fetchLoggedUser = async (): Promise<LoggedUserResponse> => {
   try {
     const response = await auth.getLoggedInUser();
     return response as LoggedUserResponse;
@@ -22,7 +44,7 @@ export const getLoggedUser = async (): Promise<LoggedUserResponse> => {
   }
 };
 
-export const getUserRoles = async (email: string): Promise<{ roles: string[]; full_name: string }> => {
+const fetchUserRoles = async (email: string): Promise<UserDetails> => {
   try {
     // Prefer frappe.boot session data: it reflects the user's *effective* roles
     // (including roles granted outside the User doctype's persisted "Has Role"
@@ -60,10 +82,12 @@ export const getUserRoles = async (email: string): Promise<{ roles: string[]; fu
 
 export const login = async (username: string, password: string): Promise<void> => {
   await auth.loginWithUsernamePassword({ username, password });
+  pendingRequests.clear();
 };
 
 export const logout = async () => {
   try {
+    pendingRequests.clear();
     return auth.logout();
   }catch(e){
     console.error('Error logging out:', e);

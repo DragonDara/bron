@@ -139,7 +139,22 @@ export async function getPosProfileFull(posProfileName: string): Promise<PosProf
   return res.message;
 }
 
-export async function getCombinedPosProfile(): Promise<PosProfileCombined> {
+let pendingCombinedProfile: Promise<PosProfileCombined> | null = null;
+
+/**
+ * The store and `AuthGuard` both load the profile at startup; concurrent
+ * callers share one load. Nothing is kept once it settles.
+ */
+export function getCombinedPosProfile(): Promise<PosProfileCombined> {
+  if (!pendingCombinedProfile) {
+    pendingCombinedProfile = loadCombinedPosProfile().finally(() => {
+      pendingCombinedProfile = null;
+    });
+  }
+  return pendingCombinedProfile;
+}
+
+async function loadCombinedPosProfile(): Promise<PosProfileCombined> {
   // Get limited fields first
   const limitedProfile = await getPosProfileLimitedFields();
   console.log('limitedProfile', limitedProfile);

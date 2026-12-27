@@ -583,6 +583,10 @@ class TestGetModuleRecords(FrappeTestCase):
             called_kwargs = mock_get_all.call_args.kwargs
             self.assertEqual(called_kwargs.get("fields"), ["*"])
 
+            get_module_records("Item", names_only="1")
+
+            self.assertEqual(mock_get_all.call_args.kwargs.get("fields"), ["name"])
+
     def test_module_records_with_no_branch_parameter(self):
         """Module records works without branch parameter."""
         with patch(f"{MODULE}.frappe.db.exists") as mock_exists, \

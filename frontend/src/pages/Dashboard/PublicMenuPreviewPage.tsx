@@ -19,6 +19,7 @@ export function PublicMenuPreviewPage() {
   const [editorData, setEditorData] = useState<PublicMenuEditorResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
 
   useEffect(() => {
     let active = true;
@@ -71,16 +72,35 @@ export function PublicMenuPreviewPage() {
             {translate('Draft preview')}
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() =>
-            navigate(`/public-menu/editor/${encodeURIComponent(name)}`)
-          }
-        >
-          {translate('Edit menu layout')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {(['mobile', 'desktop'] as const).map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              variant={device === option ? 'default' : 'outline'}
+              aria-pressed={device === option}
+              onClick={() => setDevice(option)}
+            >
+              {translate(option === 'mobile' ? 'Mobile' : 'Desktop')}
+            </Button>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              navigate(`/public-menu/editor/${encodeURIComponent(name)}`)
+            }
+          >
+            {translate('Edit menu layout')}
+          </Button>
+        </div>
       </PageToolbar>
-      <MenuRenderer payload={editorData.payload} />
+      <div
+        className="mx-auto overflow-clip rounded-lg border border-border"
+        style={{ width: device === 'mobile' ? 390 : '100%', maxWidth: '48rem' }}
+      >
+        <MenuRenderer payload={editorData.payload} />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { call } from '@ury/core'
+import { createAvailabilityLoader } from '@ury/core/availability'
 
 /**
  * Read-only adapter for menu display. Order acceptance stays on sync_order /
@@ -73,51 +74,18 @@ export const getAvailabilityMessage = (reasonCode: string | null | undefined): s
 
 const CACHE_TTL_MS = 30_000
 
-interface CacheEntry {
-  value: ItemAvailability
-  expiresAt: number
-}
-
-const cache = new Map<string, CacheEntry>()
-
-const buildCacheKey = (params: GetItemAvailabilityParams): string =>
-  [params.item_code, params.branch, params.company, params.department || ''].join('::')
+// Cards mounted together share one batch request (see @ury/core/availability).
+const loader = createAvailabilityLoader<ItemAvailability>(() => call, CACHE_TTL_MS)
 
 export const invalidateAvailabilityCache = (params?: GetItemAvailabilityParams) => {
-  if (!params) {
-    cache.clear()
-    return
-  }
-  cache.delete(buildCacheKey(params))
+  loader.invalidate(params)
 }
 
 interface GetItemAvailabilityOptions {
   skipCache?: boolean
 }
 
-export const getItemAvailability = async (
+export const getItemAvailability = (
   params: GetItemAvailabilityParams,
   options: GetItemAvailabilityOptions = {}
-): Promise<ItemAvailability> => {
-  const key = buildCacheKey(params)
-
-  if (!options.skipCache) {
-    const cached = cache.get(key)
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value
-    }
-  }
-
-  const response = await call.get<{ message: ItemAvailability }>(
-    'ury.ury.api.ury_availability.get_item_availability',
-    {
-      item_code: params.item_code,
-      branch: params.branch,
-      company: params.company,
-      department: params.department,
-    }
-  )
-  const value = response.message
-  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
-  return value
-}
+): Promise<ItemAvailability> => loader.load(params, options)

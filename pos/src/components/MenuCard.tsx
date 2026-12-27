@@ -1,13 +1,11 @@
-import { FC, useEffect, useState } from 'react';
+import { FC } from 'react';
 import { MenuItemCard } from '@ury/ui';
 import { formatCurrency } from '@ury/core';
 import { t } from '../i18n';
 import {
   getAvailabilityTranslationKey,
-  getItemAvailability,
   ItemAvailability,
 } from '../lib/availability-api';
-import { t } from '../i18n';
 
 interface MenuCardProps {
   id: string;
@@ -18,8 +16,7 @@ interface MenuCardProps {
   item: string;
   onClick?: () => void;
   disabled?: boolean;
-  branch?: string;
-  company?: string;
+  /** Loaded by the owning list (`useMenuAvailability`); absent means unknown. */
   availability?: ItemAvailability | null;
 }
 
@@ -28,38 +25,11 @@ const MenuCard: FC<MenuCardProps> = ({
   price,
   item_image,
   course,
-  item,
+  item: _item,
   onClick,
   disabled,
-  branch,
-  company,
-  availability: propAvailability,
+  availability,
 }) => {
-  const [internalAvailability, setInternalAvailability] = useState<ItemAvailability | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (propAvailability !== undefined) {
-      return;
-    }
-    if (!branch || !company || !item) {
-      setInternalAvailability(null);
-      return;
-    }
-    getItemAvailability({ item_code: item, branch, company })
-      .then((result) => {
-        if (!cancelled) setInternalAvailability(result);
-      })
-      .catch(() => {
-        if (!cancelled) setInternalAvailability(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [item, branch, company, propAvailability]);
-
-  const availability = propAvailability !== undefined ? propAvailability : internalAvailability;
-
   // `available_qty == null` means "unconstrained" (e.g. an "Always
   // Available" override) -- never treat it as zero/out-of-stock.
   const isUnavailable =

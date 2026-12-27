@@ -44,19 +44,11 @@ describe("CustomerSelect", () => {
     expect(getByTestId("picker")).toBeInTheDocument();
   });
 
-  it("does not pass an orderType filter to the picker (picker always searches all customers)", () => {
-    pickerProps.mockClear();
-    render(<CustomerSelect />);
-    expect(pickerProps).toHaveBeenCalled();
-    expect(pickerProps.mock.calls[0][0]).not.toHaveProperty("orderType");
-  });
-
-  it("keeps the picker enabled while an order is being updated (customer can change on an open order)", () => {
+  it("locks the picker while an order is being updated", () => {
     storeState.isUpdatingOrder = true;
     pickerProps.mockClear();
     render(<CustomerSelect />);
-    expect(pickerProps.mock.calls[0][0].disabled).toBeFalsy();
-    storeState.isUpdatingOrder = false;
+    expect(pickerProps.mock.calls[0][0].disabled).toBe(true);
   });
 
   it("still disables the picker when the parent disables it", () => {

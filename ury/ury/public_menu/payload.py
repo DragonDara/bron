@@ -58,6 +58,10 @@ def build_public_menu_payload(restaurant_name):
 		"translations": translations,
 		"locales": locales,
 	}
+	published_at = public_menu.get("published_at")
+	if published_at:
+		# Shown to guests as "Updated <date>".
+		payload["layout"]["updated_at"] = str(published_at)[:10]
 	cache_payload(restaurant.name, payload)
 	return payload
 

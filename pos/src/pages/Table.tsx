@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Layout, Square } from 'lucide-react';
+import { pollWhileVisible } from '@ury/core/poll';
 import { usePOSStore } from '../store/pos-store';
 import { useRootStore } from '../store/root-store';
 import {
@@ -112,11 +113,11 @@ const TableView = () => {
     };
 
     fetchReservations();
-    const intervalId = setInterval(fetchReservations, 15000);
+    const stopPolling = pollWhileVisible(fetchReservations, 15000);
 
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
+      stopPolling();
     };
   }, [branch]);
 

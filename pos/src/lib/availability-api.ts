@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { call } from '@ury/core';
+import { createAvailabilityLoader } from '@ury/core/availability';
 
 /**
  * Thin, read-only adapter over V3-44's `get_item_availability` whitelisted
@@ -130,22 +131,10 @@ export const getAvailabilityTranslationKey = (
 
 const CACHE_TTL_MS = 30_000;
 
-interface CacheEntry {
-  value: ItemAvailability;
-  expiresAt: number;
-}
-
-const cache = new Map<string, CacheEntry>();
-
-const buildCacheKey = (params: GetItemAvailabilityParams): string =>
-  [params.item_code, params.branch, params.company, params.department || ''].join('::');
+const loader = createAvailabilityLoader<ItemAvailability>(() => call, CACHE_TTL_MS);
 
 export const invalidateAvailabilityCache = (params?: GetItemAvailabilityParams) => {
-  if (!params) {
-    cache.clear();
-    return;
-  }
-  cache.delete(buildCacheKey(params));
+  loader.invalidate(params);
 };
 
 interface GetItemAvailabilityOptions {
@@ -157,28 +146,8 @@ export const getItemAvailability = async (
   params: GetItemAvailabilityParams,
   options: GetItemAvailabilityOptions = {},
 ): Promise<ItemAvailability> => {
-  const key = buildCacheKey(params);
-
-  if (!options.skipCache) {
-    const cached = cache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value;
-    }
-  }
-
   try {
-    const response = await call.get<{ message: ItemAvailability }>(
-      'ury.ury.api.ury_availability.get_item_availability',
-      {
-        item_code: params.item_code,
-        branch: params.branch,
-        company: params.company,
-        department: params.department,
-      },
-    );
-    const value = response.message;
-    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-    return value;
+    return await loader.load(params, options);
   } catch (error: any) {
     if (error._server_messages) {
       const messages = JSON.parse(error._server_messages);

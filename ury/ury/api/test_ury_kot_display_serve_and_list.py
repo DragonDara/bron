@@ -13,6 +13,7 @@ read/status-transition endpoints over an already-created URY KOT, not the
 document's own lifecycle hooks.
 """
 
+import json
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -23,6 +24,8 @@ from ury.ury.api.ury_kot_display import (
 	_attach_item_states,
 	build_dashboard_summary,
 	get_site_name,
+	kot_list,
+	served_kot_list,
 	serve_kot,
 )
 
@@ -160,6 +163,73 @@ class TestServeKotEnsuresReadyBeforeServe(FrappeTestCase):
 
 		mock_log_error.assert_called_once()
 		self.assertEqual(calls["order_status"], "Served")
+
+
+class TestKotListBatching(FrappeTestCase):
+	KOTS = [("K1", "Grill", "I1"), ("K2", "Grill", "I2"), ("K3", "Grill", "I1"), ("K4", None, "I4")]
+
+	def _get_all(self, doctype, **kwargs):
+		self.queries.append(doctype)
+		if kwargs.get("fields") == ["original_kot"]:
+			return [{"original_kot": "K3"}]
+		if doctype == "URY KOT":
+			return [
+				frappe._dict(name=name, production=production, invoice=invoice)
+				for name, production, invoice in self.KOTS
+				if name in kwargs["filters"]["name"][1]
+			]
+		if doctype == "URY KOT Items":
+			return [
+				frappe._dict(name="R1", parent="K1", idx=1),
+				frappe._dict(name="R2", parent="K1", idx=2),
+			]
+		if doctype == "POS Invoice":
+			return [
+				frappe._dict(name="I1", order_type="Dine In"),
+				frappe._dict(name="I2", order_type="Take Away"),
+			]
+		return []
+
+	def _get_doc(self, *args):
+		if isinstance(args[0], dict):
+			return frappe._dict(args[0])
+		# Only the production unit is still loaded by name.
+		self.assertEqual(args, ("URY Production Unit", "Grill"))
+		unit = MagicMock(enable_order_type_wise_display_on_mosaic=1)
+		unit.get.return_value = [frappe._dict(order_type="Dine In")]
+		return unit
+
+	def _call(self, endpoint):
+		self.queries = []
+		meta = MagicMock()
+		meta.get_table_fields.return_value = [
+			frappe._dict(fieldname="kot_items", options="URY KOT Items")
+		]
+		with patch(f"{MODULE}.frappe.get_roles", return_value=["URY Admin"]), \
+			patch(f"{MODULE}.frappe.db.get_value", return_value=None) as mock_get_value, \
+			patch(f"{MODULE}.frappe.get_list", return_value=[frappe._dict(name=k[0]) for k in self.KOTS]), \
+			patch(f"{MODULE}.frappe.get_all", side_effect=self._get_all), \
+			patch(f"{MODULE}.frappe.get_meta", return_value=meta), \
+			patch(f"{MODULE}.frappe.get_doc", side_effect=self._get_doc), \
+			patch(f"{MODULE}.frappe.as_json", side_effect=json.dumps):
+			result = endpoint()
+		# Only the three POS Profile settings are read one value at a time.
+		self.assertEqual({c.args[0] for c in mock_get_value.call_args_list}, {"POS Profile"})
+		for doctype in ("URY KOT Items", "POS Invoice"):
+			self.assertEqual(self.queries.count(doctype), 1)
+		return result["KOT"]
+
+	def test_kot_list_batches_and_filters(self):
+		kots = self._call(kot_list)
+
+		self.assertEqual([k["name"] for k in kots], ["K1", "K4"])
+		self.assertEqual([i["name"] for i in kots[0]["kot_items"]], ["R1", "R2"])
+		self.assertEqual(kots[0]["kot_items"][0]["state"], "QUEUED")
+
+	def test_served_kot_list_keeps_cancel_confirmed_originals(self):
+		kots = self._call(served_kot_list)
+
+		self.assertEqual([k["name"] for k in kots], ["K1", "K3", "K4"])
 
 
 class TestAttachItemStates(FrappeTestCase):

@@ -475,21 +475,43 @@ def _linked_item_options(child_doctype, parent_item_code, invoice_price_list):
         fields=["item"],
     )
 
+    linked_codes = list(dict.fromkeys(row.item for row in rows if row.item))
+    if not linked_codes:
+        return []
+    linked_items = {
+        item.name: item
+        for item in frappe.get_all(
+            "Item",
+            filters={"name": ["in", linked_codes]},
+            fields=["name", "item_code", "item_name", "image"],
+        )
+    }
+
+    prices = {}
+    if invoice_price_list and linked_items:
+        # get_values shares get_value's default ordering, so the first row per
+        # item is the same Item Price a per-item get_value would return.
+        for price_row in frappe.db.get_values(
+            "Item Price",
+            {
+                "item_code": ["in", [item.item_code for item in linked_items.values()]],
+                "price_list": invoice_price_list,
+            },
+            ["item_code", "price_list_rate"],
+            as_dict=True,
+        ):
+            prices.setdefault(price_row.item_code, price_row.price_list_rate)
+
     options = []
     for row in rows:
-        linked = frappe.db.get_value("Item", row.item, ["item_code", "item_name", "image"], as_dict=True)
+        linked = linked_items.get(row.item)
         if not linked:
             continue
-        price = None
-        if invoice_price_list:
-            price = frappe.db.get_value(
-                "Item Price", {"item_code": linked.item_code, "price_list": invoice_price_list}, "price_list_rate"
-            )
         options.append({
             "item_code": linked.item_code,
             "item_name": linked.item_name,
             "image": linked.image,
-            "rate": price,
+            "rate": prices.get(linked.item_code),
         })
     return options
 

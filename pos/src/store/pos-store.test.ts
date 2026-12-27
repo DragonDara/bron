@@ -23,6 +23,7 @@ vi.mock('../lib/payment-api', () => ({ getPaymentModes: vi.fn() }));
 import { usePOSStore, type OrderItem } from './pos-store';
 import { getRestaurantMenu } from '../lib/menu-api';
 import { getMenuCourses } from '../lib/menu-course-api';
+import { clearMenuCache } from '../lib/menu-cache';
 import { getCombinedPosProfile, getCurrencyInfo } from '../lib/pos-profile-api';
 import { getOrderForEdit, type POSInvoice } from '../lib/order-api';
 import { getCurrencySymbol, setCurrency } from '@ury/core';
@@ -78,6 +79,7 @@ describe('usePOSStore customer-priced menu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    clearMenuCache();
     usePOSStore.setState({
       posProfile: { name: 'POS-1', restaurant: 'R-1' } as never,
       selectedRoom: 'Hall',
@@ -87,6 +89,19 @@ describe('usePOSStore customer-priced menu', () => {
       menuItems: [],
       activeOrders: [],
     });
+  });
+
+  it('shares one menu request between concurrent callers and reuses it for the next order', async () => {
+    vi.mocked(getRestaurantMenu).mockResolvedValue([menuRow('Burger', 500)]);
+    const { fetchMenuItems } = usePOSStore.getState();
+
+    await Promise.all([fetchMenuItems(), fetchMenuItems()]);
+    usePOSStore.setState({ menuItems: [] });
+    await fetchMenuItems();
+
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(1);
+    expect(getMenuCourses).toHaveBeenCalledTimes(1);
+    expect(usePOSStore.getState().menuItems[0].price).toBe(500);
   });
 
   it('reloads the menu for the new customer and reprices cart lines', async () => {
@@ -133,6 +148,67 @@ describe('usePOSStore customer-priced menu', () => {
     expect(usePOSStore.getState().menuItems[0].price).toBe(500);
     expect(usePOSStore.getState().menuCustomer).toBe('CompanyName');
     expect(usePOSStore.getState().menuLoading).toBe(false);
+  });
+});
+
+describe('usePOSStore menu kept for the shift', () => {
+  const courses = [{ name: 'Main', label: 'Main' }];
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    clearMenuCache();
+    usePOSStore.setState({
+      posProfile: { name: 'POS-1', restaurant: 'R-1' } as never,
+      selectedRoom: null,
+      selectedOrderType: 'Take Away' as never,
+      selectedCustomer: null,
+      menuItems: [],
+      categories: [],
+    });
+    vi.mocked(getRestaurantMenu).mockResolvedValue([menuRow('Burger', 500)]);
+    vi.mocked(getMenuCourses).mockResolvedValue(courses);
+  });
+
+  it('restores items and categories without a request during the same shift', async () => {
+    const { fetchMenuItems, loadShiftMenu } = usePOSStore.getState();
+    await fetchMenuItems();
+    loadShiftMenu('SHIFT-1');
+    usePOSStore.setState({ menuItems: [], categories: [] });
+
+    void fetchMenuItems();
+    loadShiftMenu('SHIFT-1');
+
+    expect(usePOSStore.getState().menuItems).toHaveLength(1);
+    expect(usePOSStore.getState().categories).toEqual(courses);
+    expect(usePOSStore.getState().menuLoading).toBe(false);
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads the menu again for a new shift', async () => {
+    const { fetchMenuItems, loadShiftMenu } = usePOSStore.getState();
+    await fetchMenuItems();
+    loadShiftMenu('SHIFT-1');
+    vi.mocked(getRestaurantMenu).mockResolvedValue([menuRow('Burger', 550)]);
+
+    loadShiftMenu('SHIFT-2');
+
+    await vi.waitFor(() => expect(usePOSStore.getState().menuItems[0].price).toBe(550));
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not keep an empty menu or one that lost its categories', async () => {
+    const { fetchMenuItems } = usePOSStore.getState();
+    vi.mocked(getRestaurantMenu).mockResolvedValueOnce([]);
+    await fetchMenuItems();
+
+    vi.mocked(getMenuCourses).mockRejectedValueOnce(new Error('offline'));
+    await fetchMenuItems();
+    expect(usePOSStore.getState().menuItems).toHaveLength(1);
+    expect(usePOSStore.getState().error).toBe('Failed to load menu categories');
+
+    await fetchMenuItems();
+    expect(getRestaurantMenu).toHaveBeenCalledTimes(3);
+    expect(usePOSStore.getState().error).toBeNull();
   });
 });
 

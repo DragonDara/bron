@@ -1,26 +1,21 @@
 import { ROOT_NODE, useEditor } from '@craftjs/core'
 import {
+  Clipboard,
   ClipboardPaste,
-  Copy,
   Lock,
+  LockOpen,
   Monitor,
   Redo2,
-  Smartphone,
+  TabletSmartphone,
   Undo2,
-  Unlock,
   type LucideIcon,
 } from 'lucide-react'
-import { createElement, type ElementType, useEffect, useState } from 'react'
-import { Button, cn } from '@ury/ui'
-import { MENU_BLOCK_RESOLVER } from './blocks'
-import { isRecord } from './editor-context'
-import { useInsertBlock } from './editor-hooks'
+import { useContext, useEffect } from 'react'
+import { Button } from '@ury/ui'
+import { isRecord, StyleClipboardContext } from './editor-context'
+import { styleProps } from './style-options'
 
 export type EditorDevice = 'mobile' | 'desktop'
-
-type CopiedBlock = { name: string; props: Record<string, unknown> }
-
-const BLOCK_COMPONENTS: Record<string, ElementType> = MENU_BLOCK_RESOLVER
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -37,9 +32,8 @@ export function FloatingBar({
   device: EditorDevice
   onDeviceChange: (device: EditorDevice) => void
 }) {
-  const insert = useInsertBlock()
-  const [copied, setCopied] = useState<CopiedBlock | null>(null)
-  const { actions, canUndo, canRedo, enabled, copyable } = useEditor(
+  const clipboard = useContext(StyleClipboardContext)
+  const { actions, canUndo, canRedo, enabled, selected } = useEditor(
     (state, query) => {
       const selectedId = query.getEvent('selected').first()
       const node = selectedId ? state.nodes[selectedId] : undefined
@@ -47,13 +41,10 @@ export function FloatingBar({
         enabled: state.options.enabled,
         canUndo: query.history.canUndo(),
         canRedo: query.history.canRedo(),
-        copyable:
-          node !== undefined &&
-          selectedId !== ROOT_NODE &&
-          !node.data.isCanvas &&
-          node.data.name in BLOCK_COMPONENTS
+        selected:
+          node !== undefined && selectedId !== ROOT_NODE
             ? {
-                name: node.data.name,
+                id: selectedId,
                 props: isRecord(node.data.props) ? node.data.props : {},
               }
             : null,
@@ -68,16 +59,14 @@ export function FloatingBar({
     if (enabled && canRedo) actions.history.redo()
   }
   const copy = () => {
-    if (!copyable) return
-    setCopied({
-      name: copyable.name,
-      props: JSON.parse(JSON.stringify(copyable.props)) as Record<string, unknown>,
-    })
+    if (selected) clipboard.copy(styleProps(selected.props))
   }
   const paste = () => {
-    const Component = copied ? BLOCK_COMPONENTS[copied.name] : undefined
-    if (!enabled || !copied || !Component) return
-    insert(createElement(Component, copied.props))
+    const copied = clipboard.copied
+    if (!enabled || !selected || !copied) return
+    actions.setProp(selected.id, (props: Record<string, unknown>) => {
+      Object.assign(props, copied)
+    })
   }
   const toggleLock = () => {
     if (enabled) actions.selectNode()
@@ -107,34 +96,28 @@ export function FloatingBar({
     <div
       role="toolbar"
       aria-label="Editor tools"
-      className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border bg-card p-1 text-card-foreground shadow-lg"
+      data-tour="toolbar"
+      className="pointer-events-auto flex h-12 min-w-[200px] items-center justify-between rounded-full bg-foreground px-1 text-background shadow-lg"
     >
       <BarButton icon={Undo2} label="Undo" shortcut="Control+Z" disabled={!enabled || !canUndo} onClick={undo} />
       <BarButton icon={Redo2} label="Redo" shortcut="Control+Shift+Z Control+Y" disabled={!enabled || !canRedo} onClick={redo} />
       <Divider />
       <BarButton
-        icon={Smartphone}
-        label="Mobile"
-        pressed={device === 'mobile'}
-        onClick={() => onDeviceChange('mobile')}
-      />
-      <BarButton
-        icon={Monitor}
-        label="Desktop"
-        pressed={device === 'desktop'}
-        onClick={() => onDeviceChange('desktop')}
+        icon={device === 'mobile' ? Monitor : TabletSmartphone}
+        label={device === 'mobile' ? 'Switch to desktop' : 'Switch to mobile'}
+        onClick={() => onDeviceChange(device === 'mobile' ? 'desktop' : 'mobile')}
       />
       <Divider />
-      <BarButton icon={Copy} label="Copy block" disabled={!enabled || !copyable} onClick={copy} />
+      <BarButton icon={Clipboard} label="Copy style" disabled={!enabled || !selected} onClick={copy} />
       <BarButton
         icon={ClipboardPaste}
-        label="Paste block"
-        disabled={!enabled || !copied}
+        label="Paste style"
+        disabled={!enabled || !selected || !clipboard.copied}
         onClick={paste}
       />
       <Divider />
       <BarButton
-        icon={enabled ? Unlock : Lock}
+        icon={enabled ? LockOpen : Lock}
         label={enabled ? 'Lock editing' : 'Unlock editing'}
         pressed={!enabled}
         onClick={toggleLock}
@@ -144,7 +127,7 @@ export function FloatingBar({
 }
 
 function Divider() {
-  return <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
+  return <span aria-hidden className="mx-1 h-6 w-px bg-background/30" />
 }
 
 function BarButton({
@@ -167,7 +150,7 @@ function BarButton({
       type="button"
       size="icon"
       variant="ghost"
-      className={cn('size-8 rounded-full', pressed && 'bg-muted text-primary')}
+      className="size-10 rounded-full text-background hover:bg-background/15 hover:text-background disabled:opacity-40"
       title={label}
       aria-label={label}
       aria-keyshortcuts={shortcut}

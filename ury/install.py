@@ -70,6 +70,10 @@ def after_install():
     # prevent, so it must fail loudly rather than leave the site half-set-up.
     ensure_role_permissions()
 
+    from ury.patches.v3_47 import add_order_lookup_indexes
+
+    add_order_lookup_indexes.execute()
+
 
 def before_tests():
 	"""frappe.utils.install.before_tests() (the default hook) no-ops

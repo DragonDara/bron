@@ -1,8 +1,9 @@
 from unittest.mock import patch
 
+import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from ury.ury.api.ury_production_context import resolve_production_context
+from ury.ury.api.ury_production_context import resolve_production_context, resolve_production_contexts
 
 
 class TestResolveProductionContext(FrappeTestCase):
@@ -145,3 +146,57 @@ class TestResolveProductionContext(FrappeTestCase):
 			self.assertIsNone(resolve_production_context("ITEM-CAKE", "Branch A", company="Test Company"))
 
 		self.assertIn(("Branch", "Branch A", "company"), [c.args for c in mock_get_value.call_args_list])
+
+
+class TestResolveProductionContexts(FrappeTestCase):
+	def _resolve(self, items, configs, **kwargs):
+		rows = {
+			"URY Item Production Configuration": configs,
+			"URY Production Unit": [{"name": "Grill", "warehouse": "Grill WH", "enabled": 0}],
+			"URY Production Department": [
+				{"name": "Kitchen", "department_warehouse": "Kitchen WH", "enabled": 1}
+			],
+		}
+		module = "ury.ury.api.ury_production_context.frappe"
+		with (
+			patch(f"{module}.get_all", side_effect=lambda dt, **_: [frappe._dict(r) for r in rows[dt]]),
+			patch(f"{module}.db.get_value", return_value="Test Company"),
+		):
+			return resolve_production_contexts(items, "Branch A", **kwargs)
+
+	def _config(self, item, policy, **values):
+		return {
+			"item": item,
+			"production_policy": policy,
+			"department": "Kitchen",
+			"production_unit": "Grill",
+			**values,
+		}
+
+	def test_resolves_each_item_from_shared_reads(self):
+		result = self._resolve(
+			["CAKE", "BURGER", "WATER", "NONE"],
+			[
+				self._config("CAKE", "PRE_PRODUCED"),
+				self._config("BURGER", "MADE_TO_ORDER"),
+				self._config("WATER", "DIRECT_RETAIL", production_unit=None, direct_retail_warehouse="Shop"),
+			],
+			company="Test Company",
+		)
+
+		self.assertEqual(result["CAKE"].warehouse, "Kitchen WH")
+		self.assertEqual(result["BURGER"].warehouse, "Grill WH")
+		self.assertEqual(result["WATER"].warehouse, "Shop")
+		self.assertEqual(result["BURGER"].production_unit_disabled, 1)
+		self.assertEqual(result["WATER"].production_unit_disabled, 0)
+		self.assertIsNone(result["NONE"])
+
+	def test_ambiguous_config_and_foreign_company_resolve_to_none(self):
+		duplicated = [self._config("CAKE", "PRE_PRODUCED"), self._config("CAKE", "MADE_TO_ORDER")]
+		self.assertIsNone(self._resolve(["CAKE"], duplicated)["CAKE"])
+		single = [self._config("CAKE", "PRE_PRODUCED")]
+		self.assertIsNone(self._resolve(["CAKE"], single, company="Other")["CAKE"])
+
+	def test_item_stored_in_another_letter_case_is_left_for_single_lookup(self):
+		result = self._resolve(["Cake", "CAKE"], [self._config("Cake", "PRE_PRODUCED")])
+		self.assertEqual(list(result), ["Cake"])

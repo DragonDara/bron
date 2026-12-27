@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -26,7 +26,23 @@ const payload = {
   layout: {
     title: 'Основное меню',
     version: 2,
-    nodes: {},
+    nodes: {
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['header', 'category'],
+      },
+      header: {
+        type: { resolvedName: 'HeaderBlock' },
+        props: { showLogo: false, showBanner: false, showAddress: true },
+        nodes: [],
+      },
+      category: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Основные блюда', showImage: false },
+        nodes: [],
+      },
+    },
   },
   catalog: {
     courses: [
@@ -65,29 +81,9 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
-  it('renders snapshot blocks and appends courses missing from the snapshot', () => {
+  it('hides courses the layout does not place, including from search', () => {
     const snapshotPayload = {
       ...payload,
-      layout: {
-        ...payload.layout,
-        nodes: {
-          ROOT: {
-            type: { resolvedName: 'ContainerBlock' },
-            props: {},
-            nodes: ['header', 'category'],
-          },
-          header: {
-            type: { resolvedName: 'HeaderBlock' },
-            props: { showLogo: false, showBanner: false },
-            nodes: [],
-          },
-          category: {
-            type: { resolvedName: 'CategoryBlock' },
-            props: { course: 'Основные блюда', showImage: false },
-            nodes: [],
-          },
-        },
-      },
       catalog: {
         courses: [
           ...payload.catalog.courses,
@@ -120,8 +116,107 @@ describe('QR menu', () => {
     render(<App rawPayload={snapshotPayload} />)
 
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Напитки' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Чай' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Чай' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Чай' } })
+
+    expect(screen.getByText('Ничего не найдено.')).toBeInTheDocument()
+  })
+
+  it('finds a dish despite a typo and opens it from the results', () => {
+    render(<App rawPayload={payload} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
+    const search = screen.getByRole('dialog', { name: 'Поиск по меню' })
+    fireEvent.change(within(search).getByRole('searchbox'), {
+      target: { value: 'бурегр' },
+    })
+    const result = within(search).getByRole('button', { name: /Бургер/ })
+    expect(result).toHaveTextContent(/2.?500 ₸/)
+
+    fireEvent.click(result)
+    const details = screen.getByRole('dialog', { name: 'Бургер' })
+    fireEvent.click(within(details).getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog', { name: 'Бургер' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows one card for a section split into two blocks', () => {
+    const course = (name: string) => ({
+      name,
+      course: name,
+      icon: null,
+      cover_image: null,
+      sort_order: 0,
+    })
+    const item = (name: string) => ({
+      ...payload.catalog.items[0],
+      item_code: name,
+      name: `${name} dish`,
+      course: name,
+    })
+    const section = (title: string, child: string) => ({
+      type: { resolvedName: 'MenuSectionBlock' },
+      props: { title },
+      nodes: [child],
+    })
+    const category = (name: string) => ({
+      type: { resolvedName: 'CategoryBlock' },
+      props: { course: name },
+      nodes: [],
+    })
+
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          layout: {
+            ...payload.layout,
+            nodes: {
+              ROOT: {
+                type: { resolvedName: 'ContainerBlock' },
+                props: {},
+                nodes: ['nav', 's1', 's2', 's3'],
+              },
+              nav: { type: { resolvedName: 'NavigatorBlock' }, props: {}, nodes: [] },
+              s1: section('Кухня', 'a'),
+              s2: section('Бар', 'b'),
+              s3: section('Кухня', 'c'),
+              a: category('Супы'),
+              b: category('Вино'),
+              c: category('Десерты'),
+            },
+          },
+          catalog: {
+            courses: [course('Супы'), course('Вино'), course('Десерты')],
+            items: [item('Супы'), item('Вино'), item('Десерты')],
+          },
+        }}
+      />,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'Разделы меню' })
+    expect(within(nav).getAllByRole('link', { name: 'Кухня' })).toHaveLength(1)
+    expect(within(nav).getByRole('link', { name: 'Десерты' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Вино' })).not.toBeInTheDocument()
+  })
+
+  it('credits Bron and shows when the menu was last published', () => {
+    render(
+      <App
+        rawPayload={{
+          ...payload,
+          layout: { ...payload.layout, updated_at: '2026-01-15' },
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(
+      /Обновлено 15 января 2026.*Сделано на Bron/,
+    )
   })
 
   it('switches UI labels and dish names to the chosen language', () => {
@@ -144,23 +239,25 @@ describe('QR menu', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Eng' }))
+    const chooseLanguage = (button: string, option: string) => {
+      fireEvent.click(screen.getByRole('button', { name: button }))
+      fireEvent.click(screen.getByRole('radio', { name: option }))
+    }
+
+    chooseLanguage('Язык меню', 'Eng')
 
     expect(screen.getByRole('heading', { name: 'Burger' })).toBeInTheDocument()
     expect(screen.getByText('Ingredients: Говядина')).toBeInTheDocument()
-    expect(
-      screen.getByRole('radiogroup', { name: 'Menu language' }),
-    ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem('ury.qrMenu.locale')).toBe('en')
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Қаз' }))
+    chooseLanguage('Menu language', 'Қаз')
 
     expect(screen.getByText('Құрамы: Говядина')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Сиыр етінен бургер' }),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Мәзірден іздеу')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Мәзірден іздеу' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('kk')
   })
 
@@ -190,12 +287,16 @@ describe('QR menu', () => {
       />,
     )
 
-    expect(screen.getByText('В зале')).toBeInTheDocument()
-    expect(screen.getByText('Самовывоз')).toBeInTheDocument()
-    expect(screen.getByText(/Стоимость доставки:/)).toBeInTheDocument()
-    expect(screen.getByText('Часы работы')).toBeInTheDocument()
-    expect(screen.getByText('Понедельник')).toBeInTheDocument()
-    expect(screen.getByText(/09:00–22:00/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Часы и контакты/ }))
+    const info = screen.getByRole('dialog', { name: 'TheToch' })
+    expect(info).toHaveTextContent('В зале')
+    expect(info).toHaveTextContent('Самовывоз')
+    expect(info).toHaveTextContent('Стоимость доставки:')
+    expect(info).toHaveTextContent('Часы работы')
+    expect(info).toHaveTextContent('Понедельник')
+    expect(info).toHaveTextContent('09:00–22:00')
+    fireEvent.click(within(info).getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: /Bron/i }),
     ).not.toBeInTheDocument()

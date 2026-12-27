@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import cint
 
 from ury.ury.api.ury_dashboard import get_dashboard_stats
 
@@ -107,7 +108,7 @@ def get_recent_transactions(branch=None, limit=10, company=None):
 
 
 @frappe.whitelist()
-def get_module_records(doctype, branch=None):
+def get_module_records(doctype, branch=None, names_only=False):
 	if not frappe.db.exists("DocType", doctype):
 		return []
 
@@ -120,6 +121,8 @@ def get_module_records(doctype, branch=None):
 			filters["custom_branch"] = branch
 
 	try:
-		return frappe.get_all(doctype, filters=filters, fields=["*"])
+		# Option lists only need names; full rows of e.g. Customer are large.
+		fields = ["name"] if cint(names_only) else ["*"]
+		return frappe.get_all(doctype, filters=filters, fields=fields)
 	except Exception:
 		return []

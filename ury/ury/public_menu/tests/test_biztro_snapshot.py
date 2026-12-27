@@ -33,11 +33,43 @@ class TestConvertSnapshot(unittest.TestCase):
 		self.assertNotIn("c2", self.out["ROOT"]["nodes"])
 		self.assertEqual(self.report["pruned"], ["category gone"])
 
-	def test_menu_section_is_flattened_into_parent(self):
-		self.assertNotIn("s", self.out)
-		self.assertEqual(self.out["ROOT"]["nodes"], ["h", "c1", "i1", "c3"])
-		self.assertEqual(self.out["c3"]["parent"], "ROOT")
-		self.assertEqual(self.out["c3"]["props"], {"course": "Soups"})
+	def test_menu_section_keeps_its_title_and_migrated_cover(self):
+		nodes = {
+			"ROOT": _node("ContainerBlock", nodes=["s"]),
+			"s": _node("MenuSectionBlock", "ROOT", nodes=["c"], data={"id": "sec", "name": "Bar"}),
+			"c": _node("CategoryBlock", "s", data={"id": "cat"}),
+		}
+
+		out, _ = convert_snapshot(nodes, {"cat": "Drinks"}, {}, section_covers={"sec": "/files/bar.jpg"})
+
+		self.assertEqual(out["s"]["props"], {"title": "Bar", "coverImage": "/files/bar.jpg"})
+		self.assertEqual(out["s"]["nodes"], ["c"])
+		self.assertEqual(out["c"]["props"], {"course": "Drinks"})
+
+	def test_category_sections_become_menu_section_blocks_in_page_order(self):
+		def category(key, section):
+			data = {"id": key, "menuSection": {"id": section, "name": section.title()}}
+			return _node("CategoryBlock", "ROOT", data=data)
+
+		nodes = {
+			"ROOT": _node("ContainerBlock", nodes=["a", "b", "c", "d"]),
+			"a": category("a", "food"),
+			"b": category("b", "food"),
+			"c": category("c", "bar"),
+			"d": category("d", "food"),
+		}
+
+		out, _ = convert_snapshot(
+			nodes, {key: key for key in "abcd"}, {}, section_covers={"bar": "/files/bar.jpg"}
+		)
+
+		blocks = [out[key] for key in out["ROOT"]["nodes"]]
+		self.assertEqual(
+			[(block["props"]["title"], block["nodes"]) for block in blocks],
+			[("Food", ["a", "b"]), ("Bar", ["c"]), ("Food", ["d"])],
+		)
+		self.assertEqual(blocks[1]["props"]["coverImage"], "/files/bar.jpg")
+		self.assertEqual(out["b"]["parent"], out["ROOT"]["nodes"][0])
 
 	def test_input_is_not_mutated(self):
 		self.assertIn("data", self.nodes["c1"]["props"])
@@ -52,6 +84,13 @@ class TestConvertSnapshot(unittest.TestCase):
 		self.assertEqual(replaced["ROOT"]["props"]["backgroundImage"], "/files/bg.jpg")
 		self.assertEqual(dropped["ROOT"]["props"]["backgroundImage"], "none")
 		self.assertEqual(report["backgrounds_dropped"], 1)
+
+	def test_references_to_missing_blocks_are_dropped(self):
+		nodes = {"ROOT": _node("ContainerBlock", nodes=["gone"])}
+
+		out, _ = convert_snapshot(nodes, {}, {})
+
+		self.assertEqual(out["ROOT"]["nodes"], [])
 
 	def test_container_without_background_is_untouched(self):
 		nodes = {"ROOT": _node("ContainerBlock", backgroundImage="none", backgroundMode="none")}

@@ -100,6 +100,51 @@ describe('PublicMenuPage', () => {
       expect(service.publishMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
       expect(showToast.success).toHaveBeenCalledWith('Public menu published.');
     });
+    // One click makes it the live menu and refreshes the public URL.
+    expect(service.setActiveMenu).toHaveBeenCalledWith('PUBLIC-MENU-1');
+    expect(service.listRestaurants).toHaveBeenCalledTimes(2);
+  });
+
+  it('links to the live menu on the public site', async () => {
+    service.listRestaurants.mockResolvedValue([
+      {
+        name: 'Restaurant 1',
+        branch: 'branch-1',
+        public_menu_enabled: 1,
+        public_slug: 'restaurant-1',
+        public_url: 'https://restaurant-1.example',
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('link', { name: 'Open on site' })).toHaveAttribute(
+      'href',
+      'https://restaurant-1.example',
+    );
+  });
+
+  it('does not offer publishing for a menu without a saved layout', async () => {
+    service.listMenus.mockResolvedValue([
+      {
+        name: 'PUBLIC-MENU-1',
+        title: 'Lunch',
+        status: 'Draft',
+        is_active: false,
+        has_layout: false,
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <PublicMenuPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Lunch')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
   });
 
   it('creates a menu for the selected restaurant', async () => {

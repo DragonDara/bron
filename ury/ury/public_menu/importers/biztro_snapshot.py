@@ -10,14 +10,23 @@ import copy
 SNAPSHOT_VERSION = 2
 
 
-def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, background_image=None):
+def convert_snapshot(
+	nodes,
+	course_names_by_category_id,
+	item_codes_by_item_id,
+	background_image=None,
+	section_covers=None,
+):
 	"""Return (v2 nodes, report). `nodes` is not mutated.
 
-	`background_image` is the Frappe URL of the migrated menu background. Biztro
-	storage URLs are never kept, since that storage is deleted after cutover.
+	`background_image` and `section_covers` (by Biztro section id) are Frappe URLs of
+	migrated images. Biztro storage URLs are never kept, since that storage is
+	deleted after cutover.
 	"""
 	nodes = copy.deepcopy(nodes or {})
-	report = {"pruned": [], "sections_flattened": 0, "backgrounds_dropped": 0}
+	report = {"pruned": [], "backgrounds_dropped": 0}
+	section_covers = section_covers or {}
+	sections_by_category = {}
 
 	for key in list(nodes):
 		node = nodes.get(key)
@@ -28,7 +37,8 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 
 		if name == "ContainerBlock":
 			value = props.get("backgroundImage")
-			if isinstance(value, str) and value.startswith(("http://", "https://")):
+			# Uploads are stored as URLs or storage keys; pattern names have no slash.
+			if isinstance(value, str) and "/" in value and not value.startswith("/files/"):
 				if background_image:
 					props["backgroundImage"] = background_image
 				else:
@@ -45,6 +55,9 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 			if not course:
 				_prune(nodes, key, report, f"category {category_id}")
 				continue
+			section = (props.get("data") or {}).get("menuSection")
+			if section:
+				sections_by_category[key] = section
 			props.pop("data", None)
 			props["course"] = course
 		elif name == "ItemBlock":
@@ -56,10 +69,69 @@ def convert_snapshot(nodes, course_names_by_category_id, item_codes_by_item_id, 
 			props.pop("item", None)
 			props["item_code"] = item_code
 		elif name == "MenuSectionBlock":
-			_flatten(nodes, key)
-			report["sections_flattened"] += 1
+			data = props.get("data") or {}
+			node["props"] = {
+				"title": data.get("name") or "",
+				"coverImage": section_covers.get(data.get("id")),
+			}
 
+	_drop_missing_children(nodes)
+	_wrap_menu_sections(nodes, sections_by_category, section_covers)
 	return nodes, report
+
+
+def _wrap_menu_sections(nodes, sections_by_category, section_covers):
+	"""Turn Biztro's per-category menu section into MenuSectionBlocks.
+
+	Only neighbouring categories are grouped, so the page order is kept; blocks
+	with the same title share one navigation card.
+	"""
+	containers = [
+		(key, node)
+		for key, node in nodes.items()
+		if (node.get("type") or {}).get("resolvedName") == "ContainerBlock"
+	]
+	for parent_key, parent in containers:
+		children = []
+		current_id = None
+		for child in parent.get("nodes") or []:
+			section = sections_by_category.get(child)
+			if not section:
+				current_id = None
+				children.append(child)
+				continue
+			if section.get("id") != current_id:
+				current_id = section.get("id")
+				block_key = f"section-{child}"
+				nodes[block_key] = {
+					"type": {"resolvedName": "MenuSectionBlock"},
+					"isCanvas": True,
+					"props": {
+						"title": section.get("name") or "",
+						"coverImage": section_covers.get(current_id),
+					},
+					"displayName": "MenuSectionBlock",
+					"custom": {},
+					"parent": parent_key,
+					"hidden": False,
+					"nodes": [],
+					"linkedNodes": {},
+				}
+				children.append(block_key)
+			nodes[children[-1]]["nodes"].append(child)
+			nodes[child]["parent"] = children[-1]
+		parent["nodes"] = children
+
+
+def _drop_missing_children(nodes):
+	"""Biztro layouts can reference deleted blocks, which the editor cannot open."""
+	for node in nodes.values():
+		if node.get("nodes"):
+			node["nodes"] = [child for child in node["nodes"] if child in nodes]
+		if node.get("linkedNodes"):
+			node["linkedNodes"] = {
+				key: child for key, child in node["linkedNodes"].items() if child in nodes
+			}
 
 
 def _detach(nodes, key):
@@ -77,18 +149,3 @@ def _prune(nodes, key, report, reason):
 		if current:
 			stack.extend(current.get("nodes", []))
 	report["pruned"].append(reason)
-
-
-def _flatten(nodes, key):
-	"""Replace a MenuSectionBlock by its children in the same parent."""
-	node = nodes[key]
-	parent = nodes.get(node.get("parent"))
-	children = node.get("nodes", [])
-	if parent:
-		siblings = parent.get("nodes", [])
-		index = siblings.index(key) if key in siblings else len(siblings)
-		parent["nodes"] = siblings[:index] + children + siblings[index + 1 :]
-		for child in children:
-			if child in nodes:
-				nodes[child]["parent"] = node.get("parent")
-	del nodes[key]
