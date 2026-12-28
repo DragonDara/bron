@@ -81,7 +81,7 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
-  it('hides courses the layout does not place, including from search', () => {
+  it('appends courses the layout does not place and finds them in search (AC-1.7)', () => {
     const snapshotPayload = {
       ...payload,
       catalog: {
@@ -116,12 +116,13 @@ describe('QR menu', () => {
     render(<App rawPayload={snapshotPayload} />)
 
     expect(screen.getByRole('heading', { name: 'Бургер' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Чай' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Чай' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Чай' } })
+    const search = screen.getByRole('dialog', { name: 'Поиск по меню' })
+    fireEvent.change(within(search).getByRole('searchbox'), { target: { value: 'Чай' } })
 
-    expect(screen.getByText('Ничего не найдено.')).toBeInTheDocument()
+    expect(within(search).getByRole('button', { name: /Чай/ })).toBeInTheDocument()
   })
 
   it('finds a dish despite a typo and opens it from the results', () => {

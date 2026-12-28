@@ -89,14 +89,38 @@ function withNodes(nodes: Record<string, unknown>): PublicMenuPayload {
 }
 
 describe('MenuRenderer', () => {
-  it('shows only placed blocks, rehydrated from the live catalog', () => {
+  it('appends courses the layout does not place yet, after the placed blocks (AC-1.7)', () => {
     const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
 
     expect(markup).toContain('Dinner menu')
     expect(markup).toContain('Soup')
-    expect(markup).not.toContain('Drinks')
-    expect(markup).not.toContain('Tea')
+    expect(markup).toContain('Tea')
+    expect(markup.indexOf('Dinner menu')).toBeLessThan(markup.indexOf('Drinks'))
+    expect(markup).toContain('id="menu-course-Drinks"')
     expect(markup).toContain('₸')
+  })
+
+  it('keeps a hidden category off the page instead of appending it', () => {
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        payload={withNodes({
+          ...payload.layout.nodes,
+          ROOT: {
+            type: { resolvedName: 'ContainerBlock' },
+            props: {},
+            nodes: ['header', 'category', 'drinks'],
+          },
+          drinks: {
+            type: { resolvedName: 'CategoryBlock' },
+            props: { course: 'Drinks' },
+            hidden: true,
+          },
+        })}
+      />,
+    )
+
+    expect(markup).toContain('Soup')
+    expect(markup).not.toContain('Tea')
   })
 
   it('lists navigator links in page order, including headings', () => {
@@ -199,10 +223,10 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('Tea')
   })
 
-  it('returns the items a layout makes visible', () => {
+  it('returns the items a layout makes visible, appended courses included', () => {
     expect([
       ...menuItemCodes(payload.layout.nodes, payload.catalog.items),
-    ]).toEqual(['SOUP'])
+    ].sort()).toEqual(['SOUP', 'TEA'])
   })
 
   it('collects the web fonts a theme and its blocks need', () => {

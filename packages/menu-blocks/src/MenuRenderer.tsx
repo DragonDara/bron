@@ -54,6 +54,10 @@ type RenderContextValue = {
   itemsByCode: Map<string, MenuItem>
   coursesByName: Map<string, MenuCourse>
   representedItems: Set<string>
+  /** Catalog courses no category block places, appended after the layout (AC-1.7). */
+  autoCourses: MenuCourse[]
+  /** Style the appended courses borrow from the layout's first category block. */
+  autoCourseProps: Record<string, unknown>
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void
   onShowInfo?: (trigger: HTMLButtonElement) => void
   /** Space taken by the fixed compact header on the public page. */
@@ -86,6 +90,8 @@ function buildRenderContext(
   const coursesByName = new Map(
     payload.catalog.courses.map((course) => [course.name, course]),
   )
+  const representedItems = placedItemCodes(nodes)
+  const placedCourses = placedCourseNames(nodes)
 
   return {
     locale: locale ?? DEFAULT_MENU_LOCALE,
@@ -94,9 +100,42 @@ function buildRenderContext(
     items: payload.catalog.items,
     itemsByCode,
     coursesByName,
-    representedItems: placedItemCodes(nodes),
+    representedItems,
+    autoCourses: payload.catalog.courses.filter(
+      (course) =>
+        !placedCourses.has(course.name) &&
+        payload.catalog.items.some(
+          (item) => item.course === course.name && !representedItems.has(item.item_code),
+        ),
+    ),
+    autoCourseProps: firstCategoryStyle(nodes),
     onItemSelect,
   }
+}
+
+/**
+ * Courses that have a category block, hidden ones included: hiding a category
+ * in the editor keeps it off the page instead of bringing it back at the end.
+ */
+function placedCourseNames(nodes: MenuNodeMap): Set<string> {
+  const names = new Set<string>()
+  for (const value of Object.values(nodes)) {
+    const node = asNode(value)
+    if (node?.type?.resolvedName !== 'CategoryBlock') continue
+    const courseName = resolveCourseName(node.props ?? {})
+    if (courseName) names.add(courseName)
+  }
+  return names
+}
+
+function firstCategoryStyle(nodes: MenuNodeMap): Record<string, unknown> {
+  for (const [, node] of orderedBlocks(nodes)) {
+    if (node.type?.resolvedName !== 'CategoryBlock') continue
+    return Object.fromEntries(
+      Object.entries(node.props ?? {}).filter(([key]) => key !== 'course' && key !== 'data'),
+    )
+  }
+  return {}
 }
 
 /** ALL CAPS catalog names are shown in normal case, as in Biztro. */
@@ -168,7 +207,14 @@ export function menuItemCodes(
   items: MenuItem[],
 ): Set<string> {
   const placed = placedItemCodes(nodes)
+  const placedCourses = placedCourseNames(nodes)
   const codes = new Set<string>()
+  // Courses the layout does not place are appended to the page, so search finds them.
+  for (const item of items) {
+    if (item.course && !placedCourses.has(item.course) && !placed.has(item.item_code)) {
+      codes.add(item.item_code)
+    }
+  }
   for (const [, node] of orderedBlocks(nodes)) {
     const props = node.props ?? {}
     const name = node.type?.resolvedName
@@ -358,6 +404,7 @@ export function MenuRenderer({
               path={isContainerRoot ? new Set(['ROOT']) : new Set()}
             />
           ))}
+          <MenuAutoSections />
           {guest && (
             <MenuFooter updatedAt={payload.layout.updated_at} locale={context.locale} />
           )}
@@ -600,6 +647,28 @@ export function MenuBlockContent({
         <div className="menu-unknown-block">{children}</div>
       ) : null
   }
+}
+
+/** Courses on the menu that the published layout does not place yet (AC-1.7). */
+function MenuAutoSections() {
+  const context = useContext(RenderContext)
+  if (!context) return null
+  return (
+    <>
+      {context.autoCourses.map((course) => (
+        <CategorySection
+          key={course.name}
+          course={course}
+          items={context.items.filter(
+            (item) =>
+              item.course === course.name &&
+              !context.representedItems.has(item.item_code),
+          )}
+          props={context.autoCourseProps}
+        />
+      ))}
+    </>
+  )
 }
 
 function CategorySection({
@@ -1052,6 +1121,9 @@ function navigationEntries(context: RenderContextValue): {
       label: course.course,
       sectionId,
     })
+  }
+  for (const course of context.autoCourses) {
+    entries.push({ href: `#${courseAnchor(course.name)}`, label: course.course })
   }
   return {
     entries,

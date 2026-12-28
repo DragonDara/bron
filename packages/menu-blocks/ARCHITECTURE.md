@@ -45,10 +45,12 @@ phones.
 
 The renderer supports the blocks used by the current pilot, plus featured,
 standalone-item, navigator, heading, and text blocks. Unknown blocks render
-their children when possible. Guests see only what the layout places: a new
-catalog section appears after it is added in the editor, while new items in a
-placed section appear automatically. Nodes with Craft's `hidden: true` are
-skipped by the renderer. `menuItemCodes` returns the items a layout makes
+their children when possible. A catalog section that no category block places
+is appended after the layout, styled like the first placed category and listed
+in navigation and search (AC-1.7); new items in a placed section appear
+automatically. Nodes with Craft's `hidden: true` are skipped, and a hidden
+category block keeps its section off the page instead of appending it.
+`menuItemCodes` returns the items a layout makes
 visible. Snapshot `resolvedName` values and version 2 node props are
 compatibility contracts shared by the editor and renderer.
 
