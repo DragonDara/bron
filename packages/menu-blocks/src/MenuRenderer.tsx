@@ -81,17 +81,37 @@ function buildRenderContext(
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void,
 ): RenderContextValue {
   // Without an explicit locale (the editor canvas) the source text is shown.
-  const payload = withReadableCasing(
+  const readable = withReadableCasing(
     locale ? localizePublicMenuPayload(sourcePayload, locale) : sourcePayload,
   )
+  const representedItems = placedItemCodes(nodes)
+  const placedCourses = placedCourseNames(nodes)
+  const autoCourseProps = firstCategoryStyle(nodes)
+  const quiet = itemsWithoutDescription(
+    nodes,
+    readable.catalog.items,
+    representedItems,
+    placedCourses,
+    autoCourseProps,
+  )
+  // Blocks can turn descriptions off; drop them once so cards, details and search agree.
+  const payload = quiet.size
+    ? {
+        ...readable,
+        catalog: {
+          ...readable.catalog,
+          items: readable.catalog.items.map((item) =>
+            quiet.has(item.item_code) ? { ...item, description: null } : item,
+          ),
+        },
+      }
+    : readable
   const itemsByCode = new Map(
     payload.catalog.items.map((item) => [item.item_code, item]),
   )
   const coursesByName = new Map(
     payload.catalog.courses.map((course) => [course.name, course]),
   )
-  const representedItems = placedItemCodes(nodes)
-  const placedCourses = placedCourseNames(nodes)
 
   return {
     locale: locale ?? DEFAULT_MENU_LOCALE,
@@ -108,7 +128,7 @@ function buildRenderContext(
           (item) => item.course === course.name && !representedItems.has(item.item_code),
         ),
     ),
-    autoCourseProps: firstCategoryStyle(nodes),
+    autoCourseProps,
     onItemSelect,
   }
 }
@@ -126,6 +146,40 @@ function placedCourseNames(nodes: MenuNodeMap): Set<string> {
     if (courseName) names.add(courseName)
   }
   return names
+}
+
+/** Items whose block turns the description off (`showDescription: false`). */
+function itemsWithoutDescription(
+  nodes: MenuNodeMap,
+  items: MenuItem[],
+  representedItems: Set<string>,
+  placedCourses: Set<string>,
+  autoCourseProps: Record<string, unknown>,
+): Set<string> {
+  const codes = new Set<string>()
+  const hideCourse = (courseName: string | undefined) => {
+    for (const item of items) {
+      if (item.course === courseName && !representedItems.has(item.item_code)) {
+        codes.add(item.item_code)
+      }
+    }
+  }
+  for (const value of Object.values(nodes)) {
+    const node = asNode(value)
+    const props = node?.props ?? {}
+    if (props.showDescription !== false) continue
+    if (node?.type?.resolvedName === 'CategoryBlock') hideCourse(resolveCourseName(props))
+    if (node?.type?.resolvedName === 'ItemBlock') {
+      const itemCode = resolveItemCode(props)
+      if (itemCode) codes.add(itemCode)
+    }
+  }
+  if (autoCourseProps.showDescription === false) {
+    for (const item of items) {
+      if (item.course && !placedCourses.has(item.course)) hideCourse(item.course)
+    }
+  }
+  return codes
 }
 
 function firstCategoryStyle(nodes: MenuNodeMap): Record<string, unknown> {

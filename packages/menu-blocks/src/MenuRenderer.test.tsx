@@ -100,6 +100,40 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('₸')
   })
 
+  it('drops descriptions where a block turns them off, also in the details dialog data', () => {
+    const described = {
+      ...payload,
+      catalog: {
+        ...payload.catalog,
+        items: payload.catalog.items.map((item) => ({ ...item, description: `About ${item.name}` })),
+      },
+    }
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        payload={{
+          ...described,
+          layout: {
+            ...described.layout,
+            nodes: {
+              ...described.layout.nodes,
+              category: {
+                type: { resolvedName: 'CategoryBlock' },
+                props: { course: 'Dinner', showDescription: false },
+                nodes: [],
+              },
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(markup).toContain('Soup')
+    expect(markup).not.toContain('About Soup')
+    // The appended Drinks course copies the first category's style.
+    expect(markup).not.toContain('About Tea')
+    expect(renderToStaticMarkup(<MenuRenderer payload={described} />)).toContain('About Soup')
+  })
+
   it('keeps a hidden category off the page instead of appending it', () => {
     const markup = renderToStaticMarkup(
       <MenuRenderer
