@@ -5,6 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from ury.ury.api import public_menu_catalog
+from ury.ury.public_menu.catalog import build_menu_catalog
 from ury.ury.tests.factories import make_branch
 
 
@@ -83,6 +84,22 @@ class TestPublicMenuCatalog(FrappeTestCase):
 			),
 			1500,
 		)
+
+	def test_item_hidden_from_qr_menu_stays_on_the_pos_menu(self):
+		result = public_menu_catalog.update_public_menu_items(
+			self.restaurant.name,
+			json.dumps([{"item_code": self.item.name, "hide_in_public_menu": True}]),
+		)
+
+		self.assertEqual(result["items"][0]["hide_in_public_menu"], 1)
+		self.assertEqual(
+			frappe.db.get_value(
+				"URY Menu Item", {"parent": self.menu, "item": self.item.name}, "disabled"
+			),
+			0,
+		)
+		catalog, *_ = build_menu_catalog(self.menu)
+		self.assertNotIn(self.item.name, [item["item_code"] for item in catalog["items"]])
 
 	def test_items_outside_the_menu_and_bad_prices_are_rejected(self):
 		for changes in (

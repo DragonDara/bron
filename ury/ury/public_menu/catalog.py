@@ -17,6 +17,8 @@ def build_menu_catalog(menu_name):
 			"parent": menu_name,
 			"parenttype": "URY Menu",
 			"disabled": 0,
+			# Rows kept for the POS but hidden from guests.
+			"hide_in_public_menu": 0,
 		},
 		fields=["item", "rate", "course", "special_dish", "idx"],
 		order_by="idx asc",
