@@ -1,6 +1,5 @@
 import { ChevronRight, MapPin, Phone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { formatPrice } from './format'
 import { t, type MenuLocale } from './i18n'
 import {
   formatTime,
@@ -211,15 +210,6 @@ export function RestaurantInfoDialog({
                 <li key={service}>{service}</li>
               ))}
             </ul>
-            {restaurant.services?.delivery && restaurant.delivery_fee !== undefined && (
-              <p className="restaurant-delivery-fee">
-                {restaurant.delivery_fee > 0
-                  ? t(locale, 'deliveryFee', {
-                      value: formatPrice(restaurant.delivery_fee, restaurant.currency, locale),
-                    })
-                  : t(locale, 'freeDelivery')}
-              </p>
-            )}
           </section>
         )}
       </div>

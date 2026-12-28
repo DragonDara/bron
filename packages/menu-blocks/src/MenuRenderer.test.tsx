@@ -454,7 +454,7 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('Lunch 10:00–15:00')
     expect(markup).toContain('Sunday')
     expect(markup).toContain('is-day-off')
-    expect(markup).toContain('Free delivery')
+    expect(markup).not.toMatch(/delivery fee|free delivery/i)
     expect(markup).toContain('+7 775 151 61 89')
     expect(formatPhone('+44 20 7946 0958')).toBe('+44 20 7946 0958')
   })
