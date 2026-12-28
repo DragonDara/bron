@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, MapPin, Phone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatPrice } from './format'
 import { t, type MenuLocale } from './i18n'
@@ -97,10 +97,10 @@ export function RestaurantInfoDialog({
   const phoneHref = restaurant.phone?.replace(/[^\d+*#;]/g, '')
   const services = activeServices(restaurant, locale)
   const hours = restaurant.opening_hours
-  const days = hours
-    ? OPENING_WEEKDAYS.filter((day) => (hours.days[day]?.length ?? 0) > 0)
-    : []
-  const today = hours ? localMoment(new Date(), hours.timezone).day : null
+  const hasHours = OPENING_WEEKDAYS.some((day) => (hours?.days[day]?.length ?? 0) > 0)
+  const now = new Date()
+  const today = hours ? localMoment(now, hours.timezone).day : null
+  const status = hours && hasHours ? openingStatus(hours, now, locale) : null
 
   useEffect(() => {
     closeButton.current?.focus()
@@ -133,45 +133,71 @@ export function RestaurantInfoDialog({
         >
           ×
         </button>
-        <h2 id="menu-info-dialog-title">{restaurant.name}</h2>
+        <header className="restaurant-info-header">
+          <h2 id="menu-info-dialog-title">{restaurant.name}</h2>
+          {status && (
+            <span className="restaurant-info-status">
+              <span
+                aria-hidden
+                className={status.open ? 'restaurant-status-dot is-open' : 'restaurant-status-dot'}
+              />
+              {status.label}
+            </span>
+          )}
+        </header>
         {(address || restaurant.phone) && (
-          <address className="restaurant-contact">
+          <address className="restaurant-info-contacts">
             {address && (
               <a
+                className="restaurant-info-row"
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                 target="_blank"
                 rel="noreferrer"
               >
-                {address}
+                <MapPin aria-hidden size={18} />
+                <span>{address}</span>
               </a>
             )}
             {restaurant.phone && phoneHref && (
-              <a href={`tel:${phoneHref}`}>{restaurant.phone}</a>
+              <a className="restaurant-info-row" href={`tel:${phoneHref}`}>
+                <Phone aria-hidden size={18} />
+                <span>{restaurant.phone}</span>
+              </a>
             )}
           </address>
         )}
-        {hours && days.length > 0 && (
-          <section aria-label={t(locale, 'openingHours')}>
+        {hours && hasHours && (
+          <section className="restaurant-info-section" aria-label={t(locale, 'openingHours')}>
             <h3>{t(locale, 'openingHours')}</h3>
             <ul className="restaurant-opening-hours">
-              {days.map((day) => (
-                <li key={day} aria-current={day === today ? 'date' : undefined}>
-                  <span>{t(locale, day)}</span>
-                  <span>
-                    {hours.days[day]
-                      .map(
-                        ({ service, opens, closes }) =>
-                          `${service ? `${service}: ` : ''}${formatTime(opens)}–${formatTime(closes)}`,
-                      )
-                      .join(', ')}
-                  </span>
-                </li>
-              ))}
+              {OPENING_WEEKDAYS.map((day) => {
+                const windows = hours.days[day] ?? []
+                return (
+                  <li
+                    key={day}
+                    className={windows.length === 0 ? 'is-day-off' : undefined}
+                    aria-current={day === today ? 'date' : undefined}
+                  >
+                    <span>{t(locale, day)}</span>
+                    <span className="restaurant-opening-times">
+                      {windows.length === 0
+                        ? t(locale, 'dayOff')
+                        : windows.map(({ service, opens, closes }) => (
+                            <span key={`${service}-${opens}`}>
+                              {/* One window per day needs no service label. */}
+                              {windows.length > 1 && service ? `${service} ` : ''}
+                              {formatTime(opens)}–{formatTime(closes)}
+                            </span>
+                          ))}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )}
         {services.length > 0 && (
-          <section aria-label={t(locale, 'services')}>
+          <section className="restaurant-info-section" aria-label={t(locale, 'services')}>
             <h3>{t(locale, 'services')}</h3>
             <ul className="restaurant-services">
               {services.map((service) => (
@@ -179,10 +205,12 @@ export function RestaurantInfoDialog({
               ))}
             </ul>
             {restaurant.services?.delivery && restaurant.delivery_fee !== undefined && (
-              <p>
-                {t(locale, 'deliveryFee', {
-                  value: formatPrice(restaurant.delivery_fee, restaurant.currency, locale),
-                })}
+              <p className="restaurant-delivery-fee">
+                {restaurant.delivery_fee > 0
+                  ? t(locale, 'deliveryFee', {
+                      value: formatPrice(restaurant.delivery_fee, restaurant.currency, locale),
+                    })
+                  : t(locale, 'freeDelivery')}
               </p>
             )}
           </section>

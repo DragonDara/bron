@@ -5,6 +5,7 @@ import { MenuRenderer, menuItemCodes } from './MenuRenderer'
 import { collectMenuFonts } from './fonts'
 import { openingStatus } from './opening-hours'
 import type { PublicMenuPayload } from './payload'
+import { RestaurantInfoDialog } from './RestaurantInfo'
 
 const payload: PublicMenuPayload = {
   restaurant: {
@@ -423,6 +424,36 @@ describe('MenuRenderer', () => {
 
     expect(markup).toContain('Hours and contacts:')
     expect(markup).toContain('restaurant-status-dot')
+  })
+
+  it('lists every weekday in the hours dialog and labels only split days', () => {
+    const markup = renderToStaticMarkup(
+      <RestaurantInfoDialog
+        locale="en"
+        onClose={() => {}}
+        restaurant={{
+          ...payload.restaurant,
+          services: { dine_in: true, takeout: false, delivery: true },
+          delivery_fee: 0,
+          opening_hours: {
+            timezone: 'Asia/Almaty',
+            days: {
+              monday: [{ service: 'Shift', opens: '12:00:00', closes: '04:00:00' }],
+              tuesday: [
+                { service: 'Lunch', opens: '10:00:00', closes: '15:00:00' },
+                { service: 'Dinner', opens: '17:00:00', closes: '23:00:00' },
+              ],
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(markup).not.toContain('Shift')
+    expect(markup).toContain('Lunch 10:00–15:00')
+    expect(markup).toContain('Sunday')
+    expect(markup).toContain('is-day-off')
+    expect(markup).toContain('Free delivery')
   })
 
   it('tells whether the restaurant is open in its own time zone', () => {
