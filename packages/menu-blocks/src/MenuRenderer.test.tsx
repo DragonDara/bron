@@ -5,7 +5,7 @@ import { MenuRenderer, menuItemCodes } from './MenuRenderer'
 import { collectMenuFonts } from './fonts'
 import { openingStatus } from './opening-hours'
 import type { PublicMenuPayload } from './payload'
-import { RestaurantInfoDialog } from './RestaurantInfo'
+import { formatPhone, RestaurantInfoDialog } from './RestaurantInfo'
 
 const payload: PublicMenuPayload = {
   restaurant: {
@@ -433,6 +433,7 @@ describe('MenuRenderer', () => {
         onClose={() => {}}
         restaurant={{
           ...payload.restaurant,
+          phone: '87751516189',
           services: { dine_in: true, takeout: false, delivery: true },
           delivery_fee: 0,
           opening_hours: {
@@ -454,6 +455,8 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('Sunday')
     expect(markup).toContain('is-day-off')
     expect(markup).toContain('Free delivery')
+    expect(markup).toContain('+7 775 151 61 89')
+    expect(formatPhone('+44 20 7946 0958')).toBe('+44 20 7946 0958')
   })
 
   it('tells whether the restaurant is open in its own time zone', () => {

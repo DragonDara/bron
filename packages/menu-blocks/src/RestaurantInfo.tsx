@@ -25,6 +25,13 @@ function addressText(address: Restaurant['address']): string {
     .join(', ')
 }
 
+/** Groups +7 / 8 numbers as `+7 775 151 61 89`; other formats stay as entered. */
+export function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  const match = /^[78](\d{3})(\d{3})(\d{2})(\d{2})$/.exec(digits)
+  return match ? `+7 ${match.slice(1).join(' ')}` : phone
+}
+
 function activeServices(restaurant: Restaurant, locale: MenuLocale): string[] {
   return [
     restaurant.services?.dine_in ? t(locale, 'dineIn') : null,
@@ -161,7 +168,7 @@ export function RestaurantInfoDialog({
             {restaurant.phone && phoneHref && (
               <a className="restaurant-info-row" href={`tel:${phoneHref}`}>
                 <Phone aria-hidden size={18} />
-                <span>{restaurant.phone}</span>
+                <span>{formatPhone(restaurant.phone)}</span>
               </a>
             )}
           </address>
