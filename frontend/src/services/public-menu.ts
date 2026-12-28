@@ -255,6 +255,7 @@ export interface PublicMenuItemRow {
   rate: number;
   disabled: number;
   special_dish: number;
+  hide_in_public_menu: number;
   variants: Array<{ item_code: string; name: string; rate: number }>;
 }
 
