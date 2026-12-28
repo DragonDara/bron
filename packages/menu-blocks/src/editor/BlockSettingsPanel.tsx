@@ -163,6 +163,11 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
                 setProp={setProp}
                 casing
               />
+              <BooleanSetting
+                label="Show description"
+                checked={props.showDescription !== false}
+                onChange={(value) => setProp('showDescription', value)}
+              />
             </SettingsGroup>
             <SettingsGroup title="Price">
               <TextStyleSettings
