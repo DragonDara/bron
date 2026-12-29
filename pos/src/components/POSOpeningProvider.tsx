@@ -7,6 +7,7 @@ import {
   POSOpeningEntryRef,
 } from '../lib/pos-opening-api';
 import { getChecklist } from '../lib/checklist-api';
+import { clearMenuCache } from '../lib/menu-cache';
 import { usePOSStore } from '../store/pos-store';
 import { useRootStore } from '../store/root-store';
 import { User } from '../store/slices/auth-slice';
@@ -82,7 +83,7 @@ const POSOpeningProvider = ({ children }: POSOpeningProviderProps) => {
   // telling them to contact a manager.
   const [showClosingDialog, setShowClosingDialog] = useState(false);
 
-  const { posProfile, showVoluntaryClosing, setShowVoluntaryClosing } = usePOSStore();
+  const { posProfile, showVoluntaryClosing, setShowVoluntaryClosing, loadShiftMenu } = usePOSStore();
   const { user } = useRootStore();
   const location = useLocation();
   const isGated = isOpeningGatedRoute(location.pathname);
@@ -185,6 +186,8 @@ const POSOpeningProvider = ({ children }: POSOpeningProviderProps) => {
         return;
       }
 
+      loadShiftMenu(matchingEntry.name);
+
       // Gate on the Opening checklist before the daily-close check below --
       // the cashier must clear it before we look at whether a previous
       // session needs closing.
@@ -236,9 +239,11 @@ const POSOpeningProvider = ({ children }: POSOpeningProviderProps) => {
 
       setIsLoading(false);
     }
-  }, [posProfile, user?.name, clearBlockingState]);
+  }, [posProfile, user?.name, clearBlockingState, loadShiftMenu]);
 
   const handleOpeningSuccess = useCallback(() => {
+    // A new shift starts with a freshly downloaded menu.
+    clearMenuCache();
     clearBlockingState();
     checkPOSStatus();
   }, [clearBlockingState, checkPOSStatus]);

@@ -1307,6 +1307,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** The color behind the menu column, for hosts that paint the page around it. */
+export function menuPageColor(
+  layout: PublicMenuPayload['layout'],
+): string | undefined {
+  const root = asNode(layout.nodes.ROOT)
+  const colorTheme = asRecord(layout.themes?.color?.value)
+  return safeColor(root?.props?.backgroundColor) ?? safeColor(colorTheme?.surfaceColor)
+}
+
 export function publicMenuThemeStyles(
   themes: PublicMenuPayload['layout']['themes'],
 ): MenuThemeStyle {

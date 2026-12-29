@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import {
   MENU_LOCALES,
   MenuRenderer,
   menuItemCodes,
+  menuPageColor,
   t,
   type MenuLocale,
 } from '@ury/menu-blocks'
@@ -22,6 +23,12 @@ function App({ rawPayload }: AppProps) {
   useEffect(() => {
     document.documentElement.lang = locale
   }, [locale])
+
+  // The menu is a centered column: continue its color to the page edges.
+  const pageColor = payload ? menuPageColor(payload.layout) : undefined
+  useLayoutEffect(() => {
+    document.documentElement.style.backgroundColor = pageColor ?? ''
+  }, [pageColor])
 
   if (!payload) {
     return (
