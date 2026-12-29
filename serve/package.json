@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:operations": "vitest run --config src/operations/vitest.config.ts"
   },
   "dependencies": {
     "@ury/core": "*",
