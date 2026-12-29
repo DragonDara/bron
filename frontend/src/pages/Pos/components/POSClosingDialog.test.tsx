@@ -9,6 +9,7 @@ vi.mock("../i18n", () => ({
 
 // Stable identities: fresh objects per render would re-trigger the
 // loadClosingDetails effect on every state change, resetting rows mid-test.
+// The profile is mutable so a test can switch to a sub-cashier profile.
 const { mockPosProfile, mockUser } = vi.hoisted(() => ({
   mockPosProfile: {
     name: "POS-001",
@@ -18,17 +19,6 @@ const { mockPosProfile, mockUser } = vi.hoisted(() => ({
     company: "URY",
   },
   mockUser: { name: "test_user", full_name: "Test User" },
-}));
-
-// Stable, mutable identity so a test can switch to a sub-cashier profile.
-const { mockPosProfile } = vi.hoisted(() => ({
-  mockPosProfile: {
-    name: "POS-001",
-    multiple_cashier: 0,
-    owner: "test_user",
-    branch: "Kozhikode",
-    company: "URY",
-  },
 }));
 
 vi.mock("../store/pos-store", () => ({
