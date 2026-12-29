@@ -81,6 +81,26 @@ describe('QR menu', () => {
     expect(screen.getByText(/2.?500 ₸/)).toBeInTheDocument()
   })
 
+  it('continues the menu color to the page edges', () => {
+    const page = document.documentElement
+    const themes = {
+      font: { name: 'Default', value: {} },
+      color: { name: 'Carbon', value: { surfaceColor: '#131210' } },
+    }
+    const { rerender } = render(
+      <App rawPayload={{ ...payload, layout: { ...payload.layout, themes } }} />,
+    )
+    expect(page).toHaveStyle({ backgroundColor: '#131210' })
+
+    const ROOT = { ...payload.layout.nodes.ROOT, props: { backgroundColor: '#ffeedd' } }
+    const nodes = { ...payload.layout.nodes, ROOT }
+    rerender(<App rawPayload={{ ...payload, layout: { ...payload.layout, themes, nodes } }} />)
+    expect(page).toHaveStyle({ backgroundColor: '#ffeedd' })
+
+    rerender(<App rawPayload={payload} />)
+    expect(page.style.backgroundColor).toBe('')
+  })
+
   it('hides courses the layout does not place, including from search', () => {
     const snapshotPayload = {
       ...payload,
