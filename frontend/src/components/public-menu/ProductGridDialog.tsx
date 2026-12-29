@@ -142,7 +142,7 @@ export function ProductGridDialog({
                 <table className="w-full min-w-[60rem] text-left text-sm">
                   <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                     <tr>
-                      {['Name', 'Description', 'Category', 'Price', 'Allergens', 'On menu', 'Recommended'].map(
+                      {['Name', 'Description', 'Category', 'Price', 'Allergens', 'On menu', 'In QR Menu', 'Recommended'].map(
                         (heading) => (
                           <th key={heading} className="px-2 py-2 font-medium">
                             {translate(heading)}
@@ -258,6 +258,18 @@ export function ProductGridDialog({
                               disabled={menuLocked}
                               onChange={(event) =>
                                 edit(item.item_code, { disabled: event.target.checked ? 0 : 1 })
+                              }
+                            />
+                          </td>
+                          <td className="px-2 py-2 text-center">
+                            <Checkbox
+                              aria-label={`${translate('In QR Menu')}: ${item.name}`}
+                              checked={!value('hide_in_public_menu')}
+                              disabled={menuLocked}
+                              onChange={(event) =>
+                                edit(item.item_code, {
+                                  hide_in_public_menu: event.target.checked ? 0 : 1,
+                                })
                               }
                             />
                           </td>

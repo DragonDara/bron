@@ -102,6 +102,10 @@ class TestBuildMenuCatalog(unittest.TestCase):
 			0,
 		)
 		self.assertEqual(
+			get_all.call_args_list[0].kwargs["filters"]["hide_in_public_menu"],
+			0,
+		)
+		self.assertEqual(
 			get_all.call_args_list[1].kwargs["filters"]["disabled"],
 			0,
 		)

@@ -54,6 +54,10 @@ type RenderContextValue = {
   itemsByCode: Map<string, MenuItem>
   coursesByName: Map<string, MenuCourse>
   representedItems: Set<string>
+  /** Catalog courses no category block places, appended after the layout (AC-1.7). */
+  autoCourses: MenuCourse[]
+  /** Style the appended courses borrow from the layout's first category block. */
+  autoCourseProps: Record<string, unknown>
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void
   onShowInfo?: (trigger: HTMLButtonElement) => void
   /** Space taken by the fixed compact header on the public page. */
@@ -77,9 +81,31 @@ function buildRenderContext(
   onItemSelect?: (item: MenuItem, trigger: HTMLButtonElement) => void,
 ): RenderContextValue {
   // Without an explicit locale (the editor canvas) the source text is shown.
-  const payload = withReadableCasing(
+  const readable = withReadableCasing(
     locale ? localizePublicMenuPayload(sourcePayload, locale) : sourcePayload,
   )
+  const representedItems = placedItemCodes(nodes)
+  const placedCourses = placedCourseNames(nodes)
+  const autoCourseProps = firstCategoryStyle(nodes)
+  const quiet = itemsWithoutDescription(
+    nodes,
+    readable.catalog.items,
+    representedItems,
+    placedCourses,
+    autoCourseProps,
+  )
+  // Blocks can turn descriptions off; drop them once so cards, details and search agree.
+  const payload = quiet.size
+    ? {
+        ...readable,
+        catalog: {
+          ...readable.catalog,
+          items: readable.catalog.items.map((item) =>
+            quiet.has(item.item_code) ? { ...item, description: null } : item,
+          ),
+        },
+      }
+    : readable
   const itemsByCode = new Map(
     payload.catalog.items.map((item) => [item.item_code, item]),
   )
@@ -94,9 +120,76 @@ function buildRenderContext(
     items: payload.catalog.items,
     itemsByCode,
     coursesByName,
-    representedItems: placedItemCodes(nodes),
+    representedItems,
+    autoCourses: payload.catalog.courses.filter(
+      (course) =>
+        !placedCourses.has(course.name) &&
+        payload.catalog.items.some(
+          (item) => item.course === course.name && !representedItems.has(item.item_code),
+        ),
+    ),
+    autoCourseProps,
     onItemSelect,
   }
+}
+
+/**
+ * Courses that have a category block, hidden ones included: hiding a category
+ * in the editor keeps it off the page instead of bringing it back at the end.
+ */
+function placedCourseNames(nodes: MenuNodeMap): Set<string> {
+  const names = new Set<string>()
+  for (const value of Object.values(nodes)) {
+    const node = asNode(value)
+    if (node?.type?.resolvedName !== 'CategoryBlock') continue
+    const courseName = resolveCourseName(node.props ?? {})
+    if (courseName) names.add(courseName)
+  }
+  return names
+}
+
+/** Items whose block turns the description off (`showDescription: false`). */
+function itemsWithoutDescription(
+  nodes: MenuNodeMap,
+  items: MenuItem[],
+  representedItems: Set<string>,
+  placedCourses: Set<string>,
+  autoCourseProps: Record<string, unknown>,
+): Set<string> {
+  const codes = new Set<string>()
+  const hideCourse = (courseName: string | undefined) => {
+    for (const item of items) {
+      if (item.course === courseName && !representedItems.has(item.item_code)) {
+        codes.add(item.item_code)
+      }
+    }
+  }
+  for (const value of Object.values(nodes)) {
+    const node = asNode(value)
+    const props = node?.props ?? {}
+    if (props.showDescription !== false) continue
+    if (node?.type?.resolvedName === 'CategoryBlock') hideCourse(resolveCourseName(props))
+    if (node?.type?.resolvedName === 'ItemBlock') {
+      const itemCode = resolveItemCode(props)
+      if (itemCode) codes.add(itemCode)
+    }
+  }
+  if (autoCourseProps.showDescription === false) {
+    for (const item of items) {
+      if (item.course && !placedCourses.has(item.course)) hideCourse(item.course)
+    }
+  }
+  return codes
+}
+
+function firstCategoryStyle(nodes: MenuNodeMap): Record<string, unknown> {
+  for (const [, node] of orderedBlocks(nodes)) {
+    if (node.type?.resolvedName !== 'CategoryBlock') continue
+    return Object.fromEntries(
+      Object.entries(node.props ?? {}).filter(([key]) => key !== 'course' && key !== 'data'),
+    )
+  }
+  return {}
 }
 
 /** ALL CAPS catalog names are shown in normal case, as in Biztro. */
@@ -168,7 +261,14 @@ export function menuItemCodes(
   items: MenuItem[],
 ): Set<string> {
   const placed = placedItemCodes(nodes)
+  const placedCourses = placedCourseNames(nodes)
   const codes = new Set<string>()
+  // Courses the layout does not place are appended to the page, so search finds them.
+  for (const item of items) {
+    if (item.course && !placedCourses.has(item.course) && !placed.has(item.item_code)) {
+      codes.add(item.item_code)
+    }
+  }
   for (const [, node] of orderedBlocks(nodes)) {
     const props = node.props ?? {}
     const name = node.type?.resolvedName
@@ -358,6 +458,7 @@ export function MenuRenderer({
               path={isContainerRoot ? new Set(['ROOT']) : new Set()}
             />
           ))}
+          <MenuAutoSections />
           {guest && (
             <MenuFooter updatedAt={payload.layout.updated_at} locale={context.locale} />
           )}
@@ -600,6 +701,28 @@ export function MenuBlockContent({
         <div className="menu-unknown-block">{children}</div>
       ) : null
   }
+}
+
+/** Courses on the menu that the published layout does not place yet (AC-1.7). */
+function MenuAutoSections() {
+  const context = useContext(RenderContext)
+  if (!context) return null
+  return (
+    <>
+      {context.autoCourses.map((course) => (
+        <CategorySection
+          key={course.name}
+          course={course}
+          items={context.items.filter(
+            (item) =>
+              item.course === course.name &&
+              !context.representedItems.has(item.item_code),
+          )}
+          props={context.autoCourseProps}
+        />
+      ))}
+    </>
+  )
 }
 
 function CategorySection({
@@ -1052,6 +1175,9 @@ function navigationEntries(context: RenderContextValue): {
       label: course.course,
       sectionId,
     })
+  }
+  for (const course of context.autoCourses) {
+    entries.push({ href: `#${courseAnchor(course.name)}`, label: course.course })
   }
   return {
     entries,

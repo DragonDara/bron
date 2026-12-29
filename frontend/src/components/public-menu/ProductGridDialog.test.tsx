@@ -10,6 +10,7 @@ const item = {
   rate: 3000,
   disabled: 0,
   special_dish: 0,
+  hide_in_public_menu: 0,
   variants: [{ item_code: 'PIZZA-L', name: 'Large', rate: 4000 }],
 };
 

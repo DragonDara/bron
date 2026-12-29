@@ -6,8 +6,9 @@ does not determine prices, restaurant scope, or publication state.
 
 The guest UI renders published Craft.js layout blocks through the shared,
 read-only `@ury/menu-blocks` package. Block references are resolved against
-the current allowlisted Frappe catalog, and only the blocks placed in the
-layout are shown. The package does not import Frappe clients or editor code.
+the current allowlisted Frappe catalog. Sections the layout does not place are
+appended after it, and hidden category blocks keep theirs off the page. The
+package does not import Frappe clients or editor code.
 
 Fonts other than the bundled Inter are requested from Google Fonts for the
 families the published theme and blocks use; if that fails, text falls back to
