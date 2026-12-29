@@ -760,6 +760,17 @@ class TestMakeInvoice(FrappeTestCase):
         self.assertEqual(res, {"name": invoice.name, "status": "Submitted"})
         invoice.submit.assert_called_once()
         mock_free.assert_called_once_with("T1", None)
+        self.assertFalse(invoice.flags.ignore_payment_sync)
+
+    def test_submit_order_invoice_keeps_the_payment_split_of_a_merged_bill(self):
+        invoice = self._invoice(custom_merged_pos_invoice="POS-INV-TARGET")
+        flag_at_submit = []
+        invoice.submit.side_effect = lambda: flag_at_submit.append(invoice.flags.ignore_payment_sync)
+        with ExitStack() as stack:
+            stack.enter_context(patch(f"{MODULE}.frappe.get_doc", return_value=invoice))
+            stack.enter_context(patch(f"{MODULE}._free_tables_if_no_open_invoices"))
+            submit_order_invoice(invoice.name)
+        self.assertEqual(flag_at_submit, [True])
 
     def test_applies_the_payment_rows_and_submits_the_invoice(self):
         invoice = self._invoice()

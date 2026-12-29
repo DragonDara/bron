@@ -150,7 +150,9 @@
     "processing": "Обработка...",
     "short_by": "Не хватает {{amount}}",
     "change_due": "Сдача: {{amount}}",
-    "success": "Оплата прошла успешно: получено {{amount}}"
+    "success": "Оплата прошла успешно: получено {{amount}}",
+    "print_invoice": "Напечатать счёт",
+    "payment_not_processed": "Оплата не проведена."
   },
   "pos": {
     "not_opened_title": "POS не открыт",
