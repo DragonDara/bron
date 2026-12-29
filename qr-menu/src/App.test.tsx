@@ -292,7 +292,7 @@ describe('QR menu', () => {
     const info = screen.getByRole('dialog', { name: 'TheToch' })
     expect(info).toHaveTextContent('В зале')
     expect(info).toHaveTextContent('Самовывоз')
-    expect(info).toHaveTextContent('Стоимость доставки:')
+    expect(info).not.toHaveTextContent('Стоимость доставки')
     expect(info).toHaveTextContent('Часы работы')
     expect(info).toHaveTextContent('Понедельник')
     expect(info).toHaveTextContent('09:00–22:00')
