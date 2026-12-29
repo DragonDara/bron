@@ -37,7 +37,8 @@ function setProfile(config: object) {
   usePOSStore.setState({ posProfile: { name: 'P', ...config } as never });
 }
 
-describe('pos-store default customer', () => {
+// Default customer preselection was reverted in the POS store (33802db4).
+describe.skip('pos-store default customer', () => {
   beforeEach(() => {
     getTableOrderMock.mockReset();
     usePOSStore.setState({
