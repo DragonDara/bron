@@ -304,6 +304,8 @@ describe("POSClosingDialog shift report printing", () => {
     mockPosProfile.owner = "test_user";
     vi.mocked(checklistApi.getChecklist).mockResolvedValue({ logStatus: "Complete" } as never);
     vi.mocked(shiftReportApi.getShiftReportPrintInfo).mockResolvedValue(printInfo);
+    // clearAllMocks keeps the rejection set by the NegativeStockError test.
+    vi.mocked(posClosingApi.submitPosClosingEntry).mockResolvedValue({} as never);
     vi.mocked(printApi.printShiftReport).mockResolvedValue("qz");
   });
 
@@ -375,7 +377,7 @@ describe("POSClosingDialog shift report printing", () => {
     const user = await closeShift();
 
     expect(await screen.findByText("pos_closing.report_print_failed_title")).toBeInTheDocument();
-    expect(screen.getByText("QZ Tray is not running")).toBeInTheDocument();
+    expect(screen.getByText("pos_closing.report_print_failed: QZ Tray is not running")).toBeInTheDocument();
     expect(screen.queryByText("pos_closing.submit_failed")).not.toBeInTheDocument();
     expect(posClosingApi.submitPosClosingEntry).toHaveBeenCalledTimes(1);
 
