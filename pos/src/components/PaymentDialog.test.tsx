@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PaymentDialog from "./PaymentDialog";
 import { call } from "@ury/core";
+import { showToast } from "@ury/ui";
 import type { ComponentProps, ReactNode } from "react";
 import { printOrder } from "../lib/print";
 
@@ -47,9 +48,16 @@ vi.mock("../i18n", () => ({
   },
 }));
 
+/** Pay stays disabled until the billing quote has loaded. */
+async function clickPay() {
+  const button = screen.getByRole("button", { name: /payment.pay_button/ });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 describe("PaymentDialog", () => {
   beforeEach(() => {
-    vi.mocked(call.get).mockClear();
+    vi.clearAllMocks();
     mockUsePOSStore.mockReturnValue({
       paymentModes: ["Cash", "Card"],
       fetchPaymentModes: vi.fn(),
@@ -326,8 +334,7 @@ describe("PaymentDialog", () => {
     const checkbox = screen.getByRole("checkbox");
     expect((checkbox as HTMLInputElement).checked).toBe(true);
 
-    const payButton = screen.getByText(/payment.pay_button/);
-    fireEvent.click(payButton);
+    await clickPay();
 
     await waitFor(() => {
       // Step 1: make_invoice with submit_invoice: 0
@@ -372,8 +379,7 @@ describe("PaymentDialog", () => {
       />
     );
 
-    const payButton = screen.getByText(/payment.pay_button/);
-    fireEvent.click(payButton);
+    await clickPay();
 
     await waitFor(() => {
       // Step 1 was called
@@ -383,6 +389,7 @@ describe("PaymentDialog", () => {
       );
       // print was called
       expect(printOrder).toHaveBeenCalled();
+      expect(screen.getByText(/errors.print_failed.*payment.payment_not_processed/)).toBeInTheDocument();
       // submit_order_invoice was NOT called!
       expect(call.post).not.toHaveBeenCalledWith(
         "ury.ury.doctype.ury_order.ury_order.submit_order_invoice",
@@ -419,8 +426,7 @@ describe("PaymentDialog", () => {
     fireEvent.click(checkbox);
     expect((checkbox as HTMLInputElement).checked).toBe(false);
 
-    const payButton = screen.getByText(/payment.pay_button/);
-    fireEvent.click(payButton);
+    await clickPay();
 
     await waitFor(() => {
       // Payment completes directly without printing and without error
@@ -460,8 +466,7 @@ describe("PaymentDialog", () => {
     // Checkbox is hidden when the flag is disabled
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 
-    const payButton = screen.getByText(/payment.pay_button/);
-    fireEvent.click(payButton);
+    await clickPay();
 
     await waitFor(() => {
       // Submits directly with no duplicate reprint
@@ -505,8 +510,7 @@ describe("PaymentDialog", () => {
     fireEvent.click(checkbox);
     expect((checkbox as HTMLInputElement).checked).toBe(false);
 
-    const payButton = screen.getByText(/payment.pay_button/);
-    fireEvent.click(payButton);
+    await clickPay();
 
     await waitFor(() => {
       expect(call.post).toHaveBeenCalledWith(
