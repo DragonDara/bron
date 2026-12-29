@@ -28,7 +28,7 @@ export function resolveLanguage(): string {
 
   // 2. Frappe boot object
   const frappeLang: string | undefined =
-    (window as FrappeBootWindow).frappe?.boot?.lang;
+    (window as Window & { frappe?: { boot?: { lang?: string } } }).frappe?.boot?.lang;
   const normalizedFrappeLang = normalize(frappeLang);
   if (normalizedFrappeLang) return normalizedFrappeLang;
 
