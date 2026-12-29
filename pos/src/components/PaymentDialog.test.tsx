@@ -58,6 +58,11 @@ describe("PaymentDialog", () => {
   });
 
   it("shows the server policy and service charge before payment", async () => {
+    mockUsePOSStore.mockReturnValue({
+      paymentModes: ["Cash", "Card"],
+      fetchPaymentModes: vi.fn(),
+      posProfile: { custom_enable_service_charge: 1, custom_service_charge_order_types: "Dine In", custom_service_charge_percentage: 10 },
+    });
     vi.mocked(call.get).mockResolvedValueOnce({ message: {
       subtotal: 1000, manual_discount_amount: 0, tax_amount: 0,
       service_charge: 90, service_charge_percentage: 10,
@@ -65,7 +70,7 @@ describe("PaymentDialog", () => {
       policy: { name: "POL-1", policy_name: "Staff", discount_type: "Percentage", value: 10, amount: 100, remaining_limit: 50 },
     } } as never);
     render(
-      <PaymentDialog onClose={vi.fn()} grandTotal={1000} roundedTotal={1000}
+      <PaymentDialog order={{ order_type: "Dine In" } as never} onClose={vi.fn()} grandTotal={1000} roundedTotal={1000}
         invoice="INV001" customer="CUST001" posProfile="POS001" table={null}
         cashier="user1" owner="user1" fetchOrders={vi.fn()} clearSelectedOrder={vi.fn()} />
     );

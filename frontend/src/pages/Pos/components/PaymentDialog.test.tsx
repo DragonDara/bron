@@ -6,7 +6,7 @@ const mockFetchPaymentModes = vi.fn().mockResolvedValue(undefined);
 const mockPOSStore = {
   paymentModes: ["Cash", "Card"],
   fetchPaymentModes: mockFetchPaymentModes,
-  posProfile: { enable_discount: 1 },
+  posProfile: { enable_discount: 1, custom_enable_service_charge: 1, custom_service_charge_order_types: "Dine In", custom_service_charge_percentage: 10 },
 };
 
 vi.mock("../store/pos-store", () => ({
@@ -28,6 +28,7 @@ vi.mock("@ury/core", () => ({
 
 vi.mock("../data/order-types", () => ({
   DEFAULT_PAYMENT_MODE: "Cash",
+  DINE_IN: "Dine In",
 }));
 
 vi.mock("../i18n", () => ({
@@ -69,7 +70,7 @@ describe("PaymentDialog", () => {
       policy: { name: "POL-1", policy_name: "Staff", discount_type: "Percentage", value: 10, amount: 100 },
     } } as never);
     render(
-      <PaymentDialog onClose={mockOnClose} grandTotal={1000} roundedTotal={1000}
+      <PaymentDialog order={{ order_type: "Dine In" } as never} onClose={mockOnClose} grandTotal={1000} roundedTotal={1000}
         invoice="INV-001" customer="CUST-001" posProfile="POS-001" table={null}
         cashier="user1" owner="user1" fetchOrders={mockFetchOrders}
         clearSelectedOrder={mockClearSelectedOrder} />
