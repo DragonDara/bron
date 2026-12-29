@@ -9,6 +9,7 @@
     "copy-html-entry": "cp ../ury/public/pos/index.html ../ury/www/pos.html",
     "lint": "eslint .",
     "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run --testTimeout=8000",
     "test:safe": "./scripts/run-tests.sh"
   },

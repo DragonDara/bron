@@ -9,6 +9,7 @@
     "copy-html-entry": "cp ../ury/public/order/index.html ../ury/www/order.html",
     "lint": "eslint .",
     "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
