@@ -455,13 +455,22 @@ jobs:
         working-directory: ${{ matrix.install || '.' }}
         run: yarn install --frozen-lockfile --ignore-scripts
 
-      # Not blocking yet: both report many existing errors.
-      - name: Lint and typecheck
+      # Not blocking yet: it reports many existing errors.
+      - name: Lint
+        working-directory: ${{ matrix.dir }}
+        run: if grep -q '"lint":' package.json; then yarn lint || true; fi
+
+      # Existing type errors do not block yet, but a missing name, export or
+      # module does: that code crashes as soon as it runs.
+      - name: Typecheck
         working-directory: ${{ matrix.dir }}
         run: |
-          for script in lint typecheck; do
-            if grep -q "\"$script\":" package.json; then yarn "$script" || true; fi
-          done
+          if ! grep -q '"typecheck":' package.json; then exit 0; fi
+          yarn typecheck --pretty false 2>&1 | tee "$RUNNER_TEMP/typecheck.log" || true
+          if grep -E 'error TS(2304|2305|2307|2552|2614|2724):' "$RUNNER_TEMP/typecheck.log"; then
+            echo "::error::Unresolved names, exports or modules (listed above)"
+            exit 1
+          fi
 
       - name: Test
         working-directory: ${{ matrix.dir }}
