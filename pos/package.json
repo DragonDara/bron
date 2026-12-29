@@ -13,7 +13,6 @@
     "test:safe": "./scripts/run-tests.sh"
   },
   "dependencies": {
-    "@radix-ui/react-select": "^2.2.5",
     "@types/uuid": "^10.0.0",
     "@ury/core": "*",
     "@ury/ui": "*",

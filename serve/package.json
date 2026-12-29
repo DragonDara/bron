@@ -13,7 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@radix-ui/react-select": "^2.2.5",
     "@ury/core": "*",
     "@ury/ui": "*",
     "autoprefixer": "^10.4.21",
