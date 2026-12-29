@@ -418,8 +418,25 @@ jobs:
           MODULES
 
   frontend-lint-test:
+    name: frontend-lint-test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: frontend 1/2, dir: frontend, args: --shard=1/2 }
+          - { name: frontend 2/2, dir: frontend, args: --shard=2/2 }
+          - { name: pos, dir: pos }
+          - { name: serve, dir: serve }
+          - { name: serve operations, dir: serve, script: "test:operations" }
+          - { name: self-order, dir: self-order }
+          - { name: qr-menu, dir: qr-menu }
+          - { name: ui, dir: packages/ui }
+          - { name: core, dir: packages/core }
+          - { name: menu-blocks, dir: packages/menu-blocks }
+          - { name: mosaic, dir: mosaic, install: mosaic }
 
     steps:
       - name: Checkout code
@@ -428,64 +445,24 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: ${{ matrix.install || '.' }}/yarn.lock
 
-      - name: Install dependencies and run tests for frontend
-        working-directory: ./frontend
-        run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
-          fi
-          yarn test
+      # The root postinstall also installs the two Vue apps, which only their
+      # own job needs.
+      - name: Install dependencies
+        working-directory: ${{ matrix.install || '.' }}
+        run: yarn install --frozen-lockfile --ignore-scripts
 
-      - name: Install dependencies and run tests for pos
-        working-directory: ./pos
+      # Not blocking yet: both report many existing errors.
+      - name: Lint and typecheck
+        working-directory: ${{ matrix.dir }}
         run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
-          fi
-          yarn test
+          for script in lint typecheck; do
+            if grep -q "\"$script\":" package.json; then yarn "$script" || true; fi
+          done
 
-      - name: Install dependencies and run tests for self-order
-        working-directory: ./self-order
-        run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
-          fi
-          yarn test
-
-      - name: Install dependencies and run tests for mosaic
-        working-directory: ./mosaic
-        run: |
-          yarn install --check-files
-          # mosaic was on Vitest 1.6 (out of step with the 4.1.11 the other
-          # three apps use) until this track's Phase 3 bumped it; its own
-          # `test` script pins the vitest config explicitly.
-          yarn test
+      - name: Test
+        working-directory: ${{ matrix.dir }}
+        run: yarn ${{ matrix.script || 'test' }} ${{ matrix.args }}
