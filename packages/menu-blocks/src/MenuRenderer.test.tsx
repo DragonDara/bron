@@ -5,6 +5,7 @@ import { MenuRenderer, menuItemCodes } from './MenuRenderer'
 import { collectMenuFonts } from './fonts'
 import { openingStatus } from './opening-hours'
 import type { PublicMenuPayload } from './payload'
+import { formatPhone, RestaurantInfoDialog } from './RestaurantInfo'
 
 const payload: PublicMenuPayload = {
   restaurant: {
@@ -89,14 +90,72 @@ function withNodes(nodes: Record<string, unknown>): PublicMenuPayload {
 }
 
 describe('MenuRenderer', () => {
-  it('shows only placed blocks, rehydrated from the live catalog', () => {
+  it('appends courses the layout does not place yet, after the placed blocks (AC-1.7)', () => {
     const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
 
     expect(markup).toContain('Dinner menu')
     expect(markup).toContain('Soup')
-    expect(markup).not.toContain('Drinks')
-    expect(markup).not.toContain('Tea')
+    expect(markup).toContain('Tea')
+    expect(markup.indexOf('Dinner menu')).toBeLessThan(markup.indexOf('Drinks'))
+    expect(markup).toContain('id="menu-course-Drinks"')
     expect(markup).toContain('₸')
+  })
+
+  it('drops descriptions where a block turns them off, also in the details dialog data', () => {
+    const described = {
+      ...payload,
+      catalog: {
+        ...payload.catalog,
+        items: payload.catalog.items.map((item) => ({ ...item, description: `About ${item.name}` })),
+      },
+    }
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        payload={{
+          ...described,
+          layout: {
+            ...described.layout,
+            nodes: {
+              ...described.layout.nodes,
+              category: {
+                type: { resolvedName: 'CategoryBlock' },
+                props: { course: 'Dinner', showDescription: false },
+                nodes: [],
+              },
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(markup).toContain('Soup')
+    expect(markup).not.toContain('About Soup')
+    // The appended Drinks course copies the first category's style.
+    expect(markup).not.toContain('About Tea')
+    expect(renderToStaticMarkup(<MenuRenderer payload={described} />)).toContain('About Soup')
+  })
+
+  it('keeps a hidden category off the page instead of appending it', () => {
+    const markup = renderToStaticMarkup(
+      <MenuRenderer
+        payload={withNodes({
+          ...payload.layout.nodes,
+          ROOT: {
+            type: { resolvedName: 'ContainerBlock' },
+            props: {},
+            nodes: ['header', 'category', 'drinks'],
+          },
+          drinks: {
+            type: { resolvedName: 'CategoryBlock' },
+            props: { course: 'Drinks' },
+            hidden: true,
+          },
+        })}
+      />,
+    )
+
+    expect(markup).toContain('Soup')
+    expect(markup).not.toContain('Tea')
   })
 
   it('lists navigator links in page order, including headings', () => {
@@ -199,10 +258,10 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('Tea')
   })
 
-  it('returns the items a layout makes visible', () => {
+  it('returns the items a layout makes visible, appended courses included', () => {
     expect([
       ...menuItemCodes(payload.layout.nodes, payload.catalog.items),
-    ]).toEqual(['SOUP'])
+    ].sort()).toEqual(['SOUP', 'TEA'])
   })
 
   it('collects the web fonts a theme and its blocks need', () => {
@@ -365,6 +424,39 @@ describe('MenuRenderer', () => {
 
     expect(markup).toContain('Hours and contacts:')
     expect(markup).toContain('restaurant-status-dot')
+  })
+
+  it('lists every weekday in the hours dialog and labels only split days', () => {
+    const markup = renderToStaticMarkup(
+      <RestaurantInfoDialog
+        locale="en"
+        onClose={() => {}}
+        restaurant={{
+          ...payload.restaurant,
+          phone: '87751516189',
+          services: { dine_in: true, takeout: false, delivery: true },
+          delivery_fee: 0,
+          opening_hours: {
+            timezone: 'Asia/Almaty',
+            days: {
+              monday: [{ service: 'Shift', opens: '12:00:00', closes: '04:00:00' }],
+              tuesday: [
+                { service: 'Lunch', opens: '10:00:00', closes: '15:00:00' },
+                { service: 'Dinner', opens: '17:00:00', closes: '23:00:00' },
+              ],
+            },
+          },
+        }}
+      />,
+    )
+
+    expect(markup).not.toContain('Shift')
+    expect(markup).toContain('Lunch 10:00–15:00')
+    expect(markup).toContain('Sunday')
+    expect(markup).toContain('is-day-off')
+    expect(markup).not.toMatch(/delivery fee|free delivery/i)
+    expect(markup).toContain('+7 775 151 61 89')
+    expect(formatPhone('+44 20 7946 0958')).toBe('+44 20 7946 0958')
   })
 
   it('tells whether the restaurant is open in its own time zone', () => {

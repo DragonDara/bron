@@ -15,6 +15,7 @@ const ITEM_STYLE_PROPS = [
   'priceFontSize',
   'priceFontWeight',
   'showImage',
+  'showDescription',
 ]
 
 const TEXT_STYLE_PROPS = ['fontSize', 'fontWeight', 'textAlign']

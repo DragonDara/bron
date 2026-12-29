@@ -75,34 +75,130 @@
 
 .restaurant-information {
   display: grid;
-  justify-items: center;
-  gap: 0.75rem;
+  gap: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.menu-item-dialog.restaurant-information h2 {
+  margin: 0 2.5rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.restaurant-info-header {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.restaurant-info-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
   font-size: 0.875rem;
 }
 
-.restaurant-information h2 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
+.restaurant-info-contacts {
+  display: grid;
+  gap: 0.25rem;
+  font-style: normal;
+}
+
+.restaurant-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0 -0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.restaurant-info-row svg {
+  flex: none;
+  margin-top: 0.125rem;
+  opacity: 0.7;
+}
+
+.restaurant-info-row:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.restaurant-info-row:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.restaurant-info-section {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.restaurant-info-section h3 {
+  margin: 0;
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.65;
 }
 
 .restaurant-services,
 .restaurant-opening-hours {
   display: grid;
-  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.restaurant-opening-hours {
+  gap: 0.125rem;
 }
 
 .restaurant-opening-hours li {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
+  margin: 0 -0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
 }
 
-.restaurant-information p {
-  margin: 0.25rem 0 0;
+.restaurant-opening-hours li[aria-current='date'] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 600;
+}
+
+.restaurant-opening-hours li.is-day-off .restaurant-opening-times {
+  opacity: 0.55;
+}
+
+.restaurant-opening-times {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.restaurant-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.restaurant-services li {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  font-size: 0.875rem;
 }
 
 .menu-content {
@@ -872,16 +968,6 @@
 
 .restaurant-status-dot.is-open {
   background: #22c55e;
-}
-
-.restaurant-opening-hours li[aria-current='date'] {
-  font-weight: 700;
-}
-
-.restaurant-information h3 {
-  margin: 0.75rem 0 0.25rem;
-  font-size: 1rem;
-  font-weight: 600;
 }
 
 .item-description {

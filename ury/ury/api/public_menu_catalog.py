@@ -15,7 +15,7 @@ from ury.ury.api.public_menu_admin import assert_public_menu_permission, get_man
 from ury.ury.public_menu.catalog import public_description
 
 MAX_CHANGES = 500
-MENU_FIELDS = {"rate", "course", "disabled", "special_dish"}
+MENU_FIELDS = {"rate", "course", "disabled", "special_dish", "hide_in_public_menu"}
 ITEM_FIELDS = {"name": "item_name", "description": "description", "allergens": "custom_allergens"}
 
 
@@ -49,6 +49,7 @@ def list_public_menu_items(restaurant):
 				"rate": flt(row.rate),
 				"disabled": cint(row.disabled),
 				"special_dish": cint(row.special_dish),
+				"hide_in_public_menu": cint(row.hide_in_public_menu),
 				"variants": [
 					{"item_code": code, "name": items[code].item_name, "rate": rates[code]}
 					for code in variants.get(row.item, [])
@@ -174,7 +175,7 @@ def _menu_rows(menu_name):
 	return frappe.get_all(
 		"URY Menu Item",
 		filters={"parent": menu_name, "parenttype": "URY Menu"},
-		fields=["item", "rate", "course", "disabled", "special_dish"],
+		fields=["item", "rate", "course", "disabled", "special_dish", "hide_in_public_menu"],
 		order_by="idx asc",
 	)
 
