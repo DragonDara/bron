@@ -59,6 +59,8 @@ describe('ProductsDialog', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show to guests' }));
     expect(screen.getByRole('status')).toHaveTextContent('2 products changed');
     fireEvent.click(screen.getByRole('button', { name: 'Save products' }));
+    const confirmation = screen.getByRole('dialog', { name: 'Save these changes?' });
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Save products' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(service.updateMenuItems).toHaveBeenCalledWith('Cafe', [
@@ -69,6 +71,40 @@ describe('ProductsDialog', () => {
         hide_in_public_menu: 0,
         variants: [{ item_code: 'PIZZA-L', rate: 4500 }],
       },
+    ]);
+  });
+
+  it('lists new names and prices before saving and lets the user go back', async () => {
+    await openDialog();
+    fireEvent.click(screen.getByRole('button', { name: /Pizza/ }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Margherita' } });
+    fireEvent.change(screen.getByLabelText('Price: Large'), { target: { value: '4500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save products' }));
+
+    const confirmation = screen.getByRole('dialog', { name: 'Save these changes?' });
+    expect(within(confirmation).getByRole('region', { name: 'Product names' })).toHaveTextContent(
+      'Pizza → Margherita',
+    );
+    expect(within(confirmation).getByRole('region', { name: 'Prices' })).toHaveTextContent(
+      /Pizza · Large.*4,000.* → .*4,500/,
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(confirmation).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Margherita');
+    expect(service.updateMenuItems).not.toHaveBeenCalled();
+  });
+
+  it('saves other edits without a confirmation', async () => {
+    service.updateMenuItems.mockResolvedValue(table);
+    const onSaved = await openDialog();
+
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Spicy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save products' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(service.updateMenuItems).toHaveBeenCalledWith('Cafe', [
+      { item_code: 'SOUP', description: 'Spicy' },
     ]);
   });
 
