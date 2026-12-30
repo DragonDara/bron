@@ -386,6 +386,7 @@ class TestURYOrder(FrappeTestCase):
             role_allowed_for_billing=("URY Manager",),
             remove_items=1,
         )
+        mock_get_doc.return_value.company = "Company A"
         mock_get_roles.return_value = ["URY Manager"]
         mock_session.user = "manager@example.com"
         mock_has_permission.return_value = True
