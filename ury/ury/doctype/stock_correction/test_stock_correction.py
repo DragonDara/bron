@@ -77,7 +77,7 @@ class TestCreateStockEntries(FrappeTestCase):
 			patch(f"{MODULE}.frappe.get_doc", return_value=saved),
 			patch(f"{MODULE}.frappe.new_doc", side_effect=new_doc),
 			patch(f"{MODULE}.frappe.enqueue") as enqueue,
-			patch(f"{MODULE}.frappe.db") as db,
+			patch(f"{MODULE}.frappe.db", new_callable=MagicMock) as db,
 			patch(
 				f"{MODULE}.get_stock_balance_for",
 				side_effect=error,
@@ -130,7 +130,7 @@ class TestCreateStockEntries(FrappeTestCase):
 
 class TestValidateData(FrappeTestCase):
 	def _validate(self, items):
-		with patch(f"{MODULE}.frappe.db"), patch(f"{MODULE}.msgprint"):
+		with patch(f"{MODULE}.frappe.db", new_callable=MagicMock), patch(f"{MODULE}.msgprint"):
 			StockCorrection.validate_data(_doc(items))
 
 	def test_valid_rows_pass(self):
