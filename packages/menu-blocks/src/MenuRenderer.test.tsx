@@ -90,6 +90,34 @@ function withNodes(nodes: Record<string, unknown>): PublicMenuPayload {
 }
 
 describe('MenuRenderer', () => {
+  it('shows the restaurant website as an icon link', () => {
+    const html = renderToStaticMarkup(
+      <MenuRenderer
+        payload={{
+          ...withNodes({
+            ROOT: {
+              type: { resolvedName: 'ContainerBlock' },
+              props: {},
+              nodes: ['header'],
+            },
+            header: {
+              type: { resolvedName: 'HeaderBlock' },
+              props: { showSocialMedia: true },
+              nodes: [],
+            },
+          }),
+          restaurant: { ...payload.restaurant, website: 'https://example.com' },
+        }}
+        locale="ru"
+      />,
+    )
+
+    expect(html).toMatch(
+      /<a href="https:\/\/example\.com\/?"[^>]*aria-label="Сайт"[^>]*><svg/,
+    )
+    expect(html).not.toContain('>Сайт<')
+  })
+
   it('appends courses the layout does not place yet, after the placed blocks (AC-1.7)', () => {
     const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
 

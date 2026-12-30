@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react'
 import * as React from 'react'
 import {
   createContext,
@@ -1150,8 +1151,13 @@ function RestaurantHeader({
             </a>
           ))}
           {website && (
-            <a href={website} target="_blank" rel="noreferrer">
-              {t(locale, 'website')}
+            <a
+              href={website}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t(locale, 'website')}
+            >
+              <Globe aria-hidden size={28} />
             </a>
           )}
         </nav>
