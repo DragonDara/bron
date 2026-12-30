@@ -99,11 +99,11 @@ function isRtlUi(): boolean {
   return root.dir === 'rtl' || root.lang.toLowerCase().startsWith('ar');
 }
 
-function joinMoney(symbol: string, amount: string, gap = ' '): string {
-  if (!symbol) return amount;
+function joinMoney(symbol: string, amount: string, gap = ' ', sign = ''): string {
+  if (!symbol) return `${sign}${amount}`;
   return isRtlUi()
-    ? `\u2066${amount}${gap}${symbol}\u2069`
-    : `${symbol}${gap}${amount}`;
+    ? `\u2066${sign}${amount}${gap}${symbol}\u2069`
+    : `${sign}${symbol}${gap}${amount}`;
 }
 
 /** Site grouping takes precedence; UI language supplies grouping otherwise. */
@@ -186,17 +186,17 @@ export function formatCompactCurrency(amount: number, currency?: CurrencyInfo | 
   const sign = amount < 0 ? '-' : '';
   const abs = Math.abs(amount);
   if (info?.code === 'INR') {
-    if (abs >= 1_00_00_000) return joinMoney(symbol, `${sign}${trimCompactValue(abs / 1_00_00_000)}Cr`, '');
-    if (abs >= 1_00_000) return joinMoney(symbol, `${sign}${trimCompactValue(abs / 1_00_000)}L`, '');
-    if (abs >= 1_000) return joinMoney(symbol, `${sign}${trimCompactValue(abs / 1_000)}k`, '');
-    return joinMoney(symbol, `${sign}${trimCompactValue(abs)}`, '');
+    if (abs >= 1_00_00_000) return joinMoney(symbol, `${trimCompactValue(abs / 1_00_00_000)}Cr`, '', sign);
+    if (abs >= 1_00_000) return joinMoney(symbol, `${trimCompactValue(abs / 1_00_000)}L`, '', sign);
+    if (abs >= 1_000) return joinMoney(symbol, `${trimCompactValue(abs / 1_000)}k`, '', sign);
+    return joinMoney(symbol, trimCompactValue(abs), '', sign);
   }
 
   const compact = formatAmountParts(new Intl.NumberFormat(getAmountLocale(info?.code), {
     notation: 'compact',
     maximumFractionDigits: 2,
   }).formatToParts(abs));
-  return joinMoney(symbol, `${sign}${compact}`, '');
+  return joinMoney(symbol, compact, '', sign);
 }
 
 /**
