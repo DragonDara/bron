@@ -411,12 +411,19 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           cd frappe_env
+          # Run every module even after a failure, so one broken module does not
+          # hide the ones listed after it.
+          failed=""
           while IFS= read -r module; do
             [ -z "$module" ] && continue
-            bench --site test_site run-tests --app ury --module "$module"
+            bench --site test_site run-tests --app ury --module "$module" < /dev/null || failed="$failed $module"
           done <<'MODULES'
           ${{ matrix.modules }}
           MODULES
+          if [ -n "$failed" ]; then
+            echo "::error::Failed modules:$failed"
+            exit 1
+          fi
 
   frontend-lint-test:
     name: frontend-lint-test (${{ matrix.name }})
