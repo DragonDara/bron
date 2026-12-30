@@ -7,6 +7,10 @@ from datetime import datetime, timedelta
 
 from erpnext.stock.utils import get_incoming_rate, get_stock_balance
 
+# Failures worth another attempt; anything else needs a person to fix the document.
+LOCK_ERRORS = (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.DocumentLockedError)
+
+
 class OpeningEntryAccountError(frappe.ValidationError):
 	pass
 
@@ -242,7 +246,7 @@ class StockCorrection(StockController):
 			frappe.db.commit()
 			# self.error = f"Error creating stock entry for item {item.item_code}: {str(e)}"
 			items = self.items
-			if "lock" or "Lock" in str(e):
+			if isinstance(e, LOCK_ERRORS):
 				if len(items) >= 10 :
 					self.status = "Queued"
 					frappe.db.set_value("Stock Correction", self.name, "status", "Queued",update_modified=False)
@@ -440,18 +444,13 @@ def get_items(warehouse, posting_date, posting_time, company, item_code=None, ig
 			posting_date,
 			posting_time,
 			with_valuation_rate=True,
-			with_serial_no=cint(d.has_serial_no),
 		)
-		qty, valuation_rate, serial_no = (
-			stock_bal[0],
-			stock_bal[1],
-			stock_bal[2] if cint(d.has_serial_no) else "",
-		)
+		qty, valuation_rate = stock_bal[0], stock_bal[1]
 
 		if ignore_empty_stock and not stock_bal[0]:
 			continue
 
-		args = get_item_data(d, qty, valuation_rate, serial_no)
+		args = get_item_data(d, qty, valuation_rate)
 
 		res.append(args)
 
