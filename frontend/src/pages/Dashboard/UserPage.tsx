@@ -97,11 +97,11 @@ export const UserPage: React.FC = () => {
   }, [activeBranchId]);
 
   const getDisplayRoles = (user: UserRecord): string[] => {
-    if (user.roles && Array.isArray(user.roles) && user.roles.length > 0) {
-      const uryRole = user.roles.find(r => r.role.startsWith('URY '));
-      return [uryRole ? uryRole.role : user.roles[0].role];
-    }
-    return ['User'];
+    // Desk users carry dozens of ERPNext roles, so only the URY ones are listed.
+    const roles = (user.roles ?? []).map((r) => r.role);
+    const uryRoles = roles.filter((role) => role.startsWith('URY '));
+    if (uryRoles.length > 0) return uryRoles.map((role) => role.slice('URY '.length));
+    return [roles[0] ?? 'User'];
   };
 
   const openAddDrawer = () => {
