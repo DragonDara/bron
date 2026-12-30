@@ -37,8 +37,7 @@ vi.mock('@ury/core', () => ({
   }),
 }));
 
-// Skipped 2026-10-29 (red on v3-stg CI): @ury/core mock lacks resolveUryLanguage; page crashes during render. TODO: investigate.
-describe.skip('WastagePage', () => {
+describe('WastagePage', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
