@@ -50,6 +50,8 @@ is appended after the layout, styled like the first placed category and listed
 in navigation and search (AC-1.7); new items in a placed section appear
 automatically. Nodes with Craft's `hidden: true` are skipped, and a hidden
 category block keeps its section off the page instead of appending it.
+Dish descriptions are off by default: a category or item block shows them on
+cards, in details, and in search only with `showDescription: true`.
 `menuItemCodes` returns the items a layout makes
 visible. Snapshot `resolvedName` values and version 2 node props are
 compatibility contracts shared by the editor and renderer.
