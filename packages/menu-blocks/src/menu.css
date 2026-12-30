@@ -471,7 +471,7 @@
   display: flex;
   overflow-x: auto;
   gap: 0.75rem;
-  padding: 0 1rem 0.5rem;
+  padding: 0 1rem 1rem;
   scrollbar-width: none;
 }
 
@@ -510,6 +510,10 @@
   padding: 0.4rem 0.35rem;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.menu-navigator.is-stuck .menu-section-cards {
+  padding-bottom: 0.5rem;
 }
 
 .menu-navigator.is-stuck .menu-section-card {
