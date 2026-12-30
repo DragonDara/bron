@@ -36,6 +36,7 @@ export function ProductDetails({
 
       <Field
         label={translate('Name')}
+        hint={translate('Changes on the POS and in every menu with this product.')}
       >
         {(id, hintId) => (
           <Input
