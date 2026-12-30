@@ -192,12 +192,34 @@ def prior_quantities(plan, department, branch, company, component_item):
         "status": "Authorized",
     }
     authorized_qty = _sum_live(ISSUE_AUTH_DOCTYPE, filters, "authorized_qty")
-    # V3-32 (return) and V3-33 (wastage) doctypes are later tasks. Query them
-    # live if present so this module needs no change once they land; treat
-    # their absence today as zero, never as a cached/stale value.
+    # The V3-32 (return) doctype is a later task. Query it live if present so
+    # this module needs no change once it lands; treat its absence today as
+    # zero, never as a cached/stale value.
     returned_qty = _sum_live_if_exists("URY Issue Return", dict(filters), "returned_qty")
-    wasted_qty = _sum_live_if_exists("URY Wastage", dict(filters), "wasted_qty")
+    wasted_qty = approved_wasted_qty(
+        {"plan": plan, "department": department, "branch": branch, "company": company}, component_item
+    )
     return {"authorized_qty": authorized_qty, "returned_qty": returned_qty, "wasted_qty": wasted_qty}
+
+
+def approved_wasted_qty(filters, component_item, exclude_wastage=None):
+    """Approved, not cancelled wastage of one component within ``filters``.
+
+    `URY Wastage` keeps item and quantity in its `Wastage Item` rows.
+    """
+    wastages = frappe.get_all(
+        "URY Wastage",
+        filters={**filters, "status": "Authorized", "docstatus": ["<", 2]},
+        pluck="name",
+    )
+    wastages = [name for name in wastages if name != exclude_wastage]
+    if not wastages:
+        return 0
+    return _sum_live(
+        "Wastage Item",
+        {"parent": ["in", wastages], "parenttype": "URY Wastage", "item_code": component_item},
+        "qty",
+    )
 
 
 def _sum_live(doctype, filters, fieldname):
