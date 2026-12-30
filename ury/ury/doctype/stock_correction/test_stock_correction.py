@@ -90,8 +90,10 @@ class TestCreateStockEntries(FrappeTestCase):
 
 	def test_posts_the_difference_in_the_right_direction(self):
 		doc = _doc([_row("OVER", qty=8), _row("SHORT", qty=3), _row("SAME", qty=5)])
-		saved, entries, _db, _enqueue = self._create(doc, current_qty=5)
+		saved, entries, db, _enqueue = self._create(doc, current_qty=5)
 
+		# Errors are swallowed and stored on the document; show them here.
+		db.set_value.assert_not_called()
 		self.assertEqual(
 			[entry.stock_entry_type for entry in entries], ["Material Receipt", "Material Issue"]
 		)
