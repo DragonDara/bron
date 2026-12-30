@@ -230,9 +230,10 @@ src/i18n/
 ├── resolve-language.ts — priority-based language resolution
 ├── index.ts            — t(), initI18n(), getActiveLanguage()
 └── locales/
-    ├── ar.json         — Arabic (RTL)
+    ├── ar.json         — Arabic (RTL), kept from upstream, not offered in the menu
     ├── en.json         — English (source of truth)
-    └── ru.json         — Russian
+    ├── kk.json         — Kazakh (must have every English key)
+    └── ru.json         — Russian (must have every English key)
 ```
 
 ### Key namespaces in locale files
