@@ -37,3 +37,14 @@ export function toChanges(
     ];
   });
 }
+
+/** The product as it will look once its draft is saved. */
+export function withDraft(item: PublicMenuItemRow, draft?: Draft): PublicMenuItemRow {
+  if (!draft) return item;
+  const { variants = {}, ...fields } = draft;
+  return {
+    ...item,
+    ...fields,
+    variants: item.variants.map((variant) => ({ ...variant, ...variants[variant.item_code] })),
+  };
+}
