@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrintPopupBlockedError, printShiftReport } from './print';
+import { updatePrintStatus } from './invoice-api';
+import { PrintPopupBlockedError, printOrder, printShiftReport } from './print';
 import type { PosProfileCombined } from './pos-profile-api';
 
 const printWithQzMock = vi.fn();
@@ -30,6 +31,37 @@ const params = (posProfile: PosProfileCombined) => ({
   report: 'POS-CLO-1',
   printFormat: 'URY Cash Shift Report 80mm',
   posProfile,
+});
+
+describe('printOrder in the browser', () => {
+  let openSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    openSpy = vi.spyOn(window, 'open');
+  });
+
+  afterEach(() => {
+    openSpy.mockRestore();
+  });
+
+  it('marks the bill printed once the tab opens', async () => {
+    const printWindow = { opener: window } as unknown as Window;
+    openSpy.mockReturnValue(printWindow);
+
+    await expect(printOrder({ orderId: 'INV-1', posProfile: profile({}) })).resolves.toBe('socket');
+
+    expect(printWindow.opener).toBeNull();
+    expect(updatePrintStatus).toHaveBeenCalledWith('INV-1');
+  });
+
+  it('fails when the pop-up is blocked, leaving the bill unprinted', async () => {
+    openSpy.mockReturnValue(null);
+
+    await expect(printOrder({ orderId: 'INV-1', posProfile: profile({}) })).rejects.toBeInstanceOf(PrintPopupBlockedError);
+
+    expect(updatePrintStatus).not.toHaveBeenCalled();
+  });
 });
 
 describe('printShiftReport', () => {
