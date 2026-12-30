@@ -39,7 +39,7 @@ const payload = {
       },
       category: {
         type: { resolvedName: 'CategoryBlock' },
-        props: { course: 'Основные блюда', showImage: false },
+        props: { course: 'Основные блюда', showImage: false, showDescription: true },
         nodes: [],
       },
     },
@@ -332,6 +332,26 @@ describe('QR menu', () => {
     expect(
       screen.getByRole('button', { name: 'Подробнее о блюде: Бургер' }),
     ).toHaveFocus()
+  })
+
+  it('hides the dish description everywhere until its block turns it on', () => {
+    const category = {
+      ...payload.layout.nodes.category,
+      props: { course: 'Основные блюда' },
+    }
+    const nodes = { ...payload.layout.nodes, category }
+    render(<App rawPayload={{ ...payload, layout: { ...payload.layout, nodes } }} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Подробнее о блюде: Бургер' }))
+    expect(screen.getByRole('dialog', { name: 'Бургер' })).toBeInTheDocument()
+    expect(screen.queryByText('Говядина и овощи')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск по меню' }))
+    const search = screen.getByRole('dialog', { name: 'Поиск по меню' })
+    fireEvent.change(within(search).getByRole('searchbox'), { target: { value: 'Бургер' } })
+    expect(within(search).getByRole('button', { name: /Бургер/ })).toBeInTheDocument()
+    expect(screen.queryByText('Говядина и овощи')).not.toBeInTheDocument()
   })
 
   it('shows an explicit state for an invalid boot payload', () => {
