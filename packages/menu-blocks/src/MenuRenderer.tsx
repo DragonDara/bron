@@ -87,25 +87,23 @@ function buildRenderContext(
   const representedItems = placedItemCodes(nodes)
   const placedCourses = placedCourseNames(nodes)
   const autoCourseProps = firstCategoryStyle(nodes)
-  const quiet = itemsWithoutDescription(
+  const described = itemsWithDescription(
     nodes,
     readable.catalog.items,
     representedItems,
     placedCourses,
     autoCourseProps,
   )
-  // Blocks can turn descriptions off; drop them once so cards, details and search agree.
-  const payload = quiet.size
-    ? {
-        ...readable,
-        catalog: {
-          ...readable.catalog,
-          items: readable.catalog.items.map((item) =>
-            quiet.has(item.item_code) ? { ...item, description: null } : item,
-          ),
-        },
-      }
-    : readable
+  // Blocks turn descriptions on; drop the others once so cards, details and search agree.
+  const payload = {
+    ...readable,
+    catalog: {
+      ...readable.catalog,
+      items: readable.catalog.items.map((item) =>
+        described.has(item.item_code) ? item : { ...item, description: null },
+      ),
+    },
+  }
   const itemsByCode = new Map(
     payload.catalog.items.map((item) => [item.item_code, item]),
   )
@@ -148,8 +146,8 @@ function placedCourseNames(nodes: MenuNodeMap): Set<string> {
   return names
 }
 
-/** Items whose block turns the description off (`showDescription: false`). */
-function itemsWithoutDescription(
+/** Items whose block turns the description on (`showDescription: true`); off by default. */
+function itemsWithDescription(
   nodes: MenuNodeMap,
   items: MenuItem[],
   representedItems: Set<string>,
@@ -157,7 +155,7 @@ function itemsWithoutDescription(
   autoCourseProps: Record<string, unknown>,
 ): Set<string> {
   const codes = new Set<string>()
-  const hideCourse = (courseName: string | undefined) => {
+  const addCourse = (courseName: string | undefined) => {
     for (const item of items) {
       if (item.course === courseName && !representedItems.has(item.item_code)) {
         codes.add(item.item_code)
@@ -167,16 +165,16 @@ function itemsWithoutDescription(
   for (const value of Object.values(nodes)) {
     const node = asNode(value)
     const props = node?.props ?? {}
-    if (props.showDescription !== false) continue
-    if (node?.type?.resolvedName === 'CategoryBlock') hideCourse(resolveCourseName(props))
+    if (props.showDescription !== true) continue
+    if (node?.type?.resolvedName === 'CategoryBlock') addCourse(resolveCourseName(props))
     if (node?.type?.resolvedName === 'ItemBlock') {
       const itemCode = resolveItemCode(props)
       if (itemCode) codes.add(itemCode)
     }
   }
-  if (autoCourseProps.showDescription === false) {
+  if (autoCourseProps.showDescription === true) {
     for (const item of items) {
-      if (item.course && !placedCourses.has(item.course)) hideCourse(item.course)
+      if (item.course && !placedCourses.has(item.course)) addCourse(item.course)
     }
   }
   return codes
