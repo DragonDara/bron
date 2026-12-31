@@ -81,6 +81,12 @@ export const publicMenuPayloadSchema = z.object({
         icon: nullableText,
         cover_image: nullableText,
         sort_order: z.number(),
+        // Top-level URY item group above the category, e.g. "Bar" for "Martini".
+        section: z
+          .object({ name: z.string(), title: z.string(), image: nullableText })
+          .nullable()
+          .optional()
+          .catch(undefined),
       }),
     ),
     items: z.array(

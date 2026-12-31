@@ -30,7 +30,8 @@ source text. The app updates `<html lang>`; server-rendered meta/OG tags stay
 in the restaurant's default language (`ru`).
 
 Item titles open an accessible detail dialog with the item's public
-description, allergens, ingredients, price, image, and variants. A header
+description (when its block turns descriptions on), allergens, ingredients,
+price, image, and variants. A header
 button shows whether the restaurant is open in its own time zone and opens a
 dialog with the address, phone, opening hours, services, and delivery fee. The
 section navigation stays on top while scrolling and highlights the section in
