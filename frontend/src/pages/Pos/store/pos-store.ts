@@ -47,14 +47,6 @@ export interface Customer {
   phone: string;
 }
 
-/**
- * Where the current customer came from:
- *  - 'auto'   preselected from the POS Profile default for the order type; follows order-type changes
- *  - 'manual' picked or cleared by the user; never overwritten by order-type changes
- *  - 'order'  loaded from an existing order; never overwritten
- */
-export type CustomerSource = 'auto' | 'manual' | 'order';
-
 export interface OrderItem extends MenuItem {
   quantity: number;
   selectedVariant?: { id: string; name: string; price: number };
@@ -152,8 +144,6 @@ interface POSStore extends POSState {
   setSelectedPerformer: (employee: string | null) => void;
   setSelectedTable: (table: string | null, room: string | null, doNotLoadOrder?: boolean) => void;
   setSelectedOrderType: (type: OrderType) => void;
-  /** Preselect the profile's default customer for the current order type (new, non-manual orders only). */
-  applyAutoCustomer: () => void;
   setQuickFilter: (filter: 'all' | 'special') => void;
   setSelectedItem: (item: MenuItem | null) => void;
   initializeCart: () => Promise<void>;
@@ -286,7 +276,6 @@ export const usePOSStore = create<POSStore>((set, get) => ({
           profileLoading: false,
           currency,
         });
-        get().applyAutoCustomer();
         if (!storage.getItem('currencySymbol')) {
           currencySymbolHandled = true;
           get().ensureCurrencySymbol();
@@ -306,14 +295,6 @@ export const usePOSStore = create<POSStore>((set, get) => ({
         profileLoading: false,
         currency,
       });
-
-      sessionStorage.setItem('posProfile', JSON.stringify(combinedProfile));
-      set({
-        posProfile: combinedProfile,
-        profileLoading: false,
-        currency: combinedProfile.currency || siteCurrencyCode() || 'INR'
-      });
-      get().applyAutoCustomer();
 
       if (!currencySymbolHandled && !storage.getItem('currencySymbol')) {
         await get().ensureCurrencySymbol();
@@ -572,20 +553,13 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     }
   },
   setSelectedOrderType: (type) => {
-    const { fetchMenuItems, isUpdatingOrder, customerSource, posProfile } = get();
-
-    // Re-resolve the default customer only while it is auto-set on a new order.
-    // A manual pick, a customer loaded from an existing order, and any customer
-    // on an order being updated are never touched. Aggregators resolve to null
-    // (the aggregator flow owns its customer).
-    const followDefault = !isUpdatingOrder && customerSource === 'auto';
+    const { fetchMenuItems } = get();
 
     set({ 
       activeOrders: [],
       selectedOrderType: type,
       isUpdatingOrder: false,
       orderId: null,
-      ...(followDefault ? { selectedCustomer: resolveDefaultCustomer(type, posProfile) } : {}),
     });
     
     if (type !== 'Aggregators') {

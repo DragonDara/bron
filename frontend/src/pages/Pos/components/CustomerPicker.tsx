@@ -3,7 +3,7 @@ import { UserPlus, Phone, Loader, ChevronDown } from 'lucide-react';
 import { Button, Dialog, DialogContent, Input } from '@ury/ui';
 import { validatePhoneNumber, getCountryCallingCode } from '@ury/core';
 
-import { addCustomer, type CreateCustomerData, searchCustomers } from '../lib/customer-api';
+import { addCustomer, type CreateCustomerData, getCustomersByOrderType, searchCustomers } from '../lib/customer-api';
 import { usePOSStore, type Customer } from '../store/pos-store';
 import { t } from '../i18n';
 
