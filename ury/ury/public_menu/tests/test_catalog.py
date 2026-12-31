@@ -3,7 +3,11 @@ from unittest.mock import patch
 
 import frappe
 
-from ury.ury.public_menu.catalog import build_menu_catalog, public_description
+from ury.ury.public_menu.catalog import (
+	_get_course_sections,
+	build_menu_catalog,
+	public_description,
+)
 
 MODULE = "ury.ury.public_menu.catalog"
 
@@ -40,6 +44,7 @@ class TestBuildMenuCatalog(unittest.TestCase):
 				disabled=0,
 				custom_allergens="gluten",
 				valuation_rate=999,
+				item_group="Rolls",
 			),
 			frappe._dict(
 				name="BURGER-LARGE",
@@ -80,11 +85,18 @@ class TestBuildMenuCatalog(unittest.TestCase):
 					}
 				],
 			),
+			patch(
+				f"{MODULE}._get_course_sections",
+				return_value={"Mains": {"name": "Kitchen", "title": "Kitchen", "image": None}},
+			) as get_sections,
 		):
 			get_meta.return_value.has_field.return_value = True
 			catalog, item_codes, course_names, ingredient_codes = build_menu_catalog("MENU")
 
 		self.assertEqual(catalog["courses"][0]["name"], "Mains")
+		self.assertEqual(catalog["courses"][0]["section"]["name"], "Kitchen")
+		get_sections.assert_called_once_with([("Mains", "Rolls")])
+		self.assertNotIn("item_group", catalog["items"][0])
 		self.assertEqual(catalog["items"][0]["description"], "House burger")
 		self.assertEqual(catalog["items"][0]["price"], 12.5)
 		self.assertEqual(catalog["items"][0]["ingredients"], ["Beef"])
@@ -108,4 +120,46 @@ class TestBuildMenuCatalog(unittest.TestCase):
 		self.assertEqual(
 			get_all.call_args_list[1].kwargs["filters"]["disabled"],
 			0,
+		)
+
+
+class TestCourseSections(unittest.TestCase):
+	def sections(self, course_groups):
+		groups = [
+			("All Item Groups", None, None),
+			("Products", "All Item Groups", None),
+			("BAR MENU", "All Item Groups", "/files/bar.jpg"),
+			("Bar", "BAR MENU", None),
+			("Martini", "Bar", None),
+			("Hookah", "All Item Groups", "/private/files/hookah.jpg"),
+		]
+		rows = [
+			frappe._dict(name=name, item_group_name=name, parent_item_group=parent, image=image)
+			for name, parent, image in groups
+		]
+		with patch(f"{MODULE}.frappe.get_all", return_value=rows):
+			return _get_course_sections(course_groups)
+
+	def test_course_goes_under_the_top_item_group_of_its_dishes(self):
+		sections = self.sections([("Cocktails", "Martini"), ("Smoke", "Hookah")])
+
+		self.assertEqual(
+			sections["Cocktails"],
+			{"name": "BAR MENU", "title": "BAR MENU", "image": "/files/bar.jpg"},
+		)
+		self.assertEqual(sections["Smoke"]["name"], "Hookah")
+		self.assertIsNone(sections["Smoke"]["image"])
+
+	def test_most_dishes_decide_between_two_groups(self):
+		sections = self.sections([("Mix", "Hookah"), ("Mix", "Martini"), ("Mix", "Bar")])
+
+		self.assertEqual(sections["Mix"]["name"], "BAR MENU")
+
+	def test_standard_groups_fall_back_to_the_group_named_like_the_course(self):
+		sections = self.sections(
+			[("Martini", "Products"), ("Soups", "Products"), ("Tea", "All Item Groups"), ("Pie", None)]
+		)
+
+		self.assertEqual(
+			{name: section["name"] for name, section in sections.items()}, {"Martini": "BAR MENU"}
 		)
