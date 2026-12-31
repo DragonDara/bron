@@ -111,7 +111,9 @@
     "pay_button": "Оплатить {{amount}}",
     "processing": "Обработка...",
     "short_by": "Не хватает {{amount}}",
-    "change_due": "Сдача: {{amount}}"
+    "change_due": "Сдача: {{amount}}",
+    "print_invoice": "Напечатать счёт",
+    "payment_not_processed": "Оплата не проведена."
   },
   "pos": {
     "not_opened_title": "POS не открыт",

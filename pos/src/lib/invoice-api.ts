@@ -239,12 +239,16 @@ export async function getInvoicePrintHtml(invoiceId: string, printFormat: string
 }
 
 export async function networkPrint(orderId: string, printer: string, printFormat: string) {
-  await call.post('ury.ury.api.ury_print.network_printing', {
+  const res = await call.post('ury.ury.api.ury_print.network_printing', {
     doctype: 'POS Invoice',
     name: orderId,
     printer_setting: printer,
     print_format: printFormat,
   });
+  // A printer that cannot be reached is reported in the body, not as an HTTP error.
+  if (res?.message?.status === 'Failure') {
+    throw new Error(res.message.message || 'Print job failed');
+  }
 }
 
 export async function selectNetworkPrinter(orderId: string, posProfile: string, printFormat?: string | null) {

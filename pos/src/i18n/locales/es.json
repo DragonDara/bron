@@ -99,7 +99,9 @@
     "processing": "Procesando...",
     "short_by": "Faltan {{amount}}",
     "change_due": "Cambio: {{amount}}",
-    "success": "Pago exitoso: se recibieron {{amount}}"
+    "success": "Pago exitoso: se recibieron {{amount}}",
+    "print_invoice": "Imprimir factura",
+    "payment_not_processed": "El pago no se procesó."
   },
   "pos": {
     "not_opened_title": "POS no abierto",

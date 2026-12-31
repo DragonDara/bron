@@ -150,7 +150,9 @@
     "processing": "Өңделуде...",
     "short_by": "{{amount}} жетіспейді",
     "change_due": "Қайтарым: {{amount}}",
-    "success": "Төлем сәтті өтті: {{amount}} қабылданды"
+    "success": "Төлем сәтті өтті: {{amount}} қабылданды",
+    "print_invoice": "Шотты басып шығару",
+    "payment_not_processed": "Төлем өткізілмеді."
   },
   "pos": {
     "not_opened_title": "POS ашылмаған",
