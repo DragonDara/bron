@@ -13,6 +13,7 @@ from ury.ury.api.ury_dashboard import (
 )
 
 
+@patch("ury.ury.api.ury_dashboard.get_branch_scope", new=lambda branch=None: [branch] if branch else None)
 class TestGetDashboardStats(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.get_all", return_value=["URY Barsha", "URY JVC"])
@@ -37,7 +38,7 @@ class TestGetDashboardStats(FrappeTestCase):
     def test_company_branch_mismatch_does_not_count_another_companys_tables(self, mock_cache, mock_sql, mock_count, mock_currency, mock_branches):
         mock_cache.return_value.get_value.return_value = None
         get_dashboard_stats(branch="URY Salalah", company="URY UAE")
-        mock_branches.assert_called_once_with("Branch", filters={"company": "URY UAE", "name": "URY Salalah"}, pluck="name")
+        mock_branches.assert_called_once_with("Branch", filters={"company": "URY UAE", "name": ["in", ["URY Salalah"]]}, pluck="name")
         mock_count.assert_any_call("URY Table", {"branch": ["in", []]})
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")
@@ -50,7 +51,7 @@ class TestGetDashboardStats(FrappeTestCase):
         result = get_dashboard_stats(branch="URY Branch")
 
         self.assertEqual(result, cached_data)
-        mock_cache_instance.get_value.assert_called_once_with("ury_dashboard_stats:URY Branch:None")
+        mock_cache_instance.get_value.assert_called_once_with("ury_dashboard_stats:['URY Branch']:None")
 
     @patch("ury.ury.api.ury_dashboard.resolve_scope_currency", return_value="INR")
     @patch("ury.ury.api.ury_dashboard.frappe.db.count")
@@ -191,6 +192,7 @@ class TestResolveScopeCurrency(FrappeTestCase):
         self.assertEqual(resolve_scope_currency(), "AED")
 
 
+@patch("ury.ury.api.ury_dashboard.check_branch_access", new=lambda branch: None)
 class TestGetNeedsAttention(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")
@@ -306,6 +308,7 @@ class TestGetNeedsAttention(FrappeTestCase):
         self.assertTrue(in_window(recent_draft_creation))
 
 
+@patch("ury.ury.api.ury_dashboard.check_branch_access", new=lambda branch: None)
 class TestGetShiftMetrics(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")
@@ -363,6 +366,7 @@ class TestGetShiftMetrics(FrappeTestCase):
         self.assertEqual(result["avg_per_cover"], 0)
 
 
+@patch("ury.ury.api.ury_dashboard.check_branch_access", new=lambda branch: None)
 class TestGetDepartmentActivity(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")
@@ -490,6 +494,7 @@ class TestGetDepartmentActivity(FrappeTestCase):
         self.assertEqual([row["department"] for row in result["rows"]], ["Bar", "Salad"])
 
 
+@patch("ury.ury.api.ury_dashboard.check_branch_access", new=lambda branch: None)
 class TestGetBaseline(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")
@@ -560,6 +565,7 @@ class TestGetBaseline(FrappeTestCase):
         self.assertEqual(result["median_covers"], 10.0)
 
 
+@patch("ury.ury.api.ury_dashboard.check_branch_access", new=lambda branch: None)
 class TestGetFloorLoad(FrappeTestCase):
 
     @patch("ury.ury.api.ury_dashboard.frappe.cache")

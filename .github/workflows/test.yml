@@ -228,6 +228,12 @@ jobs:
               ury.ury.doctype.ury_yield_check.test_ury_yield_check
               ury.ury.hooks.test_ury_bom
               ury.ury.hooks.test_ury_item
+              ury.patches.v3_50.test_remove_user_permlevel1_access
+              ury.ury.api.test_search_branch_items
+              ury.ury.doctype.ury_order.test_ury_order_billing
+              ury.ury.doctype.ury_print_job.test_ury_print_job
+              ury.ury.printing.test_retry_permission
+              ury.ury.utils.test_branch_access
               ury.ury.report_api.test_commission
               ury.ury.report_api.test_customers
               ury.ury.report_api.test_day_close
