@@ -11,6 +11,7 @@ vi.mock('@ury/core', () => ({
     post: vi.fn(),
   },
   db: {
+    getCount: vi.fn(),
     getDocList: vi.fn(),
   },
 }))
@@ -18,11 +19,13 @@ vi.mock('@ury/core', () => ({
 import { call, db } from '@ury/core'
 
 const callPost = vi.mocked(call.post)
+const getCount = vi.mocked(db.getCount)
 const getDocList = vi.mocked(db.getDocList)
 
 describe('notifications API', () => {
   beforeEach(() => {
     callPost.mockReset()
+    getCount.mockReset()
     getDocList.mockReset()
   })
 
@@ -54,13 +57,12 @@ describe('notifications API', () => {
     )
   })
 
-  it('reads unread count with aggregation fallback', async () => {
-    getDocList.mockResolvedValueOnce([{ unread_count: 4 }])
+  it('reads unread count and falls back to listing names', async () => {
+    getCount.mockResolvedValueOnce(4)
     await expect(getUnreadNotificationCount()).resolves.toBe(4)
 
-    getDocList
-      .mockRejectedValueOnce(new Error('count unsupported'))
-      .mockResolvedValueOnce([{ name: 'a' }, { name: 'b' }])
+    getCount.mockRejectedValueOnce(new Error('count unsupported'))
+    getDocList.mockResolvedValueOnce([{ name: 'a' }, { name: 'b' }])
     await expect(getUnreadNotificationCount()).resolves.toBe(2)
   })
 })

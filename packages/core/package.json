@@ -24,6 +24,7 @@
     }
   },
   "scripts": {
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
@@ -39,6 +40,7 @@
     "frappe-js-sdk": "^1.10.0",
     "jsrsasign": "^11.1.0",
     "qz-tray": "^2.2.5",
-    "typescript": "~5.7.2"
+    "typescript": "~5.7.2",
+    "vitest": "^4.1.11"
   }
 }

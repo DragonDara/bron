@@ -104,7 +104,7 @@ Never remove backend, branch, restaurant, POS Profile, room, owner, or document-
 - Use `@ury/ui` form controls and semantic theme tokens; avoid new raw controls and arbitrary color literals where shared primitives/tokens exist.
 - Keep transient state local, reusable async behavior in hooks/services, and established cross-page state in the existing context/store.
 - Handle loading, empty, validation, success, retry, and error states; prevent duplicate financial/order submits.
-- POS text changes update `en`, `fr`, and `ar` locale files and preserve RTL.
+- POS text changes update the `en`, `ru`, and `kk` locale files.
 - Self-ordering never trusts client prices, layout, device, table, invoice, customer, or payment state; never log tokens, credentials, staff PINs, or payment secrets.
 
 ## Generated files and secrets

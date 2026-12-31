@@ -340,14 +340,14 @@ doc_events = {
         "on_submit": [
             "ury.ury.hooks.ury_pos_closing_entry.submit_stock_correction",
             "ury.ury.hooks.ury_pos_closing_entry.update_branch_avg_times",
+            # Internal shift report snapshot. Runs after ERPNext's own on_submit
+            # (invoice consolidation); a report failure is logged, never raised.
+            "ury.ury.api.ury_cash_shift_report.create_shift_report",
         ],
         "on_cancel": [
             "ury.ury.hooks.ury_pos_closing_entry.update_branch_avg_times",
+            "ury.ury.api.ury_cash_shift_report.cancel_shift_report",
         ],
-        # Internal shift report snapshot. Runs after ERPNext's own on_submit
-        # (invoice consolidation); a report failure is logged, never raised.
-        "on_submit": "ury.ury.api.ury_cash_shift_report.create_shift_report",
-        "on_cancel": "ury.ury.api.ury_cash_shift_report.cancel_shift_report",
         },
     "Quality Review": {
         "on_update": "ury.ury.hooks.update_accounts.checklist",

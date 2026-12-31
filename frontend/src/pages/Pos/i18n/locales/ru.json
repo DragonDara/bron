@@ -111,7 +111,9 @@
     "pay_button": "Оплатить {{amount}}",
     "processing": "Обработка...",
     "short_by": "Не хватает {{amount}}",
-    "change_due": "Сдача: {{amount}}"
+    "change_due": "Сдача: {{amount}}",
+    "print_invoice": "Напечатать счёт",
+    "payment_not_processed": "Оплата не проведена."
   },
   "pos": {
     "not_opened_title": "POS не открыт",
@@ -228,13 +230,16 @@
     "fail": "НЕ ПРОЙДЕНО",
     "fail_remarks_placeholder": "Опишите причину (обязательно)",
     "fail_remarks_required": "Для непройденных пунктов нужны примечания.",
-    "blocked_heading": "Требуется: {checklist}",
-    "blocked_message": "{role} ещё не заполнил(а) «{checklist}». Попросите {role} заполнить его, прежде чем продолжить.",
+    "blocked_heading": "Требуется заполнить: {{checklist}}",
+    "blocked_message": "Роль «{{role}}» ещё не заполнила «{{checklist}}». Чтобы продолжить, попросите сотрудника с ролью «{{role}}» сделать это.",
     "submit": "Отправить контрольный список",
     "submitting": "Отправка...",
     "load_failed": "Не удалось загрузить контрольный список",
     "submit_failed": "Не удалось отправить контрольный список",
-    "incomplete_error": "Для завершения необходимо отметить все обязательные пункты."
+    "incomplete_error": "Для завершения необходимо отметить все обязательные пункты.",
+    "start": "Начать контрольный список",
+    "recheck": "Проверить снова",
+    "retry": "Повторить"
   },
   "customer": {
     "search_placeholder": "Поиск клиента...",

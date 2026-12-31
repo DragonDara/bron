@@ -1,6 +1,6 @@
 import { formatCurrency, type CurrencyInfo } from '@ury/core';
 import type { KpiItemProps } from '@ury/ui';
-import type { DashboardStats } from '../services/dashboard';
+import type { DashboardStats, DashboardSummary } from '../services/dashboard';
 import { __ } from '../i18n';
 
 export type BuildDashboardStatsKpiOptions = {

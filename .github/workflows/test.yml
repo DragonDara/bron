@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - v3-stg
+      - v3-stg-copy
 
 permissions: {}
 
@@ -239,6 +240,7 @@ jobs:
               ury.ury.services.test_bom_cost_resolver
               ury.ury.services.test_production_unit_department_migration
               ury.ury.services.test_yield_check_reminders
+              ury.ury.hooks.test_ury_pos_closing_entry
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
@@ -410,16 +412,40 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           cd frappe_env
+          # Run every module even after a failure, so one broken module does not
+          # hide the ones listed after it.
+          failed=""
           while IFS= read -r module; do
             [ -z "$module" ] && continue
-            bench --site test_site run-tests --app ury --module "$module"
+            bench --site test_site run-tests --app ury --module "$module" < /dev/null || failed="$failed $module"
           done <<'MODULES'
           ${{ matrix.modules }}
           MODULES
+          if [ -n "$failed" ]; then
+            echo "::error::Failed modules:$failed"
+            exit 1
+          fi
 
   frontend-lint-test:
+    name: frontend-lint-test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: frontend 1/2, dir: frontend, args: --shard=1/2 }
+          - { name: frontend 2/2, dir: frontend, args: --shard=2/2 }
+          - { name: pos, dir: pos }
+          - { name: serve, dir: serve }
+          - { name: serve operations, dir: serve, script: "test:operations" }
+          - { name: self-order, dir: self-order }
+          - { name: qr-menu, dir: qr-menu }
+          - { name: ui, dir: packages/ui }
+          - { name: core, dir: packages/core }
+          - { name: menu-blocks, dir: packages/menu-blocks }
+          - { name: mosaic, dir: mosaic, install: mosaic }
 
     steps:
       - name: Checkout code
@@ -428,64 +454,33 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: ${{ matrix.install || '.' }}/yarn.lock
 
-      - name: Install dependencies and run tests for frontend
-        working-directory: ./frontend
+      # The root postinstall also installs the two Vue apps, which only their
+      # own job needs.
+      - name: Install dependencies
+        working-directory: ${{ matrix.install || '.' }}
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      # Not blocking yet: it reports many existing errors.
+      - name: Lint
+        working-directory: ${{ matrix.dir }}
+        run: if grep -q '"lint":' package.json; then yarn lint || true; fi
+
+      # Existing type errors do not block yet, but a missing name, export or
+      # module does: that code crashes as soon as it runs.
+      - name: Typecheck
+        working-directory: ${{ matrix.dir }}
         run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
+          if ! grep -q '"typecheck":' package.json; then exit 0; fi
+          yarn typecheck --pretty false 2>&1 | tee "$RUNNER_TEMP/typecheck.log" || true
+          if grep -E 'error TS(2304|2305|2307|2552|2614|2724):' "$RUNNER_TEMP/typecheck.log"; then
+            echo "::error::Unresolved names, exports or modules (listed above)"
+            exit 1
           fi
-          yarn test
 
-      - name: Install dependencies and run tests for pos
-        working-directory: ./pos
-        run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
-          fi
-          yarn test
-
-      - name: Install dependencies and run tests for self-order
-        working-directory: ./self-order
-        run: |
-          yarn install
-          # Lint is not blocking yet: this codebase already has ~700 pre-existing
-          # no-explicit-any errors unrelated to this workflow. Fixing that is a
-          # separate cleanup task -- run lint for visibility, don't gate on it.
-          yarn lint || true
-          if grep -q '"typecheck"' package.json; then
-            # Not blocking yet either: typecheck surfaces pre-existing type
-            # errors in app source files this PR didn't touch, on top of a
-            # handful in this PR's own new test files -- same reasoning as
-            # lint above. Run for visibility, don't gate on it.
-            yarn typecheck || true
-          fi
-          yarn test
-
-      - name: Install dependencies and run tests for mosaic
-        working-directory: ./mosaic
-        run: |
-          yarn install --check-files
-          # mosaic was on Vitest 1.6 (out of step with the 4.1.11 the other
-          # three apps use) until this track's Phase 3 bumped it; its own
-          # `test` script pins the vitest config explicitly.
-          yarn test
+      - name: Test
+        working-directory: ${{ matrix.dir }}
+        run: yarn ${{ matrix.script || 'test' }} ${{ matrix.args }}
