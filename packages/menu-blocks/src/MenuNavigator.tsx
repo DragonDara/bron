@@ -1,5 +1,5 @@
 import { Menu as MenuIcon, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { t, type MenuLocale } from './i18n'
 
 export type NavigationEntry = { href: string; label: string; sectionId?: string }
@@ -12,8 +12,8 @@ export type NavigationSection = {
 
 /**
  * Section links. For guests the bar stays on top while scrolling and highlights
- * the section in view. Menu sections appear as cover cards that filter the
- * category chips, and a button lists everything on narrow screens.
+ * the category in view. Menu sections appear as cover cards that switch what
+ * the page shows, and a button lists everything on narrow screens.
  */
 export function MenuNavigator({
   entries,
@@ -23,6 +23,8 @@ export function MenuNavigator({
   title,
   interactive,
   topOffset,
+  currentSection,
+  onSectionChange,
 }: {
   entries: NavigationEntry[]
   sections: NavigationSection[]
@@ -32,15 +34,16 @@ export function MenuNavigator({
   interactive: boolean
   /** Height of the compact header above the sticky bar, if any. */
   topOffset: number
+  currentSection: string | undefined
+  onSectionChange?: (sectionId: string) => void
 }) {
   const nav = useRef<HTMLElement>(null)
   const [stuck, setStuck] = useState(false)
   const [active, setActive] = useState<string | null>(null)
-  const [selected, setSelected] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const hrefs = entries.map((entry) => entry.href).join('|')
-  const activeSection = entries.find((entry) => entry.href === active)?.sectionId
-  const currentSection = activeSection ?? selected ?? sections[0]?.id
+  /** Where to scroll once the chosen section is on the page. */
+  const pendingHref = useRef<string | null>(null)
   const chips = sections.length
     ? entries.filter((entry) => !entry.sectionId || entry.sectionId === currentSection)
     : entries
@@ -77,7 +80,13 @@ export function MenuNavigator({
       bar.disconnect()
       targets.disconnect()
     }
-  }, [hrefs, interactive, topOffset])
+  }, [currentSection, hrefs, interactive, topOffset])
+
+  useEffect(() => {
+    const href = pendingHref.current
+    pendingHref.current = null
+    if (href) document.getElementById(href.slice(1))?.scrollIntoView?.()
+  }, [currentSection])
 
   useEffect(() => {
     const list = nav.current?.querySelector<HTMLElement>('.menu-navigator-links')
@@ -89,9 +98,26 @@ export function MenuNavigator({
     })
   }, [active])
 
-  const choose = (href: string) => {
-    setActive(href)
+  const choose = (event: MouseEvent, entry: NavigationEntry) => {
+    setActive(entry.href)
     setListOpen(false)
+    if (!entry.sectionId || !onSectionChange || entry.sectionId === currentSection) return
+    if (!sections.some((section) => section.id === entry.sectionId)) return
+    event.preventDefault()
+    pendingHref.current = entry.href
+    onSectionChange(entry.sectionId)
+  }
+
+  const openSection = (event: MouseEvent, section: NavigationSection) => {
+    if (!onSectionChange) return
+    event.preventDefault()
+    setListOpen(false)
+    if (section.id === currentSection) return
+    const first = entries.find((entry) => entry.sectionId === section.id)
+    setActive(first?.href ?? null)
+    // At the top of the page the cards stay in place under the guest's finger.
+    pendingHref.current = stuck ? (first?.href ?? null) : null
+    onSectionChange(section.id)
   }
 
   return (
@@ -110,10 +136,7 @@ export function MenuNavigator({
               href={section.href}
               className="menu-section-card"
               aria-current={section.id === currentSection}
-              onClick={() => {
-                setSelected(section.id)
-                setActive(null)
-              }}
+              onClick={(event) => openSection(event, section)}
             >
               {section.image && <img src={section.image} alt="" loading="lazy" />}
               <span>{section.title}</span>
@@ -139,7 +162,7 @@ export function MenuNavigator({
               href={entry.href}
               key={`${entry.href}-${position}`}
               aria-current={active === entry.href}
-              onClick={() => choose(entry.href)}
+              onClick={(event) => choose(event, entry)}
             >
               {entry.label}
             </a>
@@ -155,7 +178,7 @@ export function MenuNavigator({
             return (
               <li key={`${entry.href}-${position}`}>
                 {startsSection && <strong>{section.title}</strong>}
-                <a href={entry.href} onClick={() => choose(entry.href)}>
+                <a href={entry.href} onClick={(event) => choose(event, entry)}>
                   {entry.label}
                 </a>
               </li>

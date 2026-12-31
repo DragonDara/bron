@@ -165,7 +165,7 @@ export function BlockSettingsPanel({ payload }: { payload: PublicMenuPayload }) 
               />
               <BooleanSetting
                 label="Show description"
-                checked={props.showDescription !== false}
+                checked={props.showDescription === true}
                 onChange={(value) => setProp('showDescription', value)}
               />
             </SettingsGroup>

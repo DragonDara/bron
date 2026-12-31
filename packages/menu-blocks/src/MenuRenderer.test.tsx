@@ -90,6 +90,34 @@ function withNodes(nodes: Record<string, unknown>): PublicMenuPayload {
 }
 
 describe('MenuRenderer', () => {
+  it('shows the restaurant website as an icon link', () => {
+    const html = renderToStaticMarkup(
+      <MenuRenderer
+        payload={{
+          ...withNodes({
+            ROOT: {
+              type: { resolvedName: 'ContainerBlock' },
+              props: {},
+              nodes: ['header'],
+            },
+            header: {
+              type: { resolvedName: 'HeaderBlock' },
+              props: { showSocialMedia: true },
+              nodes: [],
+            },
+          }),
+          restaurant: { ...payload.restaurant, website: 'https://example.com' },
+        }}
+        locale="ru"
+      />,
+    )
+
+    expect(html).toMatch(
+      /<a href="https:\/\/example\.com\/?"[^>]*aria-label="Сайт"[^>]*><svg/,
+    )
+    expect(html).not.toContain('>Сайт<')
+  })
+
   it('appends courses the layout does not place yet, after the placed blocks (AC-1.7)', () => {
     const markup = renderToStaticMarkup(<MenuRenderer payload={payload} />)
 
@@ -101,7 +129,7 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('₸')
   })
 
-  it('drops descriptions where a block turns them off, also in the details dialog data', () => {
+  it('shows descriptions only where a block turns them on', () => {
     const described = {
       ...payload,
       catalog: {
@@ -109,30 +137,47 @@ describe('MenuRenderer', () => {
         items: payload.catalog.items.map((item) => ({ ...item, description: `About ${item.name}` })),
       },
     }
-    const markup = renderToStaticMarkup(
-      <MenuRenderer
-        payload={{
-          ...described,
-          layout: {
-            ...described.layout,
-            nodes: {
-              ...described.layout.nodes,
-              category: {
-                type: { resolvedName: 'CategoryBlock' },
-                props: { course: 'Dinner', showDescription: false },
-                nodes: [],
-              },
-            },
-          },
-        }}
-      />,
-    )
+    const markup = (blocks: Record<string, unknown>) =>
+      renderToStaticMarkup(
+        <MenuRenderer
+          payload={{
+            ...described,
+            layout: { ...described.layout, nodes: { ...described.layout.nodes, ...blocks } },
+          }}
+        />,
+      )
+    const category = (showDescription?: boolean) => ({
+      category: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Dinner', showDescription },
+        nodes: [],
+      },
+    })
 
-    expect(markup).toContain('Soup')
-    expect(markup).not.toContain('About Soup')
+    for (const off of [markup({}), markup(category(false))]) {
+      expect(off).toContain('Soup')
+      expect(off).not.toContain('About')
+    }
+
+    const on = markup(category(true))
+    expect(on).toContain('About Soup')
     // The appended Drinks course copies the first category's style.
-    expect(markup).not.toContain('About Tea')
-    expect(renderToStaticMarkup(<MenuRenderer payload={described} />)).toContain('About Soup')
+    expect(on).toContain('About Tea')
+
+    const tea = markup({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['category', 'tea'],
+      },
+      tea: {
+        type: { resolvedName: 'ItemBlock' },
+        props: { item_code: 'TEA', showDescription: true },
+        nodes: [],
+      },
+    })
+    expect(tea).toContain('About Tea')
+    expect(tea).not.toContain('About Soup')
   })
 
   it('keeps a hidden category off the page instead of appending it', () => {
@@ -225,7 +270,97 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('font-family:&quot;Source Sans 3&quot;')
   })
 
-  it('groups categories into menu section cards that filter the navigation', () => {
+  describe('URY item group sections', () => {
+    const group = (name: string, image: string | null = null) => ({
+      name,
+      title: name,
+      image,
+    })
+    const grouped = (
+      nodes: Record<string, unknown>,
+      sections: Array<ReturnType<typeof group> | null>,
+    ): PublicMenuPayload => {
+      const base = withNodes(nodes)
+      return {
+        ...base,
+        catalog: {
+          ...base.catalog,
+          courses: base.catalog.courses.map((course, index) => ({
+            ...course,
+            section: sections[index],
+          })),
+        },
+      }
+    }
+    const nodes = {
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['header', 'dinner', 'heading', 'drinks'],
+      },
+      header: { type: { resolvedName: 'HeaderBlock' } },
+      dinner: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Dinner' } },
+      heading: { type: { resolvedName: 'HeadingElement' }, props: { text: 'Cheers' } },
+      drinks: { type: { resolvedName: 'CategoryBlock' }, props: { course: 'Drinks' } },
+    }
+
+    it('adds cards without a navigation block and shows only the first section', () => {
+      const markup = renderToStaticMarkup(
+        <MenuRenderer payload={grouped(nodes, [group('МЕНЮ КУХНЯ'), group('МЕНЮ БАР', '/files/bar.jpg')])} />,
+      )
+
+      expect(markup.match(/menu-section-card"/g)).toHaveLength(2)
+      expect(markup).toContain('Меню Кухня')
+      expect(markup).toContain('src="/files/bar.jpg"')
+      expect(markup).toContain('id="menu-course-Dinner"')
+      expect(markup).not.toContain('id="menu-course-Drinks"')
+      expect(markup).not.toContain('Cheers')
+    })
+
+    it('puts categories missing from the layout under their own section', () => {
+      const markup = renderToStaticMarkup(
+        <MenuRenderer
+          payload={grouped(
+            { ...nodes, ROOT: { ...nodes.ROOT, nodes: ['header', 'dinner'] }, drinks: undefined },
+            [group('Kitchen'), group('Bar')],
+          )}
+        />,
+      )
+
+      expect(markup.match(/menu-section-card"/g)).toHaveLength(2)
+      expect(markup).not.toContain('id="menu-course-Drinks"')
+    })
+
+    it('keeps categories without a section on every page', () => {
+      const markup = renderToStaticMarkup(
+        <MenuRenderer payload={grouped(nodes, [null, group('Bar')])} />,
+      )
+
+      expect(markup).not.toContain('menu-section-card')
+      expect(markup).toContain('id="menu-course-Dinner"')
+      expect(markup).toContain('id="menu-course-Drinks"')
+    })
+
+    it('shows everything when the navigation is hidden in the editor', () => {
+      const markup = renderToStaticMarkup(
+        <MenuRenderer
+          payload={grouped(
+            {
+              ...nodes,
+              ROOT: { ...nodes.ROOT, nodes: ['nav', 'dinner', 'heading', 'drinks'] },
+              nav: { type: { resolvedName: 'NavigatorBlock' }, hidden: true },
+            },
+            [group('Kitchen'), group('Bar')],
+          )}
+        />,
+      )
+
+      expect(markup).not.toContain('menu-section-card')
+      expect(markup).toContain('id="menu-course-Drinks"')
+    })
+  })
+
+  it('groups categories into menu section cards that switch the page', () => {
     const sectionPayload = withNodes({
       ROOT: {
         type: { resolvedName: 'ContainerBlock' },
@@ -254,8 +389,8 @@ describe('MenuRenderer', () => {
     expect(navigator).toContain('src="/files/kitchen.jpg"')
     expect(navigator).toContain('>Dinner menu</a>')
     expect(navigator).not.toContain('>Drinks</a>')
-    expect(markup).toContain('id="menu-section-drinks"')
-    expect(markup).toContain('Tea')
+    expect(markup).toContain('id="menu-section-food"')
+    expect(markup).not.toContain('id="menu-section-drinks"')
   })
 
   it('returns the items a layout makes visible, appended courses included', () => {
