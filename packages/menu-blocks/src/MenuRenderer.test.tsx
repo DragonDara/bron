@@ -101,7 +101,7 @@ describe('MenuRenderer', () => {
     expect(markup).toContain('₸')
   })
 
-  it('drops descriptions where a block turns them off, also in the details dialog data', () => {
+  it('shows descriptions only where a block turns them on', () => {
     const described = {
       ...payload,
       catalog: {
@@ -109,30 +109,47 @@ describe('MenuRenderer', () => {
         items: payload.catalog.items.map((item) => ({ ...item, description: `About ${item.name}` })),
       },
     }
-    const markup = renderToStaticMarkup(
-      <MenuRenderer
-        payload={{
-          ...described,
-          layout: {
-            ...described.layout,
-            nodes: {
-              ...described.layout.nodes,
-              category: {
-                type: { resolvedName: 'CategoryBlock' },
-                props: { course: 'Dinner', showDescription: false },
-                nodes: [],
-              },
-            },
-          },
-        }}
-      />,
-    )
+    const markup = (blocks: Record<string, unknown>) =>
+      renderToStaticMarkup(
+        <MenuRenderer
+          payload={{
+            ...described,
+            layout: { ...described.layout, nodes: { ...described.layout.nodes, ...blocks } },
+          }}
+        />,
+      )
+    const category = (showDescription?: boolean) => ({
+      category: {
+        type: { resolvedName: 'CategoryBlock' },
+        props: { course: 'Dinner', showDescription },
+        nodes: [],
+      },
+    })
 
-    expect(markup).toContain('Soup')
-    expect(markup).not.toContain('About Soup')
+    for (const off of [markup({}), markup(category(false))]) {
+      expect(off).toContain('Soup')
+      expect(off).not.toContain('About')
+    }
+
+    const on = markup(category(true))
+    expect(on).toContain('About Soup')
     // The appended Drinks course copies the first category's style.
-    expect(markup).not.toContain('About Tea')
-    expect(renderToStaticMarkup(<MenuRenderer payload={described} />)).toContain('About Soup')
+    expect(on).toContain('About Tea')
+
+    const tea = markup({
+      ROOT: {
+        type: { resolvedName: 'ContainerBlock' },
+        props: {},
+        nodes: ['category', 'tea'],
+      },
+      tea: {
+        type: { resolvedName: 'ItemBlock' },
+        props: { item_code: 'TEA', showDescription: true },
+        nodes: [],
+      },
+    })
+    expect(tea).toContain('About Tea')
+    expect(tea).not.toContain('About Soup')
   })
 
   it('keeps a hidden category off the page instead of appending it', () => {
