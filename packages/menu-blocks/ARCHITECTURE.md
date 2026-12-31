@@ -53,7 +53,16 @@ category block keeps its section off the page instead of appending it.
 Dish descriptions are off by default: a category or item block shows them on
 cards, in details, and in search only with `showDescription: true`.
 `menuItemCodes` returns the items a layout makes
-visible. Snapshot `resolvedName` values and version 2 node props are
+visible.
+
+Navigation has two levels. Section cards ("Kitchen", "Bar") switch what the page
+shows, and the chips below list the categories of the open section. Sections come
+from the ERPNext Item Group tree: the backend puts the top group above a
+category's dishes in `course.section`, and nothing else is stored. Cards need at
+least two sections and follow the category order of the layout; a layout without a
+navigation block gets one under the header. Section blocks placed in the editor
+replace the item groups. Blocks that belong to no section always show.
+ Snapshot `resolvedName` values and version 2 node props are
 compatibility contracts shared by the editor and renderer.
 
 The editor reuses the renderer's building blocks (`MenuRenderProvider`,

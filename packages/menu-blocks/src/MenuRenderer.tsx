@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react'
 import * as React from 'react'
 import {
   createContext,
@@ -62,6 +63,19 @@ type RenderContextValue = {
   onShowInfo?: (trigger: HTMLButtonElement) => void
   /** Space taken by the fixed compact header on the public page. */
   topOffset?: number
+  /** Links and section cards of the navigation block. */
+  navigation: MenuNavigation
+  /** The only section on the page; unset where every section shows (the editor). */
+  currentSection?: string
+  onSectionChange?: (sectionId: string) => void
+}
+
+type MenuNavigation = {
+  entries: NavigationEntry[]
+  sections: NavigationSection[]
+  /** Section of the blocks and appended courses that belong to one. */
+  sectionByNode: Map<string, string>
+  sectionByCourse: Map<string, string>
 }
 
 const RenderContext = createContext<RenderContextValue | null>(null)
@@ -111,7 +125,7 @@ function buildRenderContext(
     payload.catalog.courses.map((course) => [course.name, course]),
   )
 
-  return {
+  const context = {
     locale: locale ?? DEFAULT_MENU_LOCALE,
     payload,
     nodes,
@@ -129,6 +143,7 @@ function buildRenderContext(
     autoCourseProps,
     onItemSelect,
   }
+  return { ...context, navigation: menuNavigation(context) }
 }
 
 /**
@@ -198,6 +213,10 @@ function withReadableCasing(payload: PublicMenuPayload): PublicMenuPayload {
       courses: payload.catalog.courses.map((course) => ({
         ...course,
         course: normalizeMenuLabel(course.course),
+        section: course.section && {
+          ...course.section,
+          title: normalizeMenuLabel(course.section.title),
+        },
       })),
       items: payload.catalog.items.map((item) => ({
         ...item,
@@ -336,6 +355,7 @@ export function MenuRenderer({
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
   const [infoOpen, setInfoOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [selectedSection, setSelectedSection] = useState<string | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const searchTriggerRef = useRef<HTMLButtonElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -349,11 +369,20 @@ export function MenuRenderer({
     setSearchOpen(false)
     searchTriggerRef.current?.focus()
   }, [])
+  const baseContext = buildRenderContext(sourcePayload, nodes, locale, (item, trigger) => {
+    triggerRef.current = trigger
+    setSelectedItem(item)
+  })
+  const { sections } = baseContext.navigation
+  const addsNavigation = sections.length > 0 && !hasNavigator(nodes)
   const context: RenderContextValue = {
-    ...buildRenderContext(sourcePayload, nodes, locale, (item, trigger) => {
-      triggerRef.current = trigger
-      setSelectedItem(item)
-    }),
+    ...baseContext,
+    // Without the cards guests could not leave the first section, so show them all.
+    currentSection:
+      addsNavigation || hasVisibleNavigator(nodes)
+        ? (sections.find((section) => section.id === selectedSection) ?? sections[0])?.id
+        : undefined,
+    onSectionChange: setSelectedSection,
     onShowInfo: (trigger) => {
       triggerRef.current = trigger
       setInfoOpen(true)
@@ -393,6 +422,18 @@ export function MenuRenderer({
     const node = asNode(nodes[nodeId])
     return node?.type?.resolvedName === 'HeaderBlock' && !node.hidden
   })
+  const navigationIndex = addsNavigation
+    ? rootChildren
+        .map((nodeId) => asNode(nodes[nodeId])?.type?.resolvedName)
+        .lastIndexOf('HeaderBlock') + 1
+    : rootChildren.length
+  const renderRootNode = (nodeId: string) => (
+    <RenderNode
+      key={nodeId}
+      nodeId={nodeId}
+      path={isContainerRoot ? new Set(['ROOT']) : new Set()}
+    />
+  )
   const rootProps = root?.props ?? {}
   const themeStyles = publicMenuThemeStyles(payload.layout.themes)
   const pageStyle = {
@@ -449,13 +490,9 @@ export function MenuRenderer({
           }
         >
           {isContainerRoot && <MenuBackdrop props={rootProps} />}
-          {rootChildren.map((nodeId) => (
-            <RenderNode
-              key={nodeId}
-              nodeId={nodeId}
-              path={isContainerRoot ? new Set(['ROOT']) : new Set()}
-            />
-          ))}
+          {rootChildren.slice(0, navigationIndex).map(renderRootNode)}
+          {addsNavigation && <MenuBlockContent name="NavigatorBlock" props={{}} />}
+          {rootChildren.slice(navigationIndex).map(renderRootNode)}
           <MenuAutoSections />
           {guest && (
             <MenuFooter updatedAt={payload.layout.updated_at} locale={context.locale} />
@@ -529,6 +566,7 @@ function RenderNode({ nodeId, path }: { nodeId: string; path: Set<string> }) {
 
   const node = asNode(context.nodes[nodeId])
   if (!node || node.hidden) return null
+  if (inOtherSection(context, context.navigation.sectionByNode.get(nodeId))) return null
 
   const nextPath = new Set(path)
   nextPath.add(nodeId)
@@ -645,7 +683,7 @@ export function MenuBlockContent({
       return item ? <MenuItemCard item={item} props={props} /> : children
     }
     case 'NavigatorBlock': {
-      const { entries, sections } = navigationEntries(context)
+      const { entries, sections } = context.navigation
       return entries.length > 0 ? (
         <MenuNavigator
           entries={entries}
@@ -655,6 +693,8 @@ export function MenuBlockContent({
           title={context.payload.restaurant.name}
           interactive={Boolean(context.onItemSelect)}
           topOffset={context.topOffset ?? 0}
+          currentSection={context.currentSection ?? sections[0]?.id}
+          onSectionChange={context.onSectionChange}
         />
       ) : (
         empty
@@ -705,9 +745,13 @@ export function MenuBlockContent({
 function MenuAutoSections() {
   const context = useContext(RenderContext)
   if (!context) return null
+  const courses = context.autoCourses.filter(
+    (course) =>
+      !inOtherSection(context, context.navigation.sectionByCourse.get(course.name)),
+  )
   return (
     <>
-      {context.autoCourses.map((course) => (
+      {courses.map((course) => (
         <CategorySection
           key={course.name}
           course={course}
@@ -1105,8 +1149,13 @@ function RestaurantHeader({
             </a>
           ))}
           {website && (
-            <a href={website} target="_blank" rel="noreferrer">
-              {t(locale, 'website')}
+            <a
+              href={website}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t(locale, 'website')}
+            >
+              <Globe aria-hidden size={28} />
             </a>
           )}
         </nav>
@@ -1124,23 +1173,92 @@ function initials(name: string): string {
     .join('')
 }
 
-/** Category and heading links, in the order guests scroll past them. */
-function navigationEntries(context: RenderContextValue): {
-  entries: NavigationEntry[]
-  sections: NavigationSection[]
-} {
+/** Whether a block or course is left out because guests are viewing another section. */
+function inOtherSection(
+  context: RenderContextValue,
+  sectionId: string | undefined,
+): boolean {
+  return (
+    context.currentSection !== undefined &&
+    sectionId !== undefined &&
+    sectionId !== context.currentSection &&
+    // Sections without links have no card to open them, so they always show.
+    context.navigation.sections.some((section) => section.id === sectionId)
+  )
+}
+
+function hasNavigator(nodes: MenuNodeMap): boolean {
+  return Object.values(nodes).some(
+    (value) => asNode(value)?.type?.resolvedName === 'NavigatorBlock',
+  )
+}
+
+function hasVisibleNavigator(nodes: MenuNodeMap): boolean {
+  return orderedBlocks(nodes).some(
+    ([, node]) => node.type?.resolvedName === 'NavigatorBlock',
+  )
+}
+
+/**
+ * Category and heading links, in the order guests scroll past them. Section
+ * blocks placed in the layout group them; without any, the URY item groups do.
+ */
+function menuNavigation(
+  context: Omit<RenderContextValue, 'navigation'>,
+): MenuNavigation {
+  const blocks = orderedBlocks(context.nodes)
+  const placed = blocks.some(([, node]) => node.type?.resolvedName === 'MenuSectionBlock')
   const entries: NavigationEntry[] = []
   const sections: NavigationSection[] = []
-  const sectionOf = new Map<string, string>()
+  const sectionByNode = new Map<string, string>()
+  const sectionByCourse = new Map<string, string>()
   // Sections with the same title share one card, so a split section stays one.
   const sectionByTitle = new Map<string, string>()
-  for (const [nodeId, node] of orderedBlocks(context.nodes)) {
+  // Headings above a category or dish, and text under them, go with it.
+  let headings: Array<{ nodeId: string; entry?: NavigationEntry }> = []
+  const assignCatalogSection = (nodeId: string, sectionId: string | undefined) => {
+    if (sectionId && !placed) {
+      for (const heading of headings) {
+        sectionByNode.set(heading.nodeId, sectionId)
+        if (heading.entry) heading.entry.sectionId = sectionId
+      }
+      sectionByNode.set(nodeId, sectionId)
+    }
+    headings = []
+  }
+
+  const visibleItems = (course: MenuCourse) =>
+    context.items.filter(
+      (item) =>
+        item.course === course.name && !context.representedItems.has(item.item_code),
+    )
+  const catalogSection = (course: MenuCourse | undefined): string | undefined => {
+    if (placed || !course?.section) return undefined
+    const { name, title, image } = course.section
+    const id = `group-${name}`
+    const cover =
+      safeBackgroundImage(image) ??
+      safeBackgroundImage(course.cover_image) ??
+      visibleItems(course)
+        .map((item) => safeBackgroundImage(item.image))
+        .find(Boolean)
+    const section = sections.find((candidate) => candidate.id === id)
+    if (!section) {
+      sections.push({ id, href: `#${courseAnchor(course.name)}`, title, image: cover })
+    } else {
+      section.image ??= cover
+    }
+    return id
+  }
+
+  for (const [nodeId, node] of blocks) {
     const name = node.type?.resolvedName
     const props = node.props ?? {}
     if (name === 'MenuSectionBlock') {
       const title = textValue(props.title)
       const sectionId = sectionByTitle.get(title.trim()) ?? nodeId
-      for (const child of childIds(node)) sectionOf.set(child, sectionId)
+      sectionByNode.set(nodeId, sectionId)
+      for (const child of childIds(node)) sectionByNode.set(child, sectionId)
       if (sectionId !== nodeId) continue
       if (title.trim()) sectionByTitle.set(title.trim(), nodeId)
       sections.push({
@@ -1151,37 +1269,54 @@ function navigationEntries(context: RenderContextValue): {
       })
       continue
     }
-    const sectionId = sectionOf.get(nodeId)
     if (name === 'HeadingElement' || name === 'Heading') {
       const label = textValue(props.text).trim()
-      if (label) entries.push({ href: `#${headingAnchor(nodeId)}`, label, sectionId })
+      const entry = label
+        ? { href: `#${headingAnchor(nodeId)}`, label, sectionId: sectionByNode.get(nodeId) }
+        : undefined
+      if (entry) entries.push(entry)
+      headings.push({ nodeId, entry })
       continue
     }
-    if (name !== 'CategoryBlock') continue
-    const courseName = resolveCourseName(props)
-    const course = courseName
-      ? context.coursesByName.get(courseName)
-      : undefined
-    const hasItems = context.items.some(
-      (item) =>
-        item.course === course?.name &&
-        !context.representedItems.has(item.item_code),
-    )
-    if (!course || !hasItems) continue
-    entries.push({
-      href: `#${courseAnchor(course.name)}`,
-      label: course.course,
-      sectionId,
-    })
+    if (name === 'ItemBlock') {
+      const item = context.itemsByCode.get(resolveItemCode(props) ?? '')
+      const course = context.coursesByName.get(item?.course ?? '')
+      // Dishes placed on their own follow their category without adding a card.
+      assignCatalogSection(
+        nodeId,
+        course?.section ? `group-${course.section.name}` : undefined,
+      )
+      continue
+    }
+    if ((name === 'TextElement' || name === 'Text') && headings.length > 0) {
+      headings.push({ nodeId })
+      continue
+    }
+    if (name !== 'CategoryBlock') {
+      headings = []
+      continue
+    }
+    const course = context.coursesByName.get(resolveCourseName(props) ?? '')
+    if (!course || visibleItems(course).length === 0) continue
+    const sectionId = sectionByNode.get(nodeId) ?? catalogSection(course)
+    assignCatalogSection(nodeId, sectionId)
+    entries.push({ href: `#${courseAnchor(course.name)}`, label: course.course, sectionId })
   }
   for (const course of context.autoCourses) {
-    entries.push({ href: `#${courseAnchor(course.name)}`, label: course.course })
+    const sectionId = catalogSection(course)
+    if (sectionId) sectionByCourse.set(course.name, sectionId)
+    entries.push({ href: `#${courseAnchor(course.name)}`, label: course.course, sectionId })
   }
+
+  const linked = sections.filter((section) =>
+    entries.some((entry) => entry.sectionId === section.id),
+  )
   return {
     entries,
-    sections: sections.filter((section) =>
-      entries.some((entry) => entry.sectionId === section.id),
-    ),
+    // One item group for the whole menu needs no card.
+    sections: placed || linked.length > 1 ? linked : [],
+    sectionByNode,
+    sectionByCourse,
   }
 }
 

@@ -5,6 +5,12 @@ from frappe.utils import flt, strip_html
 
 from ury.ury.public_menu.ingredients import resolve_item_ingredients
 
+ROOT_ITEM_GROUP = "All Item Groups"
+# Groups ERPNext ships with. They say how an item is stocked, not where guests find it.
+STANDARD_ITEM_GROUPS = frozenset(
+	{ROOT_ITEM_GROUP, "Products", "Raw Material", "Services", "Sub Assemblies", "Consumable"}
+)
+
 
 def build_menu_catalog(menu_name):
 	"""Return the public catalog and the identifiers needed for translations."""
@@ -27,7 +33,7 @@ def build_menu_catalog(menu_name):
 	if not item_codes:
 		return {"courses": [], "items": []}, set(), set(), set()
 
-	item_fields = ["name", "item_name", "description", "image", "disabled"]
+	item_fields = ["name", "item_name", "description", "image", "disabled", "item_group"]
 	item_meta = frappe.get_meta("Item")
 	for fieldname in ("custom_allergens",):
 		if item_meta.has_field(fieldname):
@@ -59,6 +65,15 @@ def build_menu_catalog(menu_name):
 	ingredients_by_item, ingredient_item_codes = resolve_item_ingredients(item_codes)
 	course_names = {row.course for row in menu_rows if row.course and row.item not in variant_codes}
 	courses = _get_courses(course_names)
+	sections = _get_course_sections(
+		[
+			(row.course, items_by_code[row.item].get("item_group"))
+			for row in menu_rows
+			if row.course and row.item not in variant_codes
+		]
+	)
+	for course in courses:
+		course["section"] = sections.get(course["name"])
 
 	variants_by_parent = {}
 	for link in variant_links:
@@ -139,3 +154,54 @@ def _get_courses(course_names):
 		}
 		for course in courses
 	]
+
+
+def _get_course_sections(course_groups):
+	"""Map each course to the top Item Group above it, e.g. Martini -> Bar.
+
+	`course_groups` holds one (course, item group) pair per dish. Dishes decide by
+	majority; when theirs are only standard groups, an Item Group named like the
+	course is used instead.
+	"""
+	if not course_groups:
+		return {}
+
+	groups = {
+		group.name: group
+		for group in frappe.get_all(
+			"Item Group",
+			fields=["name", "item_group_name", "parent_item_group", "image"],
+		)
+	}
+	votes = {}
+	for course, item_group in course_groups:
+		top = _top_item_group(item_group, groups)
+		course_votes = votes.setdefault(course, {})
+		if top:
+			course_votes[top] = course_votes.get(top, 0) + 1
+
+	sections = {}
+	for course, course_votes in votes.items():
+		top = max(course_votes, key=course_votes.get) if course_votes else _top_item_group(course, groups)
+		if top:
+			image = groups[top].image
+			sections[course] = {
+				"name": top,
+				"title": groups[top].item_group_name or top,
+				"image": None if (image or "").startswith("/private/") else image or None,
+			}
+	return sections
+
+
+def _top_item_group(name, groups):
+	"""Return the ancestor right below the tree root, or None for standard groups."""
+	seen = set()
+	while name in groups and name not in seen:
+		seen.add(name)
+		parent = groups[name].parent_item_group
+		if not parent or parent not in groups or not groups[parent].parent_item_group:
+			break
+		name = parent
+	if name not in groups or name in STANDARD_ITEM_GROUPS or not groups[name].parent_item_group:
+		return None
+	return name
