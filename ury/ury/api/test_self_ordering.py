@@ -838,7 +838,7 @@ class TestAddCustomerItemsAppendOnly(unittest.TestCase):
             profile.allow_add_to_running_table = 0
             mock_get_doc.return_value = profile
 
-            mock_get_all.return_value = [MagicMock(name="POS-INV-EXISTING")]
+            mock_get_all.return_value = [frappe._dict(name="POS-INV-EXISTING", restaurant_table="Table 7")]
 
             with self.assertRaises(frappe.ValidationError):
                 add_customer_items("session-token", [{"item": "Biryani", "qty": 1}])
