@@ -1181,7 +1181,7 @@ class TestGetTableOrderContext(FrappeTestCase):
                 return pos_profile
             raise AssertionError(f"Unexpected frappe.get_doc({doctype!r}, {name!r})")
 
-        invoices = [SimpleNamespace(name=invoice_doc.name)] if invoice_doc else []
+        invoices = [frappe._dict(name=invoice_doc.name, restaurant_table="T1")] if invoice_doc else []
 
         with patch(
             "ury.ury.doctype.ury_order.ury_order.getBranch", return_value=user_branch
