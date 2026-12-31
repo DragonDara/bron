@@ -244,6 +244,7 @@ jobs:
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.ury.class_overrides.test_pos_invoice_merge_log
 
     steps:
       - name: Checkout code
