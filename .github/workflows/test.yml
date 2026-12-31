@@ -244,6 +244,8 @@ jobs:
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.ury.doctype.ury_order.test_table_occupancy_release
+              ury.ury.printing.test_finalizer
 
     steps:
       - name: Checkout code
