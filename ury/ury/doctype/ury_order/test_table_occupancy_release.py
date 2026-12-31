@@ -1,7 +1,7 @@
 """Table occupancy release guard and exact-match invoice lookup.
 
-Mock-based: frappe.get_all, frappe.db.set_value and the realtime publish are
-patched, so no database is needed.
+Mock-based: frappe.get_all and frappe.db.set_value are patched, so no database
+is needed.
 """
 
 import unittest
@@ -61,52 +61,45 @@ class TestInvoicesHoldingTable(unittest.TestCase):
 
 
 class TestReleaseTablesWithoutOpenOrder(unittest.TestCase):
-	@patch(f"{ORDER}.publish_table_occupancy_updates")
 	@patch(f"{ORDER}.frappe.db.set_value")
 	@patch(f"{ORDER}.frappe.get_all")
 	def test_keeps_table_occupied_when_another_open_order_holds_it(
-		self, mock_get_all, mock_set_value, mock_publish
+		self, mock_get_all, mock_set_value
 	):
 		mock_get_all.return_value = [_row("Y", restaurant_table="T1")]
 
 		released = release_tables_without_open_order(["T1"], exclude_invoices=["X"])
 
 		mock_set_value.assert_not_called()
-		mock_publish.assert_called_once_with([])
 		self.assertEqual(released, [])
 
-	@patch(f"{ORDER}.publish_table_occupancy_updates")
 	@patch(f"{ORDER}.frappe.db.set_value")
 	@patch(f"{ORDER}.frappe.get_all", return_value=[])
-	def test_releases_table_without_open_order(self, _mock_get_all, mock_set_value, mock_publish):
+	def test_releases_table_without_open_order(self, _mock_get_all, mock_set_value):
 		released = release_tables_without_open_order(["T1"], exclude_invoices=["X"])
 
 		mock_set_value.assert_called_once_with(
 			"URY Table", "T1", TABLE_RELEASE_FIELDS, update_modified=False
 		)
-		mock_publish.assert_called_once_with(["T1"])
 		self.assertEqual(released, ["T1"])
 
-	@patch(f"{ORDER}.publish_table_occupancy_updates")
 	@patch(f"{ORDER}.frappe.db.set_value")
 	@patch(f"{ORDER}.frappe.get_all", return_value=[])
-	def test_passes_custom_fields_through_to_set_value(self, _mock_get_all, mock_set_value, _mock_publish):
+	def test_passes_custom_fields_through_to_set_value(self, _mock_get_all, mock_set_value):
 		release_tables_without_open_order(["T1"], fields=TABLE_OCCUPANCY_RELEASE_FIELDS)
 
 		mock_set_value.assert_called_once_with(
 			"URY Table", "T1", TABLE_OCCUPANCY_RELEASE_FIELDS, update_modified=False
 		)
 
-	@patch(f"{ORDER}.publish_table_occupancy_updates")
 	@patch(f"{ORDER}.frappe.db.set_value")
 	@patch(f"{ORDER}.frappe.get_all")
-	def test_releasing_invoice_does_not_block_its_own_table(self, mock_get_all, mock_set_value, mock_publish):
+	def test_releasing_invoice_does_not_block_its_own_table(self, mock_get_all, mock_set_value):
 		mock_get_all.return_value = [_row("X", restaurant_table="T1")]
 
 		released = release_tables_without_open_order(["T1"], exclude_invoices=["X"])
 
 		mock_set_value.assert_called_once()
-		mock_publish.assert_called_once_with(["T1"])
 		self.assertEqual(released, ["T1"])
 
 
