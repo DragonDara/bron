@@ -244,6 +244,12 @@ jobs:
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.patches.v3_50.test_remove_user_permlevel1_access
+              ury.ury.api.test_search_branch_items
+              ury.ury.doctype.ury_order.test_ury_order_billing
+              ury.ury.doctype.ury_print_job.test_ury_print_job
+              ury.ury.printing.test_retry_permission
+              ury.ury.utils.test_branch_access
 
     steps:
       - name: Checkout code
