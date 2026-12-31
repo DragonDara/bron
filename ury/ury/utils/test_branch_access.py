@@ -90,6 +90,7 @@ class TestBranchAccess(FrappeTestCase):
 		self.assertRaises(frappe.PermissionError, dashboard.get_recent_transactions, branch="B")
 
 	def test_module_records_stay_in_permitted_branches(self):
+		frappe.get_meta("URY Table")  # load it before the lookups below are mocked
 		self.as_user(listed=["A"])
 		with patch("ury.ury.api.dashboard.frappe.get_list", return_value=[]) as get_list:
 			dashboard.get_module_records("URY Table", branch="all")

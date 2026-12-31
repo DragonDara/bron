@@ -12,6 +12,10 @@ class TestSearchBranchItems(FrappeTestCase):
 		patches = [
 			patch("ury.ury.api.ury_dashboard.frappe.db.get_value", return_value="Company A"),
 			patch("ury.ury.api.ury_dashboard.check_branch_access"),
+			patch(
+				"ury.ury.api.ury_production_settings.require_active_menu_for_planning",
+				return_value=False,
+			),
 		]
 		for active_patch in patches:
 			active_patch.start()
