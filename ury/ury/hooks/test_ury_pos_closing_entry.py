@@ -47,7 +47,7 @@ def _closing_entry(user="cashier@ury.test", pos_profile="Profile-1"):
 			"pos_profile": pos_profile,
 			"period_start_date": "2026-09-01 00:00:00",
 			"period_end_date": "2026-09-01 23:59:59",
-			"pos_transactions": [],
+			"pos_invoices": [],
 		}
 	)
 
@@ -85,8 +85,8 @@ class TestPopulatePosTransactions(FrappeTestCase):
 		self.assertEqual(kwargs["filters"]["owner"], "cashier@ury.test")
 		self.assertNotIn("cashier", kwargs["filters"])
 
-		self.assertEqual(len(doc.pos_transactions), 1)
-		self.assertEqual(doc.pos_transactions[0]["pos_invoice"], "POSINV-1")
+		self.assertEqual(len(doc.pos_invoices), 1)
+		self.assertEqual(doc.pos_invoices[0]["pos_invoice"], "POSINV-1")
 
 	# -- 2. owner != doc.user is excluded, without raising ---------------
 
@@ -96,11 +96,11 @@ class TestPopulatePosTransactions(FrappeTestCase):
 		selection is now by `owner` at the frappe.get_all() level, such a
 		row is simply never returned -- so the mocked get_all here returns
 		no matching invoice, and the function must complete cleanly with an
-		empty pos_transactions (no exception, no dropped-row logging)."""
+		empty pos_invoices (no exception, no dropped-row logging)."""
 		doc = _closing_entry(user="closer@ury.test")
 		self._run(doc, [])  # owner filter excludes the waiter's invoice upstream
 
-		self.assertEqual(doc.pos_transactions, [])
+		self.assertEqual(doc.pos_invoices, [])
 
 	def test_populate_never_raises_for_mismatched_ownership(self):
 		doc = _closing_entry(user="closer@ury.test")
@@ -117,7 +117,7 @@ class TestPopulatePosTransactions(FrappeTestCase):
 			doc,
 			[_invoice("POSINV-2", owner="cashier@ury.test", consolidated_invoice="SINV-1")],
 		)
-		self.assertEqual(doc.pos_transactions, [])
+		self.assertEqual(doc.pos_invoices, [])
 
 	# -- 4. invoice outside the period window is excluded ------------------
 
@@ -136,17 +136,41 @@ class TestPopulatePosTransactions(FrappeTestCase):
 				)
 			],
 		)
-		self.assertEqual(doc.pos_transactions, [])
+		self.assertEqual(doc.pos_invoices, [])
 
-	# -- pos_transactions already populated: never overwritten ------------
+	# -- pos_invoices already populated: never overwritten ------------
 
-	def test_existing_pos_transactions_is_not_overwritten(self):
+	def test_existing_pos_invoices_is_not_overwritten(self):
 		doc = _closing_entry(user="cashier@ury.test")
-		doc.pos_transactions = [{"pos_invoice": "PRESET-1"}]
+		doc.pos_invoices = [{"pos_invoice": "PRESET-1"}]
 		with patch(f"{MODULE}.frappe.get_all") as get_all:
 			populate_pos_transactions(doc, "validate")
 		self.assertEqual(get_all.call_count, 0)
-		self.assertEqual(doc.pos_transactions, [{"pos_invoice": "PRESET-1"}])
+		self.assertEqual(doc.pos_invoices, [{"pos_invoice": "PRESET-1"}])
+
+
+class TestClosingHookRegistration(unittest.TestCase):
+	"""A key repeated in the hooks dict silently drops the earlier handlers."""
+
+	def test_every_submit_and_cancel_handler_is_registered(self):
+		from ury.hooks import doc_events
+
+		events = doc_events["POS Closing Entry"]
+		self.assertEqual(
+			events["on_submit"],
+			[
+				f"{MODULE}.submit_stock_correction",
+				f"{MODULE}.update_branch_avg_times",
+				"ury.ury.api.ury_cash_shift_report.create_shift_report",
+			],
+		)
+		self.assertEqual(
+			events["on_cancel"],
+			[
+				f"{MODULE}.update_branch_avg_times",
+				"ury.ury.api.ury_cash_shift_report.cancel_shift_report",
+			],
+		)
 
 
 class TestWastageClosingCheck(unittest.TestCase):

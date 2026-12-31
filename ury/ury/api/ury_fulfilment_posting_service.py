@@ -467,7 +467,9 @@ def _freeze_payload(execution_doc, actor):
 				"MIXED_RESERVATION_POLICIES",
 				_("Reserved rows for KOT item {0} do not share one frozen policy").format(execution_doc.kot_item),
 			)
-		policy = snapshots[0]["policy"] if snapshots else BUNDLE
+		# A bundle's rows carry each child's own policy; with nothing made to
+		# order among them the bundle as a whole has nothing to post.
+		policy = snapshots[0]["policy"] if snapshots and not is_bundle else BUNDLE
 		active_snapshots = snapshots
 
 	reservation_group = rows[0].get("reservation_group") or rows[0].get("name")

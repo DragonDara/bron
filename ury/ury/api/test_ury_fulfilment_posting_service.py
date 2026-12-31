@@ -118,6 +118,14 @@ def _reservation_rows(policy="MADE_TO_ORDER"):
 	]
 
 
+# What the bundle check reads for PLATE-1: an ordinary stock item, no config row.
+ITEM_VALUES = {"Item": 1, "URY Item Production Configuration": None}
+
+
+def _exists_without_bundle(doctype, *args, **kwargs):
+	return doctype != "Product Bundle"
+
+
 def _get_all_for_create(reservation_rows=None, existing_sequences=None, same_group_sequences=None):
 	reservation_rows = reservation_rows if reservation_rows is not None else _reservation_rows()
 	existing_sequences = existing_sequences or []
@@ -184,10 +192,12 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		with patch(f"{MODULE}.is_pos_stock_authority_flag_enabled", return_value=False), patch(
-			f"{MODULE}.frappe.db.exists", return_value=True
+			f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle
 		), patch(f"{MODULE}.frappe.get_doc", side_effect=get_doc), patch(
 			f"{MODULE}.frappe.db.get_value", side_effect=get_value
 		), patch(f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create()), patch(
@@ -217,9 +227,11 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create()
@@ -270,10 +282,12 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		rows = [_reservation_rows(policy="PRE_PRODUCED")[0]]
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create(reservation_rows=rows)
@@ -298,10 +312,12 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		rows = [_reservation_rows(policy="DIRECT_RETAIL")[0]]
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create(reservation_rows=rows)
@@ -325,6 +341,8 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		rows = _reservation_rows(policy="BUNDLE")
@@ -358,10 +376,12 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		existing_sequences = [frappe._dict({"fulfilment_sequence": 1})]
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create(existing_sequences=existing_sequences)
@@ -390,10 +410,12 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		same_group_sequences = [frappe._dict({"fulfilment_sequence": 1})]
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create(same_group_sequences=same_group_sequences)
@@ -419,9 +441,11 @@ class TestCreatePostingIntent(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return "INTENT-1"
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=_get_all_for_create(existing_sequences=[frappe._dict({"fulfilment_sequence": 1})])
@@ -876,6 +900,8 @@ class TestReservationLineScoping(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		def get_all(doctype, *args, **kwargs):
@@ -890,7 +916,7 @@ class TestReservationLineScoping(FrappeTestCase):
 
 		execution = _execution_doc()
 		execution.kot_item = kot_item_name
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=get_all
@@ -1053,6 +1079,8 @@ class TestSharedReservationGroupComponentScaling(FrappeTestCase):
 				return "POS-INV-1"
 			if doctype == "URY Fulfilment Posting Intent":
 				return None
+			if doctype in ITEM_VALUES:
+				return ITEM_VALUES[doctype]
 			raise AssertionError(doctype)
 
 		def get_all(doctype, *args, **kwargs):
@@ -1064,7 +1092,7 @@ class TestSharedReservationGroupComponentScaling(FrappeTestCase):
 
 		execution = _execution_doc()
 		execution.kot_item = kot_item_name
-		with patch(f"{MODULE}.frappe.db.exists", return_value=True), patch(
+		with patch(f"{MODULE}.frappe.db.exists", side_effect=_exists_without_bundle), patch(
 			f"{MODULE}.frappe.get_doc", side_effect=get_doc
 		), patch(f"{MODULE}.frappe.db.get_value", side_effect=get_value), patch(
 			f"{MODULE}.frappe.get_all", side_effect=get_all

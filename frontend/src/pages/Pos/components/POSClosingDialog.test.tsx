@@ -9,6 +9,7 @@ vi.mock("../i18n", () => ({
 
 // Stable identities: fresh objects per render would re-trigger the
 // loadClosingDetails effect on every state change, resetting rows mid-test.
+// The profile is mutable so a test can switch to a sub-cashier profile.
 const { mockPosProfile, mockUser } = vi.hoisted(() => ({
   mockPosProfile: {
     name: "POS-001",
@@ -18,17 +19,6 @@ const { mockPosProfile, mockUser } = vi.hoisted(() => ({
     company: "URY",
   },
   mockUser: { name: "test_user", full_name: "Test User" },
-}));
-
-// Stable, mutable identity so a test can switch to a sub-cashier profile.
-const { mockPosProfile } = vi.hoisted(() => ({
-  mockPosProfile: {
-    name: "POS-001",
-    multiple_cashier: 0,
-    owner: "test_user",
-    branch: "Kozhikode",
-    company: "URY",
-  },
 }));
 
 vi.mock("../store/pos-store", () => ({
@@ -314,6 +304,8 @@ describe("POSClosingDialog shift report printing", () => {
     mockPosProfile.owner = "test_user";
     vi.mocked(checklistApi.getChecklist).mockResolvedValue({ logStatus: "Complete" } as never);
     vi.mocked(shiftReportApi.getShiftReportPrintInfo).mockResolvedValue(printInfo);
+    // clearAllMocks keeps the rejection set by the NegativeStockError test.
+    vi.mocked(posClosingApi.submitPosClosingEntry).mockResolvedValue({} as never);
     vi.mocked(printApi.printShiftReport).mockResolvedValue("qz");
   });
 
@@ -385,7 +377,7 @@ describe("POSClosingDialog shift report printing", () => {
     const user = await closeShift();
 
     expect(await screen.findByText("pos_closing.report_print_failed_title")).toBeInTheDocument();
-    expect(screen.getByText("QZ Tray is not running")).toBeInTheDocument();
+    expect(screen.getByText("pos_closing.report_print_failed: QZ Tray is not running")).toBeInTheDocument();
     expect(screen.queryByText("pos_closing.submit_failed")).not.toBeInTheDocument();
     expect(posClosingApi.submitPosClosingEntry).toHaveBeenCalledTimes(1);
 

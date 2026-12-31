@@ -1,4 +1,5 @@
 import { printWithQz } from '@ury/core';
+import { t } from '../i18n';
 import {
   getInvoicePrintHtml,
   networkPrint,
@@ -42,7 +43,7 @@ export async function printOrder({ orderId, posProfile, printFormat }: PrintOrde
     // Redirect to printview page
     const formatParam = format ? `&format=${encodeURIComponent(format)}` : '';
     const url = `/printview?doctype=POS Invoice&name=${orderId}${formatParam}&no_letterhead=1&settings={}&letterhead=No Letterhead&trigger_print=1&_lang=en`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    openPrintTab(url);
     await updatePrintStatus(orderId);
     return 'socket';
   }
@@ -51,9 +52,20 @@ export async function printOrder({ orderId, posProfile, printFormat }: PrintOrde
 /** The browser's pop-up blocker stopped the print tab from opening. */
 export class PrintPopupBlockedError extends Error {
   constructor() {
-    super('The browser blocked the print window');
+    super(t('pos_closing.report_popup_blocked'));
     this.name = 'PrintPopupBlockedError';
   }
+}
+
+function openPrintTab(url: string) {
+  // No 'noopener' here: with it window.open always returns null, so a tab
+  // stopped by the pop-up blocker would look like a successful print. The
+  // opener link is cut by hand instead.
+  const printWindow = window.open(url, '_blank');
+  if (!printWindow) {
+    throw new PrintPopupBlockedError();
+  }
+  printWindow.opener = null;
 }
 
 interface PrintShiftReportParams {
@@ -97,13 +109,6 @@ export async function printShiftReport({
     letterhead: 'No Letterhead',
     trigger_print: '1',
   });
-  // No 'noopener' here: with it window.open always returns null, so a tab
-  // stopped by the pop-up blocker would look like a successful print. The
-  // opener link is cut by hand instead.
-  const printWindow = window.open(`/printview?${params.toString()}`, '_blank');
-  if (!printWindow) {
-    throw new PrintPopupBlockedError();
-  }
-  printWindow.opener = null;
+  openPrintTab(`/printview?${params.toString()}`);
   return 'browser';
 }

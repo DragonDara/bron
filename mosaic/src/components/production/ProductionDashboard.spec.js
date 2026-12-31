@@ -4,14 +4,15 @@ import { reactive } from "vue";
 import ProductionDashboard from "./ProductionDashboard.vue";
 import { createProductionScope, productionScopeKey } from "../../composables/productionScope";
 
-const db = vi.hoisted(() => ({ getDocList: vi.fn(), getCount: vi.fn() }));
-vi.mock("frappe-js-sdk", () => ({ FrappeApp: class { db() { return db; } } }));
+const db = vi.hoisted(() => ({ getDocList: vi.fn() }));
+const call = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock("frappe-js-sdk", () => ({ FrappeApp: class { db() { return db; } call() { return call; } } }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   sessionStorage.clear();
   localStorage.clear();
-  db.getCount.mockResolvedValue(0);
+  call.post.mockResolvedValue({ message: {} });
 });
 
 function mountDashboard(scope) {

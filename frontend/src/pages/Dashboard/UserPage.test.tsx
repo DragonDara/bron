@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import UserPage from "./UserPage";
 import { dashboardService } from "../../services/dashboard";
+import { call } from "@ury/core";
 
 vi.mock("../../context/BranchContext", () => ({
   useBranchContext: () => ({
@@ -54,9 +55,16 @@ const users = [
   },
 ];
 
+const roles = ["URY Admin", "URY Manager", "URY Cashier", "URY Captain"];
+
 describe("UserPage", () => {
   beforeEach(() => {
     cleanup();
+    vi.mocked(call as any).mockImplementation(async (_method: string, args: { doctype: string }) => ({
+      message: args.doctype === "Role"
+        ? roles.map((name) => ({ name }))
+        : users[0].roles.map(({ role }) => ({ parent: users[0].name, role })),
+    }));
     vi.mocked(dashboardService.getModuleRecords).mockReset();
   });
 

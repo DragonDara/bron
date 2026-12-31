@@ -84,7 +84,9 @@
     "adjustment": "Ajuste",
     "total": "Total",
     "pay_button": "Pagar {{amount}}",
-    "processing": "Procesando..."
+    "processing": "Procesando...",
+    "print_invoice": "Imprimir factura",
+    "payment_not_processed": "El pago no se procesó."
   },
   "pos": {
     "not_opened_title": "POS no abierto",

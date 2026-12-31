@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Percent, Coins, Printer } from 'lucide-react';
 import { usePOSStore } from '../store/pos-store';
-import { formatCurrency } from '@ury/core';
+import { formatCurrency, parseFrappeError } from '@ury/core';
 import { Button, Input, Dialog, DialogContent, showToast } from '@ury/ui';
 import { call } from '@ury/core';
 import { DEFAULT_PAYMENT_MODE } from '../data/order-types';
@@ -11,7 +11,8 @@ import {
   getInvoiceBillingQuote,
   setInvoiceApplyServiceCharge,
 } from '../lib/pos-billing-api';
-import type { POSInvoice } from '../lib/invoice-api';
+import { printOrder } from '../lib/print';
+import { resolvePrintFormat, type POSInvoice } from '../lib/invoice-api';
 import {
   getServiceChargeUi,
   serviceChargeHintKey,
@@ -195,9 +196,20 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
   };
 
   const handlePayment = async () => {
+    const wasAlreadyPrinted = order ? String(order.invoice_printed) !== '0' : false;
+    if (!enablePaymentWithoutPrinting && !wasAlreadyPrinted) {
+      setError(t('errors.please_print_first'));
+      showToast.error(t('errors.please_print_first'));
+      return;
+    }
+
+    const shouldPrint = enablePaymentWithoutPrinting && printInvoice && storePosProfile;
     setIsProcessing(true);
     setError(null);
     try {
+      // Save first and submit only after printing, so the printed bill already
+      // carries the discount and payment modes and a printer failure leaves the
+      // order unpaid.
       await call.post('ury.ury.doctype.ury_order.ury_order.make_invoice', {
         additionalDiscount: manualPercentage || null,
         cashier,
@@ -207,7 +219,27 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
         payments,
         pos_profile: posProfile,
         table,
+        submit_invoice: shouldPrint ? 0 : 1,
       });
+
+      if (shouldPrint) {
+        try {
+          await printOrder({
+            orderId: invoice,
+            posProfile: storePosProfile,
+            printFormat: resolvePrintFormat(order || {}, storePosProfile.print_format),
+          });
+        } catch (printErr) {
+          console.error('Print failed:', printErr);
+          const reason = parseFrappeError(printErr, printErr instanceof Error ? printErr.message : String(printErr));
+          const message = `${t('errors.print_failed', { reason })} ${t('payment.payment_not_processed')}`;
+          setError(message);
+          showToast.error(message);
+          return;
+        }
+        await call.post('ury.ury.doctype.ury_order.ury_order.submit_order_invoice', { invoice });
+      }
+
       // Show toast and reload orders (assume showToast and reload available globally)
       showToast.success(t('payment.success'));
       onClose();
@@ -411,6 +443,7 @@ const PaymentDialog: React.FC<PaymentDialogProps> = ({
                 type="checkbox"
                 checked={printInvoice}
                 onChange={(e) => setPrintInvoice(e.target.checked)}
+                disabled={isProcessing}
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
               <label
