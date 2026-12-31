@@ -4,7 +4,8 @@ import StockReservationPage from './StockReservationPage';
 import { getLoggedUser, getUserRoles } from '@ury/core';
 import { stockReservationService } from '../../services/stockReservation';
 
-vi.mock('@ury/core', () => ({
+vi.mock('@ury/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ury/core')>()),
   getLoggedUser: vi.fn(),
   getUserRoles: vi.fn(),
   showToast: {

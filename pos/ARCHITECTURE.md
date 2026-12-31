@@ -32,7 +32,6 @@ This is the **URY POS v2** — a React 19 single-page application that serves as
 | Notifications | react-toastify 11.0.5 |
 | Thermal printing | qz-tray 2.2.5 |
 | Icons | lucide-react |
-| Accessible UI primitives | @radix-ui/react-select |
 
 Build output is written to `../ury/public/pos/` and the HTML entry point is `../ury/www/pos.html`.
 

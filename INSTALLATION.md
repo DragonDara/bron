@@ -14,7 +14,7 @@ While URY may work on existing ERPNext instance, it is recommended that you setu
 
 
 > :information_source: Note :
-> Minimum Node Version 18.20.*+ required
+> Node 24 recommended (see `.nvmrc`); minimum 22.22.2
 
 
 - Install ERPNext using the [official installation guide](https://github.com/frappe/bench#installation).

@@ -24,7 +24,8 @@ vi.mock("@ury/ui", async (importOriginal) => {
 
 const mockCall = vi.hoisted(() => vi.fn());
 
-vi.mock("@ury/core", () => ({
+vi.mock("@ury/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@ury/core")>()),
   call: (...args: unknown[]) => mockCall(...(args as [string, unknown])),
 }));
 

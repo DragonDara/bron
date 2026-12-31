@@ -79,15 +79,15 @@ describe('getPosProfileLimitedFields', () => {
 });
 
 describe('getPosProfileFull', () => {
-  beforeEach(() => getDocMock.mockReset());
+  beforeEach(() => callGetMock.mockReset());
 
-  it('fetches the POS Profile doctype by name', async () => {
+  it('loads the profile through the whitelisted method', async () => {
     const full = buildFull();
-    getDocMock.mockResolvedValueOnce(full);
+    callGetMock.mockResolvedValueOnce({ message: full });
 
     const result = await getPosProfileFull('Kozhikode POS');
 
-    expect(getDocMock).toHaveBeenCalledWith('POS Profile', 'Kozhikode POS');
+    expect(callGetMock).toHaveBeenCalledWith('ury.ury_pos.api.getPosProfileFull', { pos_profile: 'Kozhikode POS' });
     expect(result).toEqual(full);
   });
 });
@@ -129,13 +129,12 @@ describe('getCombinedPosProfile', () => {
   it('fetches the limited profile first, then the full profile by the limited profile\'s pos_profile name', async () => {
     const limited = buildLimited({ pos_profile: 'Kozhikode POS' });
     const full = buildFull({ name: 'Kozhikode POS' });
-    callGetMock.mockResolvedValueOnce({ message: limited });
-    getDocMock.mockResolvedValueOnce(full);
+    callGetMock.mockResolvedValueOnce({ message: limited }).mockResolvedValueOnce({ message: full });
 
     await getCombinedPosProfile();
 
     expect(callGetMock).toHaveBeenCalledWith('ury.ury_pos.api.getPosProfile');
-    expect(getDocMock).toHaveBeenCalledWith('POS Profile', 'Kozhikode POS');
+    expect(callGetMock).toHaveBeenCalledWith('ury.ury_pos.api.getPosProfileFull', { pos_profile: 'Kozhikode POS' });
   });
 
   it('merges the full profile with the limited-only fields, with limited fields taking precedence on overlap', async () => {
@@ -146,8 +145,7 @@ describe('getCombinedPosProfile', () => {
       paid_limit: 9999,
     });
     const full = buildFull({ owner: 'full-owner@example.com', paid_limit: 1 });
-    callGetMock.mockResolvedValueOnce({ message: limited });
-    getDocMock.mockResolvedValueOnce(full);
+    callGetMock.mockResolvedValueOnce({ message: limited }).mockResolvedValueOnce({ message: full });
 
     const result = await getCombinedPosProfile();
 
@@ -162,16 +160,16 @@ describe('getCombinedPosProfile', () => {
     expect(result.currency).toBe(full.currency);
   });
 
-  it('propagates a rejection from the limited-profile fetch without calling getDoc', async () => {
+  it('propagates a rejection from the limited-profile fetch without loading the full profile', async () => {
     callGetMock.mockRejectedValueOnce(new Error('403 Forbidden'));
 
     await expect(getCombinedPosProfile()).rejects.toThrow('403 Forbidden');
-    expect(getDocMock).not.toHaveBeenCalled();
+    expect(callGetMock).toHaveBeenCalledTimes(1);
   });
 
   it('propagates a rejection from the full-profile fetch', async () => {
     callGetMock.mockResolvedValueOnce({ message: buildLimited() });
-    getDocMock.mockRejectedValueOnce(new Error('POS Profile not found'));
+    callGetMock.mockRejectedValueOnce(new Error('POS Profile not found'));
 
     await expect(getCombinedPosProfile()).rejects.toThrow('POS Profile not found');
   });

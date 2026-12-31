@@ -8,8 +8,15 @@ const mockCustomerApi = vi.hoisted(() => ({
   getCustomersByOrderType: vi.fn(),
   addCustomer: vi.fn(),
 }));
+let mockPosProfile: { name: string; country: string } | null = null;
 vi.mock("../lib/customer-api", () => mockCustomerApi);
-vi.mock("../store/pos-store", () => ({ usePOSStore: () => ({ customerGroups: [], territories: [], fetchCustomerGroups: vi.fn(), fetchTerritories: vi.fn() }) }));
+vi.mock("../store/pos-store", () => ({ usePOSStore: () => ({
+    customerGroups: [],
+    territories: [],
+    fetchCustomerGroups: vi.fn().mockResolvedValue([]),
+    fetchTerritories: vi.fn().mockResolvedValue([]),
+    posProfile: mockPosProfile,
+  }) }));
 vi.mock("../i18n", () => ({ t: (key: string) => key }));
 
 describe("CustomerPicker", () => {
@@ -100,8 +107,8 @@ describe("CustomerPicker", () => {
 
   it("validates mobile number against POS Profile country (India) and displays error", async () => {
     mockPosProfile = { name: "POS-India", country: "India" };
-    searchCustomersMock.mockResolvedValue([]);
-    addCustomerMock.mockResolvedValue({
+    mockCustomerApi.searchCustomers.mockResolvedValue([]);
+    mockCustomerApi.addCustomer.mockResolvedValue({
       data: { name: "CUST-002", customer_name: "Rahul Sharma", mobile_number: "9876543210" },
     });
 
@@ -131,7 +138,7 @@ describe("CustomerPicker", () => {
 
     // Should display validation error and not call addCustomer
     expect(await screen.findByText("Invalid mobile number for India")).toBeInTheDocument();
-    expect(addCustomerMock).not.toHaveBeenCalled();
+    expect(mockCustomerApi.addCustomer).not.toHaveBeenCalled();
 
     // Now fix to valid 10-digit India number
     await user.clear(phoneInput);
@@ -139,7 +146,7 @@ describe("CustomerPicker", () => {
     await user.click(submitBtn);
 
     await waitFor(() => {
-      expect(addCustomerMock).toHaveBeenCalledWith({
+      expect(mockCustomerApi.addCustomer).toHaveBeenCalledWith({
         customer_name: "Rahul",
         mobile_number: "+919876543210",
         pos_profile: "POS-India",
@@ -154,7 +161,7 @@ describe("CustomerPicker", () => {
 
   it("validates UAE mobile numbers correctly and displays error", async () => {
     mockPosProfile = { name: "POS-UAE", country: "United Arab Emirates" };
-    searchCustomersMock.mockResolvedValue([]);
+    mockCustomerApi.searchCustomers.mockResolvedValue([]);
 
     const user = userEvent.setup();
     render(<CustomerPicker value={null} onChange={vi.fn()} />);
@@ -177,7 +184,7 @@ describe("CustomerPicker", () => {
     await user.click(submitBtn);
 
     expect(await screen.findByText("Invalid mobile number for United Arab Emirates")).toBeInTheDocument();
-    expect(addCustomerMock).not.toHaveBeenCalled();
+    expect(mockCustomerApi.addCustomer).not.toHaveBeenCalled();
   });
 });
 
