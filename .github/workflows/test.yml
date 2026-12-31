@@ -244,6 +244,20 @@ jobs:
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.ury.public_menu.tests.test_biztro_bundle
+              ury.ury.public_menu.tests.test_biztro_snapshot
+              ury.ury.public_menu.tests.test_cache
+              ury.ury.public_menu.tests.test_cache_hooks
+              ury.ury.public_menu.tests.test_catalog
+              ury.ury.public_menu.tests.test_host_routing
+              ury.ury.public_menu.tests.test_importers
+              ury.ury.public_menu.tests.test_ingredients
+              ury.ury.public_menu.tests.test_payload
+              ury.ury.public_menu.tests.test_qr_menu_page
+              ury.ury.public_menu.tests.test_restaurant_profile
+              ury.ury.public_menu.tests.test_sections_backfill
+              ury.ury.public_menu.tests.test_slug
+              ury.ury.public_menu.tests.test_translations
 
     steps:
       - name: Checkout code
