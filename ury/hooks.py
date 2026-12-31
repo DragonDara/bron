@@ -344,6 +344,7 @@ doc_events = {
             # (invoice consolidation); a report failure is logged, never raised.
             "ury.ury.api.ury_cash_shift_report.create_shift_report",
         ],
+        "on_change": "ury.ury.hooks.ury_pos_closing_entry.enqueue_stock_corrections",
         "on_cancel": [
             "ury.ury.hooks.ury_pos_closing_entry.update_branch_avg_times",
             "ury.ury.api.ury_cash_shift_report.cancel_shift_report",

@@ -240,6 +240,7 @@ jobs:
               ury.ury.services.test_bom_cost_resolver
               ury.ury.services.test_production_unit_department_migration
               ury.ury.services.test_yield_check_reminders
+              ury.ury.class_overrides.test_pos_invoice_merge_log
               ury.ury.hooks.test_ury_pos_closing_entry
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
