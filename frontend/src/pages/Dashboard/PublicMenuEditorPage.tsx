@@ -18,7 +18,7 @@ import {
   showToast,
 } from '@ury/ui';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ProductGridDialog } from '../../components/public-menu/ProductGridDialog';
+import { ProductsDialog } from '../../components/public-menu/ProductsDialog';
 import { PublicMenuQrDialog } from '../../components/public-menu/PublicMenuQrDialog';
 import {
   publicMenuService,
@@ -605,9 +605,10 @@ export function PublicMenuEditorPage() {
         tourStorageKey={TOUR_STORAGE_KEY}
       />
 
-      <ProductGridDialog
+      <ProductsDialog
         open={gridOpen}
         restaurant={editorData.payload.restaurant.name}
+        currency={editorData.payload.restaurant.currency}
         onClose={() => {
           setGridOpen(false);
           if (gridChanged) {

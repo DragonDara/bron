@@ -37,3 +37,51 @@ export function toChanges(
     ];
   });
 }
+
+/** The product as it will look once its draft is saved. */
+export function withDraft(item: PublicMenuItemRow, draft?: Draft): PublicMenuItemRow {
+  if (!draft) return item;
+  const { variants = {}, ...fields } = draft;
+  return {
+    ...item,
+    ...fields,
+    variants: item.variants.map((variant) => ({ ...variant, ...variants[variant.item_code] })),
+  };
+}
+
+export interface NameChange {
+  code: string;
+  from: string;
+  to: string;
+}
+
+export interface PriceChange {
+  code: string;
+  name: string;
+  from: number;
+  to: number;
+}
+
+/** Name and price edits, which also reach the POS and need a confirmation. */
+export function posChanges(
+  saved: PublicMenuItemRow[],
+  items: PublicMenuItemRow[],
+): { names: NameChange[]; prices: PriceChange[] } {
+  const names: NameChange[] = [];
+  const prices: PriceChange[] = [];
+  const compare = (before: Variant, after: Variant, label: string) => {
+    const code = before.item_code;
+    if (before.name !== after.name) names.push({ code, from: before.name, to: after.name });
+    if (before.rate !== after.rate) {
+      prices.push({ code, name: label, from: before.rate, to: after.rate });
+    }
+  };
+  saved.forEach((before, index) => {
+    const after = items[index];
+    compare(before, after, before.name);
+    before.variants.forEach((variant, position) =>
+      compare(variant, after.variants[position], `${before.name} · ${variant.name}`),
+    );
+  });
+  return { names, prices };
+}
