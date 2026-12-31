@@ -1,2 +1,2 @@
 # frappe -- https://github.com/frappe/frappe is installed via 'bench init'
-# Node version minimum 18.18.0 
+# Node version: see .nvmrc (22.22.2+ or 24.15+)

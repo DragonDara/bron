@@ -137,7 +137,7 @@ Permission invariants:
 - Use `@ury/ui` primitives and semantic theme tokens rather than new raw form controls or arbitrary colors where a shared solution exists.
 - Keep transient UI state local and use established context/store boundaries for shared state. Do not store derived values.
 - Preserve loading, empty, validation, success, retry, and error states. Prevent duplicate order/payment/setup mutations.
-- POS user-facing text changes update `en`, `fr`, and `ar` locales and preserve RTL behavior.
+- POS user-facing text changes update the `en`, `ru`, and `kk` locales.
 - Keep `mosaic/` and `urypos/` in their established Vue Options API style during unrelated changes.
 - QZ keys, credentials, tokens, PINs, and production secrets must never enter shared packages or version control.
 

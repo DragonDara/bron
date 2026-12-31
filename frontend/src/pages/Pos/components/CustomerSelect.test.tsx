@@ -27,7 +27,6 @@ vi.mock('./AggregatorSelect', () => ({
   AggregatorSelect: () => <div>Aggregator Select</div>,
 }));
 
-const pickerProps = vi.fn();
 vi.mock('./CustomerPicker', () => ({
   CustomerPicker: ({
     value,
@@ -82,14 +81,12 @@ describe('CustomerSelect', () => {
 
     render(<CustomerSelect />);
     const input = screen.getByPlaceholderText('Select customer') as HTMLInputElement;
-    expect(input).not.toBeDisabled();
+    expect(input).toBeDisabled();
   });
 
-  it('does not pass an orderType filter to the picker (picker always searches all customers)', () => {
-    pickerProps.mockClear();
+  it('passes the selected order type to the picker', () => {
     render(<CustomerSelect />);
-    expect(pickerProps).toHaveBeenCalled();
-    expect(pickerProps.mock.calls[0][0]).not.toHaveProperty('orderType');
+    expect(screen.getByTestId('customer-picker')).toHaveAttribute('data-order-type', 'Dine In');
   });
 
   it('marks the picker optional when the POS Profile allows orders without a customer', () => {

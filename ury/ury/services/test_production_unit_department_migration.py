@@ -356,6 +356,8 @@ class TestProductionUnitDepartmentMigration(TestCase):
         kot.name = "KOT-0001"
         kot.pos_profile = "POS-001"
         kot.production = "Biryani"
+        kot.invoice = "POS-INV-001"
+        kot.owner = "waiter@example.com"
         kot.restaurant_table = None
         kot.table_takeaway = 0
 
@@ -384,8 +386,8 @@ class TestProductionUnitDepartmentMigration(TestCase):
             # plain dict here would raise AttributeError.
             side_effect=get_all_side_effect,
         ) as mock_get_all, patch(
-            "ury.ury.doctype.ury_kot.ury_kot.print_by_server"
-        ) as mock_print_by_server:
+            "ury.ury.doctype.ury_kot.ury_kot.frappe.get_doc"
+        ) as mock_get_doc:
             kot.multi_print_kot()
 
         mock_get_all.assert_any_call(
@@ -394,7 +396,11 @@ class TestProductionUnitDepartmentMigration(TestCase):
             filters={"parent": "Biryani", "custom_kot_print": 1, "parenttype": "URY Production Unit"},
             order_by="idx",
         )
-        mock_print_by_server.assert_called_once_with("URY KOT", "KOT-0001", "Kitchen Printer", "KOT")
+        mock_get_doc.assert_called_once_with("Network Printer Settings", "Kitchen Printer")
+        printed = mock_get_doc.return_value.print_doc.call_args.kwargs
+        self.assertEqual(
+            (printed["doctype"], printed["name"], printed["print_format"]), ("URY KOT", "KOT-0001", "KOT")
+        )
 
     @patch("ury.ury.services.production_unit_department_migration.frappe.get_doc")
     @patch("ury.ury.services.production_unit_department_migration.frappe.get_all")

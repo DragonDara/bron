@@ -84,7 +84,8 @@ class TestResolveProductionContext(FrappeTestCase):
 
 	@patch(
 		"ury.ury.api.ury_production_context.frappe.db.get_value",
-		side_effect=["Dept Warehouse - URY", "Test Company"],
+		# No production unit, so the warehouse comes from the department.
+		side_effect=[None, "Dept Warehouse - URY", 1, "Test Company"],
 	)
 	def test_bundle_returns_product_bundle_field(self, mock_get_value):
 		row = dict(self.rows[0], production_policy="BUNDLE", product_bundle="BUNDLE-001", production_unit=None)
@@ -93,6 +94,7 @@ class TestResolveProductionContext(FrappeTestCase):
 
 		self.assertEqual(result.production_policy, "BUNDLE")
 		self.assertEqual(result.product_bundle, "BUNDLE-001")
+		self.assertEqual(result.warehouse, "Dept Warehouse - URY")
 
 	def test_resolver_derives_disable_flags_from_linked_records(self):
 		"""production_unit_disabled/department_disabled are not real columns

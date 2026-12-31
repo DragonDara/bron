@@ -2921,6 +2921,13 @@ def submit_order_invoice(invoice):
     if doc.docstatus == 1:
         return {"name": doc.name, "status": "Submitted"}
 
+    if doc.custom_merged_pos_invoice:
+        # make_invoice(submit_invoice=0) already split the payments between both
+        # merged bills. Its flag does not survive into this request, and without
+        # it the sync would rewrite the linked bill's payments, charging the full
+        # total once per payment mode.
+        doc.flags.ignore_payment_sync = True
+
     _submit_and_release_tables(doc)
     return {"name": doc.name, "status": "Submitted"}
         

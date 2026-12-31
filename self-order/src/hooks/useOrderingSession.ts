@@ -43,7 +43,7 @@ type Cart = Record<string, CartEntry>
 
 // Screen state machine shared by all 4 layout shells (Mobile/Tablet/
 // Landscape Kiosk/Portrait Kiosk) instead of a router — deliberate per the
-// plan: react-router-dom is present in package.json but unused, and a
+// plan: a
 // single hook composed by every layout is simpler than a router shared
 // across layout shells that each render a completely different chrome.
 export type Screen = 'menu' | 'detail' | 'cart' | 'checkout' | 'status'

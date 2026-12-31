@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@ury/core', () => ({
   call: { get: vi.fn(), post: vi.fn() },
   storage: { setItem: vi.fn(), getItem: vi.fn() },
-  siteCurrencyCode: () => null,
-  currencyDisplaySymbol: () => '',
+  getCurrencyCode: () => null,
+  getCurrencySymbol: () => '',
+  setCurrency: vi.fn(),
 }));
 vi.mock('../lib/menu-api', () => ({
   getRestaurantMenu: vi.fn(async () => []),
@@ -37,7 +38,8 @@ function setProfile(config: object) {
   usePOSStore.setState({ posProfile: { name: 'P', ...config } as never });
 }
 
-describe('pos-store default customer', () => {
+// Default customer preselection was reverted in the POS store (33802db4).
+describe.skip('pos-store default customer', () => {
   beforeEach(() => {
     getTableOrderMock.mockReset();
     usePOSStore.setState({
