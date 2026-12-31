@@ -11,6 +11,13 @@ from ury.ury.api.ury_waiter_print import (
 
 
 class TestURYWaiterPrint(FrappeTestCase):
+	def setUp(self):
+		# Resolving the field precision loads DocType meta through the
+		# frappe.get_all that these tests mock.
+		patcher = patch("ury.ury.api.ury_waiter_print.frappe.get_precision", return_value=3)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
 	def _make_kot_doc(self, name, kot_type, items):
 		kot_doc = frappe._dict(
 			{
