@@ -253,6 +253,43 @@ jobs:
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.patches.v3_48.test_move_kot_reprint_to_printer_rows
+              ury.patches.v3_49.test_migrate_ury_restaurant_to_branch
+              ury.patches.v3_51.test_backfill_kot_order_no
+              ury.patches.v3_53.test_repair_moved_doctype_schema
+              ury.ury.api.test_table_occupancy
+              ury.ury.api.test_ury_bundle_mto_children
+              ury.ury.api.test_ury_chef_ui
+              ury.ury.api.test_ury_dashboard_sales_masking
+              ury.ury.api.test_ury_kot_generate_on_create_posting
+              ury.ury.api.test_ury_kot_plan_link
+              ury.ury.api.test_ury_menu_availability_index
+              ury.ury.api.test_ury_order_request_batching
+              ury.ury.api.test_ury_posting_lazy_work_order
+              ury.ury.api.test_ury_production_plan_quantities
+              ury.ury.api.test_ury_recipe_cache
+              ury.ury.api.test_ury_sales_plan_rate
+              ury.ury.api.test_ury_settle_missing_intent
+              ury.ury.api.test_ury_supplier_purchase_order
+              ury.ury.class_overrides.test_pos_invoice_item_user_permission
+              ury.ury.class_overrides.test_pos_opening_check
+              ury.ury.class_overrides.test_sales_invoice
+              ury.ury.doctype.ury_order.test_cancel_kot_without_kot
+              ury.ury.doctype.ury_order.test_cancel_order_unprinted
+              ury.ury.doctype.ury_order.test_order_type_change
+              ury.ury.doctype.ury_order.test_submit_order_invoice_merged
+              ury.ury.doctype.ury_order.test_ury_order_sync_concurrency
+              ury.ury.hooks.test_branch_series_and_price_list
+              ury.ury.hooks.test_ury_pos_profile_discount_account
+              ury.ury.hooks.test_ury_sales_invoice_round_off
+              ury.ury.printing.test_bill_copies
+              ury.ury.printing.test_kot_print_jobs
+              ury.ury.printing.test_service
+              ury.ury.tests.test_exclude_production_units_kot_print
+              ury.ury.tests.test_serve_takeaway_roles
+              ury.ury.utils.test_branch_settings
+              ury.ury.utils.test_department_scope
+              ury.ury.public_menu.tests.test_branch_profile
               ury.ury.public_menu.tests.test_biztro_bundle
               ury.ury.public_menu.tests.test_biztro_snapshot
               ury.ury.public_menu.tests.test_cache
