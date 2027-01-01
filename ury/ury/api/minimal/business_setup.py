@@ -4,6 +4,7 @@ from frappe import _
 from ury.ury.services.currency import get_default_currency
 
 from ury.ury.controllers.setup_redirect import is_ury_setup_complete, repair_interrupted_setup
+from ury.ury.utils.branch_access import get_permitted_branches
 
 @frappe.whitelist()
 def get_business_setup():
@@ -37,7 +38,9 @@ def get_branches(company=None):
     comp = company or frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
     tax_id = frappe.db.get_value("Company", comp, "tax_id") if comp else None
     
-    branches = frappe.get_all("Branch", fields=["name", "branch"])
+    permitted = get_permitted_branches()
+    branch_filters = {} if permitted is None else {"name": ["in", permitted or [""]]}
+    branches = frappe.get_all("Branch", filters=branch_filters, fields=["name", "branch"])
     
     rest_filters = {}
     if company:
