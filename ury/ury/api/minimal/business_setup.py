@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from ury.ury.public_menu.branch_profile import sync_public_profile
 from ury.ury.services.currency import get_default_currency
 
 from ury.ury.controllers.setup_redirect import is_ury_setup_complete, repair_interrupted_setup
@@ -473,12 +474,14 @@ def _run_configure_data(data, results, user):
         
         # Link menu to branch
         frappe.db.set_value("Branch", branch_name, "custom_active_menu", menu_name)
+        sync_public_profile(branch_name, menu_name)
     elif frappe.db.exists("URY Menu", menu_name):
         results["menu"] = menu_name
         # Re-run or shared site: link the existing menu when the branch has none,
         # otherwise POS fails with "Please set a Default Menu on Branch".
         if not frappe.db.get_value("Branch", branch_name, "custom_active_menu"):
             frappe.db.set_value("Branch", branch_name, "custom_active_menu", menu_name)
+            sync_public_profile(branch_name, menu_name)
 
     # 6. Mode of Payment
     results["payment_methods"] = []

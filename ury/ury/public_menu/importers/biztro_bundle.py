@@ -384,6 +384,8 @@ class _BundleImporter:
 
 		if not self.restaurant.active_menu or self.options.set_active_menu:
 			self.restaurant.db_set("active_menu", doc.name)
+			# POS reads the active menu from Branch.
+			frappe.db.set_value("Branch", self.restaurant.branch, "custom_active_menu", doc.name)
 		return doc
 
 	def _link_variants(self):

@@ -374,6 +374,7 @@ doc_events = {
         "on_update": "ury.ury.hooks.ury_public_menu_cache.on_theme_change",
         "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_theme_change",
     },
+    "Branch": {"on_update": "ury.ury.public_menu.branch_profile.on_branch_change"},
     "URY Public Menu": {
         "on_update": "ury.ury.hooks.ury_public_menu_cache.on_public_menu_change",
         "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_public_menu_change",
