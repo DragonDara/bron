@@ -359,21 +359,37 @@ def _reconcile_invoice_merged_tables(invoice, persist=False):
     return invoice
 
 
+def _table_in_invoice(row, table):
+    """Exact membership: the table is the invoice's own table or one of its merged partners."""
+    return row.get("restaurant_table") == table or table in _parse_merged_with(row.get("custom_merged_tables"))
+
+
+def _invoices_holding_table(table, exclude=None, unprinted_only=False, extra_filters=None):
+    """Draft POS Invoices that hold `table`, newest first, matched exactly (not by substring)."""
+    if not table:
+        return []
+    filters = {"docstatus": 0}
+    if unprinted_only:
+        filters["invoice_printed"] = 0
+    if extra_filters:
+        filters.update(extra_filters)
+    excluded = {name for name in (exclude or []) if name}
+    rows = frappe.get_all(
+        "POS Invoice",
+        filters=filters,
+        or_filters={
+            "restaurant_table": table,
+            # Prefilter only; _table_in_invoice drops substring hits such as T1 inside T12.
+            "custom_merged_tables": ["like", f"%{table}%"],
+        },
+        fields=["name", "restaurant_table", "custom_merged_tables", "invoice_printed"],
+        order_by="creation desc",
+    )
+    return [row for row in rows if row.name not in excluded and _table_in_invoice(row, table)]
+
+
 def _open_invoice_names_for_table(table):
-    names = set()
-    for row in frappe.get_all(
-        "POS Invoice",
-        filters={"docstatus": 0, "restaurant_table": table},
-        fields=["name"],
-    ):
-        names.add(row.name)
-    for row in frappe.get_all(
-        "POS Invoice",
-        filters={"docstatus": 0, "custom_merged_tables": ["like", f"%{table}%"]},
-        fields=["name"],
-    ):
-        names.add(row.name)
-    return names
+    return {row.name for row in _invoices_holding_table(table)}
 
 
 def _reconcile_open_invoices_for_tables(table_names):
@@ -413,6 +429,29 @@ def release_merge_cluster_tables(table_or_tables, commit=True):
     if commit:
         frappe.db.commit()
 
+
+# Occupancy only: keeps table merge links (merged_with) intact.
+TABLE_OCCUPANCY_RELEASE_FIELDS = {"occupied": 0, "latest_invoice_time": None}
+
+
+def release_tables_without_open_order(tables, exclude_invoices=None, fields=None):
+    """Free tables unless another open, unprinted draft order still holds them.
+
+    Used by release paths for one invoice (submit, cancel, delete, bill print). An older
+    invoice settled or reprinted after a new order was taken on the same table must not
+    free that table. `fields` defaults to TABLE_RELEASE_FIELDS (also clears merge links).
+    """
+    fields = fields or TABLE_RELEASE_FIELDS
+    released = []
+    for table in dict.fromkeys(t for t in (tables or []) if t):
+        if _invoices_holding_table(table, exclude=exclude_invoices, unprinted_only=True):
+            continue
+        frappe.db.set_value("URY Table", table, fields, update_modified=False)
+        released.append(table)
+
+    return released
+
+
 @frappe.whitelist()
 def release_tables_after_print(invoice):
 
@@ -429,64 +468,17 @@ def release_tables_after_print(invoice):
         invoice_doc.custom_merged_tables,
     )
 
-    for table in tables:
-
-        frappe.db.set_value(
-            "URY Table",
-            table,
-            {
-                "occupied": 0,
-                "latest_invoice_time": None,
-            },
-        )
-
+    release_tables_without_open_order(
+        tables, exclude_invoices=[invoice_doc.name], fields=TABLE_OCCUPANCY_RELEASE_FIELDS
+    )
     frappe.db.commit()
 
     return True
 
 
 def _has_open_pos_invoices_for_cluster(tables):
-
-    if not tables:
-        return False
-
-    for table in tables:
-
-        invoices = frappe.get_all(
-            "POS Invoice",
-            filters={
-                "docstatus": 0,
-                "restaurant_table": table,
-            },
-            fields=[
-                "name",
-                "invoice_printed",
-            ],
-        )
-
-        for inv in invoices:
-            if inv.invoice_printed == 0:
-                return True
-
-
-        merged = frappe.get_all(
-            "POS Invoice",
-            filters={
-                "docstatus": 0,
-                "custom_merged_tables": ["like", f"%{table}%"],
-            },
-            fields=[
-                "name",
-                "invoice_printed",
-            ],
-        )
-
-        for inv in merged:
-
-            if inv.invoice_printed == 0:
-                return True
-
-    return False
+    """True when an open, unprinted order holds any of `tables` (matched exactly)."""
+    return any(_invoices_holding_table(table, unprinted_only=True) for table in tables or [])
 
 
 @frappe.whitelist()
@@ -892,18 +884,13 @@ def _resolve_or_create_pos_invoice(table, invoiceNo, order_type, is_payment, che
             frappe.throw(frappe._("Not permitted to view orders outside your active branch"), frappe.PermissionError)
 
     if table:
-        filters = {"docstatus": 0}
+        extra_filters = {}
         if invoiceNo:
-            filters["name"] = invoiceNo
+            extra_filters["name"] = invoiceNo
         elif is_payment != "Payments":
-            filters["invoice_printed"] = 0
+            extra_filters["invoice_printed"] = 0
 
-        or_filters = {
-            "restaurant_table": table,
-            "custom_merged_tables": ["like", f"%{table}%"]
-        }
-
-        invoices = frappe.get_all("POS Invoice", filters=filters, or_filters=or_filters, limit=1)
+        invoices = _invoices_holding_table(table, extra_filters=extra_filters)
         invoice_name = invoices[0].name if invoices else None
         branch, menu_name, restaurant = get_restaurant_and_menu_name(table)
 
@@ -1542,15 +1529,7 @@ def get_table_order_context(table):
 
     # Resolve the active order the same way get_order_invoice does: a draft,
     # not-yet-printed POS Invoice on this table or a table merged into it.
-    invoices = frappe.get_all(
-        "POS Invoice",
-        filters={"docstatus": 0, "invoice_printed": 0},
-        or_filters={
-            "restaurant_table": table,
-            "custom_merged_tables": ["like", f"%{table}%"],
-        },
-        limit=1,
-    )
+    invoices = _invoices_holding_table(table, unprinted_only=True)
     invoice_name = invoices[0].name if invoices else None
 
     order = None
@@ -2502,10 +2481,12 @@ def table_transfer(table, newTable, invoice):
         new_table.name,
         {"occupied": 1, "latest_invoice_time": pos_invoice.creation},
     )
-    frappe.db.set_value(
-        "URY Table",
-        current_table.name,
-        {"occupied": 0, "latest_invoice_time": None},
+    # The old table stays occupied when another open order is still on it, e.g.
+    # a printed bill moved away after new guests ordered on the same table.
+    release_tables_without_open_order(
+        [current_table.name],
+        exclude_invoices=[pos_invoice.name],
+        fields=TABLE_OCCUPANCY_RELEASE_FIELDS,
     )
 
     pos_invoice.restaurant_table = new_table.name
@@ -2656,8 +2637,19 @@ def cancel_order(invoice_id, reason):
         frappe.throw(_("Invoice {0} is already cancelled.").format(invoice_id))
 
     # Release the full merge cluster, not only the primary table and CSV partners.
+    # commit=False: the release must roll back with the rest of the cancellation
+    # if a later step (KOT cancel, submit, cancel) throws; otherwise the table
+    # shows free while the order is still open. The request commits on success.
+    # Skipped when another open order still holds one of these tables (e.g. new
+    # guests ordered after this bill was printed): they stay occupied and merged.
     if pos_invoice.restaurant_table:
-        release_merge_cluster_tables(pos_invoice.restaurant_table)
+        tables = _get_table_group(pos_invoice.restaurant_table, pos_invoice.custom_merged_tables)
+        held = any(
+            _invoices_holding_table(table, exclude=[pos_invoice.name], unprinted_only=True)
+            for table in tables
+        )
+        if not held:
+            release_merge_cluster_tables(tables, commit=False)
 
     # KOT cancellation is part of the order-cancellation transaction. If it
     # fails, stop immediately so the invoice is not cancelled while the KOT

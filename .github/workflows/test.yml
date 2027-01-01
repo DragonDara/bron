@@ -238,6 +238,8 @@ jobs:
               ury.ury.report_api.test_customers
               ury.ury.report_api.test_day_close
               ury.ury.report_api.test_employees
+              ury.ury.doctype.ury_order.test_table_occupancy_release
+              ury.ury.printing.test_finalizer
               ury.ury.report_api.test_financial
               ury.ury.report_api.test_items
               ury.ury.report_api.test_operations
