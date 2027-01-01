@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trash2, Edit, FrownIcon, Loader2, MessageSquare } from 'lucide-react';
 import { usePOSStore } from '../store/pos-store';
 import { cn } from '@ury/ui';
-import { formatCurrency } from '@ury/core';
+import { createSendGuard, formatCurrency, isServerAnswer } from '@ury/core';
 import { CustomerSelect } from './CustomerSelect';
 import { PerformerSelect } from './PerformerSelect';
 import ProductDialog from './ProductDialog';
@@ -38,6 +38,7 @@ const OrderPanel = () => {
     orderLoading,
     isOrderInteractionDisabled,
     isUpdatingOrder,
+    originalOrderType,
     posProfile,
     selectedOrderType,
     selectedTable,
@@ -58,6 +59,8 @@ const OrderPanel = () => {
   const user = useRootStore((state: RootState) => state.user);
   const [editingItem, setEditingItem] = useState<typeof activeOrders[0] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Taken synchronously at the top of the send handler; `isSubmitting` lags a fast second tap.
+  const [sendGuard] = useState(createSendGuard);
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [applyServiceCharge, setApplyServiceCharge] = useState(true);
   const [quoteResult, setQuoteResult] = useState<{
@@ -178,6 +181,7 @@ const OrderPanel = () => {
   };
 
   const handleSubmit = async () => {
+    if (!sendGuard.tryAcquire()) return;
     try {
       if (!posProfile) {
         throw new Error(t('errors.pos_profile_not_found'));
@@ -212,6 +216,7 @@ const OrderPanel = () => {
 
       setIsSubmitting(true);
       
+      const leftDineIn = isUpdatingOrder && selectedOrderType !== 'Dine In' && selectedOrderType !== originalOrderType;
       const orderData = {
         items: activeOrders.map(item => ({
           item: item.id,
@@ -223,8 +228,9 @@ const OrderPanel = () => {
         no_of_pax: noOfPax,
         pos_profile: posProfile.name,
         order_type: selectedOrderType,
-        table: selectedTable || undefined,
-        room: selectedRoom || undefined,
+        // An edited invoice whose type changed to a non-Dine In type is sent without its table so the server releases it.
+        table: (leftDineIn ? null : selectedTable) || undefined,
+        room: (leftDineIn ? null : selectedRoom) || undefined,
         // Empty string keeps the required `customer` arg present so sync_order
         // can resolve the POS Profile default itself.
         customer: selectedOrderType === 'Aggregators' ? selectedAggregator?.customer : (selectedCustomer?.name ?? ''),
@@ -243,7 +249,9 @@ const OrderPanel = () => {
           : {}),
       };
 
-      const result = await syncOrder(orderData);
+      const result = await syncOrder({ ...orderData, request_id: sendGuard.requestIdFor(orderData) });
+      // The server answered (accepted or rejected): the next send is a new request.
+      sendGuard.settle();
 
       // sync_order returns { status: 'Failure' } instead of throwing when the
       // write is rejected (stale last_modified_time, table already occupied,
@@ -257,6 +265,7 @@ const OrderPanel = () => {
       resetOrderState();
       showToast.success(isUpdatingOrder ? t('success.order_updated') : t('success.order_created'));
     } catch (error) {
+      if (isServerAnswer(error)) sendGuard.settle();
       console.error('Failed to sync order:', error);
       // Frappe API error handling
       if (error && typeof error === 'object' && '_server_messages' in error && typeof error._server_messages === 'string') {
@@ -273,6 +282,7 @@ const OrderPanel = () => {
         showToast.error(t('errors.failed_process_order'));
       }
     } finally {
+      sendGuard.release();
       setIsSubmitting(false);
     }
   };

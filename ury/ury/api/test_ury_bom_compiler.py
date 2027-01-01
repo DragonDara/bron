@@ -25,10 +25,70 @@ from ury.ury.api.ury_bom_compiler import (
 MOD = "ury.ury.api.ury_bom_compiler"
 
 
+def _usable_bom_headers(bom_names):
+    """Every BOM is submitted and active. These tests mock BOM rows per call
+    and do not model the BOM header query added for the recipe cache."""
+    return {
+        name: frappe._dict(name=name, item=None, company=None, is_active=1, docstatus=1)
+        for name in bom_names
+    }
+
+
+_headers_patch = patch(f"{MOD}._bom_headers", new=_usable_bom_headers)
+
+
+def setUpModule():
+    _headers_patch.start()
+
+
+def tearDownModule():
+    _headers_patch.stop()
+
+
 def _row(item_code, qty_consumed_per_unit, stock_uom="Nos"):
     return frappe._dict(
         item_code=item_code, qty_consumed_per_unit=qty_consumed_per_unit, stock_uom=stock_uom
     )
+
+
+def _with_batched_queries(per_item_get_all, per_item_get_value):
+    """Wrap per-item query stubs so they also answer the batched index queries.
+
+    `get_items_affected_by_component` builds its index with `in` filters
+    (`_build_component_index_batched`): one BOM query for all items, one BOM
+    Item query per tree level, one BOM Explosion Item query for all BOMs. The
+    answers are derived from the per-item stubs, so each test keeps one data
+    definition.
+    """
+
+    def get_all(doctype, filters=None, fields=None, **kwargs):
+        filters = filters or {}
+        if doctype == "URY Item Production Configuration" and fields and "bom" in fields:
+            # The branch index reads each item's configured BOM (Plan v3);
+            # the configured BOM is the stubbed active BOM for the item.
+            items = per_item_get_all(doctype, filters=filters, fields=None, pluck="item") or []
+            return [
+                frappe._dict(item=item, bom=per_item_get_value("BOM", {"item": item})) for item in items
+            ]
+        if doctype == "BOM" and isinstance(filters.get("item"), list):
+            rows = []
+            for item in filters["item"][1]:
+                bom = per_item_get_value("BOM", {"item": item})
+                if bom:
+                    rows.append(frappe._dict(name=bom, item=item))
+            return rows
+        parents = filters.get("parent")
+        if isinstance(parents, list):
+            rows = []
+            for parent in parents[1]:
+                for row in per_item_get_all(doctype, filters={**filters, "parent": parent}, fields=fields) or []:
+                    if doctype == "BOM Item" and not row.get("bom_no"):
+                        continue
+                    rows.append(frappe._dict(row, parent=parent))
+            return rows
+        return per_item_get_all(doctype, filters=filters, fields=fields, **kwargs)
+
+    return get_all
 
 
 def _explosion_only_get_all(explosion_rows):
@@ -273,7 +333,7 @@ class TestSharedComponentIndexPerItemIsolation(unittest.TestCase):
     MADE_TO_ORDER item with no active BOM (a menu item added before its recipe
     is finalised) made `compile_bom_vector` raise inside
     `compile_shared_component_index`, which aborted the entire reverse-index
-    build. `publish_component_stock_fanout`'s outer try/except then swallowed
+    build. `publish_component_stock_change`'s outer try/except then swallowed
     it, so the rich `menu_availability_update_*` realtime event silently
     stopped firing for EVERY item in the branch, with no signal beyond an
     error-log line.
@@ -365,7 +425,7 @@ class TestSharedComponentIndexPerItemIsolation(unittest.TestCase):
 
 
 class TestGetItemsAffectedByComponentIsolatesBrokenItems(unittest.TestCase):
-    """The realtime fan-out lookup must survive one misconfigured branch item."""
+    """The menu availability lookup must survive one misconfigured branch item."""
 
     @patch(f"{MOD}.frappe.get_all")
     @patch(f"{MOD}.frappe.db.get_value")
@@ -389,7 +449,7 @@ class TestGetItemsAffectedByComponentIsolatesBrokenItems(unittest.TestCase):
             }.get((filters or {}).get("parent"), [])
 
         mock_get_value.side_effect = get_value_side_effect
-        mock_get_all.side_effect = get_all_side_effect
+        mock_get_all.side_effect = _with_batched_queries(get_all_side_effect, get_value_side_effect)
 
         affected = get_items_affected_by_component("Cheese Slice", "URY Branch", "URY Co")
 
@@ -552,7 +612,7 @@ class TestGetItemsAffectedByComponent(unittest.TestCase):
                 return "BOM-FRIES-001"
             return None
 
-        mock_get_all.side_effect = get_all_side_effect
+        mock_get_all.side_effect = _with_batched_queries(get_all_side_effect, get_value_side_effect)
         mock_get_value.side_effect = get_value_side_effect
 
         result = get_items_affected_by_component("Cheese Slice", "Delhi Branch", "URY Co")
@@ -580,7 +640,7 @@ class TestGetItemsAffectedByComponent(unittest.TestCase):
                 return "BOM-BURGER-001"
             return None
 
-        mock_get_all.side_effect = get_all_side_effect
+        mock_get_all.side_effect = _with_batched_queries(get_all_side_effect, get_value_side_effect)
         mock_get_value.side_effect = get_value_side_effect
 
         result = get_items_affected_by_component("Bun", "Delhi Branch", "URY Co")
@@ -605,7 +665,7 @@ class TestGetItemsAffectedByComponent(unittest.TestCase):
                 return "BOM-BURGER-001"
             return None
 
-        mock_get_all.side_effect = get_all_side_effect
+        mock_get_all.side_effect = _with_batched_queries(get_all_side_effect, get_value_side_effect)
         mock_get_value.side_effect = get_value_side_effect
 
         result = get_items_affected_by_component("Unused Component", "Delhi Branch", "URY Co")
@@ -654,45 +714,50 @@ class TestGetItemsAffectedByComponent(unittest.TestCase):
 
 
 class TestCompileBomVectors(unittest.TestCase):
-    @patch(f"{MOD}.frappe.get_all")
-    def test_compiles_flat_boms_and_leaves_the_rest_to_the_single_compiler(self, mock_get_all):
-        rows = {
-            # Ordered as the query orders them: default BOM first.
-            "BOM": [
-                frappe._dict(name="BOM-Burger-2", item="Burger"),
-                frappe._dict(name="BOM-Burger-1", item="Burger"),
-                frappe._dict(name="BOM-Dosa", item="Dosa"),
-                frappe._dict(name="BOM-Empty", item="Empty"),
-            ],
-            "BOM Item": {
-                "BOM-Dosa": [frappe._dict(parent="BOM-Dosa", item_code="Filling", bom_no="BOM-Filling")],
-                "BOM-Filling": [frappe._dict(parent="BOM-Filling", item_code="Masala", bom_no="BOM-Masala")],
-            },
-            "URY Item Production Configuration": ["Masala"],
-            "BOM Explosion Item": [
-                frappe._dict(parent="BOM-Burger-2", item_code="Patty", qty_consumed_per_unit=1, stock_uom="Nos"),
-                frappe._dict(parent="BOM-Burger-2", item_code="Bun", qty_consumed_per_unit=1, stock_uom="Nos"),
-                frappe._dict(parent="BOM-Burger-2", item_code="Bun", qty_consumed_per_unit=1, stock_uom="Nos"),
-                frappe._dict(parent="BOM-Dosa", item_code="Potato", qty_consumed_per_unit=1, stock_uom="Kg"),
-            ],
+    def _entry(self, item, **overrides):
+        entry = {
+            "bom": f"BOM-{item}",
+            "item": item,
+            "company": "URY Co",
+            "is_active": 1,
+            "docstatus": 1,
+            "source": "bom_explosion",
+            "components": [{"component_item": "Bun", "qty_per_unit": 2, "stock_uom": "Nos"}],
+        }
+        return {**entry, **overrides}
+
+    @patch("ury.ury.api.ury_recipe_cache.get_bom_vectors")
+    def test_scales_usable_boms_and_leaves_the_rest_to_the_single_compiler(self, mock_get_bom_vectors):
+        mock_get_bom_vectors.return_value = {
+            "BOM-Burger": self._entry("Burger"),
+            "BOM-Inactive": self._entry("Inactive", is_active=0),
+            "BOM-Empty": self._entry("Empty", error="no components"),
+            "BOM-Other": self._entry("Other", company="Other Co"),
+            "BOM-Wrong": self._entry("Somebody Else"),
         }
 
-        def get_all(doctype, filters=None, **kwargs):
-            if doctype == "BOM Item":
-                return [row for parent in filters["parent"][1] for row in rows[doctype].get(parent, [])]
-            return rows[doctype]
-
-        mock_get_all.side_effect = get_all
-
-        result = compile_bom_vectors(["Burger", "Dosa", "Empty", "No BOM"], 1, "URY Co")
-
-        # Dosa reaches a stocked sub-assembly two levels down, Empty has no explosion rows.
-        self.assertEqual(list(result), ["Burger"])
-        self.assertEqual(result["Burger"]["bom"], "BOM-Burger-2")
-        self.assertEqual(
-            [(row["component_item"], row["qty_per_unit"]) for row in result["Burger"]["components"]],
-            [("Bun", 2), ("Patty", 1)],
+        result = compile_bom_vectors(
+            {
+                "Burger": "BOM-Burger",
+                "Inactive": "BOM-Inactive",
+                "Empty": "BOM-Empty",
+                "Other": "BOM-Other",
+                "Wrong": "BOM-Wrong",
+            },
+            3,
+            "URY Co",
         )
+
+        mock_get_bom_vectors.assert_called_once()
+        self.assertEqual(list(result), ["Burger"])
+        self.assertEqual(result["Burger"]["bom"], "BOM-Burger")
+        self.assertEqual(result["Burger"]["components"][0]["qty"], 6)
+        self.assertEqual(result["Burger"]["components"][0]["qty_per_unit"], 2)
+
+    @patch("ury.ury.api.ury_recipe_cache.get_bom_vectors")
+    def test_no_items_reads_nothing(self, mock_get_bom_vectors):
+        self.assertEqual(compile_bom_vectors({}, 1, "URY Co"), {})
+        mock_get_bom_vectors.assert_not_called()
 
 
 if __name__ == "__main__":

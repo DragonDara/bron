@@ -42,10 +42,10 @@ const mockInsights = [
   },
 ];
 
-const mockCall = {
+const mockCall = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-};
+}));
 
 vi.mock("@ury/core", () => ({
   call: mockCall,

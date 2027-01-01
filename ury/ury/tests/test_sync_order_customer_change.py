@@ -34,6 +34,6 @@ class TestValidateCustomerChange(unittest.TestCase):
 @unittest.skip("sync_order does not call _validate_customer_change since merge b20a917d; pending a team decision")
 class TestSyncOrderWiring(unittest.TestCase):
     def test_sync_order_validates_the_change_and_refreshes_customer_name(self):
-        src = inspect.getsource(ury_order.sync_order)
+        src = inspect.getsource(ury_order._sync_order)
         self.assertIn("_validate_customer_change(invoice, customer)", src)
         self.assertIn("invoice.customer_name = customerdoc.customer_name", src)

@@ -20,6 +20,7 @@ const renderLanding = () =>
         <Route path="/dashboard" element={<div>manager dashboard</div>} />
         <Route path="/public-menu" element={<div>public menu page</div>} />
         <Route path="/pos/dashboard" element={<div>pos dashboard</div>} />
+        <Route path="/production-board" element={<div>production board</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -27,7 +28,7 @@ const renderLanding = () =>
 describe('Landing while /ury/pos is blocked', () => {
   it('shows an access message to a non-manager instead of redirecting to POS', () => {
     auth.isManager = false;
-    auth.roles = [];
+    auth.roles = ['URY Cashier'];
     renderLanding();
     expect(screen.getByText('You do not have access to this page.')).toBeInTheDocument();
     expect(screen.queryByText('pos dashboard')).toBeNull();
@@ -35,7 +36,7 @@ describe('Landing while /ury/pos is blocked', () => {
 
   it('still sends a manager to the dashboard', () => {
     auth.isManager = true;
-    auth.roles = [];
+    auth.roles = ['URY Manager', 'URY Department Head'];
     renderLanding();
     expect(screen.getByText('manager dashboard')).toBeInTheDocument();
   });
@@ -45,5 +46,12 @@ describe('Landing while /ury/pos is blocked', () => {
     auth.roles = ['URY Public Menu Manager'];
     renderLanding();
     expect(screen.getByText('public menu page')).toBeInTheDocument();
+  });
+
+  it('sends a URY Department Head to the Production Board', () => {
+    auth.isManager = false;
+    auth.roles = ['URY Department Head'];
+    renderLanding();
+    expect(screen.getByText('production board')).toBeInTheDocument();
   });
 });

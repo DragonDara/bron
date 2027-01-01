@@ -189,7 +189,8 @@
     "add_comment": "Пікір қосу",
     "edit_comment": "Пікірді өңдеу",
     "pax": "Қонақтар",
-    "insufficient_capacity": "Бұл позицияны тағы қосуға қалдық жеткіліксіз"
+    "insufficient_capacity": "Бұл позицияны тағы қосуға қалдық жеткіліксіз",
+    "reprint_kot": "KOT қайта басып шығару"
   },
   "order": {
     "performed_by": "Орындаушы",
@@ -236,7 +237,10 @@
     "change_due": "Қайтарым: {{amount}}",
     "success": "Төлем сәтті өтті: {{amount}} қабылданды",
     "print_invoice": "Шотты басып шығару",
-    "payment_not_processed": "Төлем өткізілмеді."
+    "payment_not_processed": "Төлем өткізілмеді.",
+    "discount_type_percentage": "%",
+    "discount_type_amount": "Сома",
+    "discount_amount_placeholder": "Соманы енгізіңіз"
   },
   "pos": {
     "not_opened_title": "POS ашылмаған",
@@ -395,7 +399,8 @@
       "generic": "POS сессиясын ашу мүмкін болмады. {{message}}",
       "load_failed": "POS сессиясының күйін тексеру мүмкін болмады. Қайталап көріңіз."
     },
-    "payment_failed": "Төлемді өткізу мүмкін болмады. Қайталап көріңіз."
+    "payment_failed": "Төлемді өткізу мүмкін болмады. Қайталап көріңіз.",
+    "discount_amount_exceeds_total": "Жеңілдік шот сомасынан көп бола алмайды"
   },
   "success": {
     "order_cancelled": "Тапсырыс сәтті болдырылмады",
@@ -403,7 +408,8 @@
     "order_updated": "Тапсырыс сәтті жаңартылды",
     "printed": "Сәтті басып шығарылды",
     "payment_successful": "Төлем сәтті өтті",
-    "order_moved_to_draft": "Басып шығарудан кейін тапсырыс Draft күйіне ауыстырылды."
+    "order_moved_to_draft": "Басып шығарудан кейін тапсырыс Draft күйіне ауыстырылды.",
+    "kot_reprinted": "KOT қайта басып шығарылды."
   },
   "orders": {
     "no_orders_found": "Тапсырыстар табылмады",
@@ -513,7 +519,9 @@
     "no_rooms_for_branch": "Бұл филиал үшін залдар табылмады",
     "zoom_in": "Үлкейту",
     "zoom_out": "Кішірейту",
-    "reset_zoom": "Масштаб пен жылжытуды қалпына келтіру"
+    "reset_zoom": "Масштаб пен жылжытуды қалпына келтіру",
+    "attention_badge_label": "Назар аудару керек",
+    "attention_badge_tooltip": "{{minutes}} минут немесе одан көп бос емес — назар аудару керек"
   },
   "bill_split": {
     "split_bill": "Шотты бөлу",

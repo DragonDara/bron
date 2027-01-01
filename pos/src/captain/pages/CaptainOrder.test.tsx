@@ -64,7 +64,10 @@ vi.mock("@ury/ui", () => ({
   showToast: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock("@ury/core", () => ({ formatCurrency: (amount: number) => `Rs. ${amount}` }));
+vi.mock("@ury/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@ury/core")>()),
+  formatCurrency: (amount: number) => `Rs. ${amount}`,
+}));
 
 vi.mock("../components/CaptainMenu", () => ({ default: () => <div>Menu</div> }));
 vi.mock("../components/CaptainOrderLine", () => ({ default: () => <div>Line</div> }));

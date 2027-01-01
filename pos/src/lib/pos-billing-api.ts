@@ -32,6 +32,7 @@ export async function getInvoiceBillingQuote(
   invoice: string,
   manualDiscountPercentage?: number,
   applyServiceCharge?: number,
+  manualDiscountAmount?: number,
 ): Promise<BillingQuote> {
   const response = await call.get<{ message: BillingQuote }>(
     'ury.ury.api.pos_billing.get_invoice_billing_quote',
@@ -39,6 +40,7 @@ export async function getInvoiceBillingQuote(
       invoice,
       manual_discount_percentage: manualDiscountPercentage || 0,
       ...(applyServiceCharge === undefined ? {} : { apply_service_charge: applyServiceCharge }),
+      ...(manualDiscountAmount ? { manual_discount_amount: manualDiscountAmount } : {}),
     },
   );
   return response.message;

@@ -18,6 +18,7 @@ interface MenuCardProps {
   disabled?: boolean;
   /** Loaded by the owning list (`useMenuAvailability`); absent means unknown. */
   availability?: ItemAvailability | null;
+  showImage?: boolean;
 }
 
 const MenuCard: FC<MenuCardProps> = ({
@@ -29,6 +30,7 @@ const MenuCard: FC<MenuCardProps> = ({
   onClick,
   disabled,
   availability,
+  showImage = true,
 }) => {
   // `available_qty == null` means "unconstrained" (e.g. an "Always
   // Available" override) -- never treat it as zero/out-of-stock.
@@ -84,7 +86,7 @@ const MenuCard: FC<MenuCardProps> = ({
     <MenuItemCard
       name={name}
       priceLabel={formatCurrency(price)}
-      imageUrl={item_image}
+      imageUrl={showImage ? item_image : null}
       course={course}
       onClick={onClick}
       disabled={disabled || isUnavailable}

@@ -189,7 +189,8 @@
     "add_comment": "Add comment",
     "edit_comment": "Edit comment",
     "pax": "Pax",
-    "insufficient_capacity": "Insufficient capacity to add more of this item"
+    "insufficient_capacity": "Insufficient capacity to add more of this item",
+    "reprint_kot": "Reprint KOT"
   },
   "order": {
     "performed_by": "Performed by",
@@ -222,6 +223,9 @@
     "title": "Payment",
     "apply_discount": "Apply Discount",
     "discount_placeholder": "Enter %",
+    "discount_type_percentage": "%",
+    "discount_type_amount": "Amount",
+    "discount_amount_placeholder": "Enter amount",
     "payment_methods": "Payment Methods",
     "amount_placeholder": "Amount",
     "total_entered": "Total Entered",
@@ -376,6 +380,7 @@
     "print_failed": "Print failed: {{reason}}",
     "invalid_discount": "Please enter a valid discount value",
     "discount_exceeds_max": "Percentage discount cannot exceed 100%",
+    "discount_amount_exceeds_total": "Discount amount cannot exceed the bill total",
     "please_print_first": "Please print invoice before making payment",
     "enter_cancel_reason": "Please enter a reason for cancellation.",
     "dine_in_restricted": "Dine In is not available for your role",
@@ -401,7 +406,8 @@
     "order_updated": "Order updated successfully",
     "printed": "Printed successfully",
     "payment_successful": "Payment successful",
-    "order_moved_to_draft": "Order moved to Draft after printing."
+    "order_moved_to_draft": "Order moved to Draft after printing.",
+    "kot_reprinted": "KOT reprinted."
   },
   "orders": {
     "no_orders_found": "No orders found",
@@ -511,7 +517,9 @@
     "no_rooms_for_branch": "No rooms found for this branch",
     "zoom_in": "Zoom In",
     "zoom_out": "Zoom Out",
-    "reset_zoom": "Reset Zoom & Pan"
+    "reset_zoom": "Reset Zoom & Pan",
+    "attention_badge_label": "Needs attention",
+    "attention_badge_tooltip": "Occupied for {{minutes}} minutes or more — needs attention"
   },
   "reservations": {
     "page_title": "Reservations",

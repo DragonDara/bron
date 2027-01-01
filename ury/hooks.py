@@ -5,7 +5,7 @@ app_title = "URY"
 app_publisher = "Tridz Technologies Pvt. Ltd"
 app_description = "A Complete Restaurant Order Taking Software"
 app_email = "info@tridz.com"
-app_license = "MIT"
+app_license = "agpl-3.0"
 app_logo_url = "/assets/ury/Images/ury-logo.jpg"
 app_icon_title = "URY"
 required_apps = ["erpnext"]
@@ -59,6 +59,7 @@ page_js = {"point-of-sale": ["public/js/pos_extend.js"]}
 # include js in doctype views
 doctype_js = {
     "POS Closing Entry": "ury/public/js/pos_closing_entry.js",
+    "POS Invoice": "public/js/pos_invoice_cancel_reason.js",
     "Production Plan": [
         "public/js/production_plan_cancel_guard.js",
         "public/js/production_plan_prepare.js",
@@ -131,7 +132,6 @@ ury_demo_master_doctypes = [
     "URY Menu Course",
     "URY Menu",
     "URY Room",
-    "URY Restaurant",
     "URY Table",
     "Product Bundle",
     "POS Profile",
@@ -224,6 +224,7 @@ override_doctype_class = {
 	"POS Invoice Merge Log": "ury.ury.class_overrides.pos_invoice_merge_log.CustomPOSInvoiceMergeLog",
 	"Network Printer Settings": "ury.ury.printing.custom_network_printer_settings.CustomNetworkPrinterSettings",
 	"POS Invoice": "ury.ury.class_overrides.pos_invoice.CustomPOSInvoice",
+	"Sales Invoice": "ury.ury.class_overrides.sales_invoice.CustomSalesInvoice",
 	"Report": "ury.ury.class_overrides.report.CustomReport",
 }
 
@@ -299,8 +300,14 @@ doc_events = {
     "BOM": {
         "before_validate": "ury.ury.hooks.ury_bom.apply_yield_back_calculation",
         "on_submit": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
-        "on_cancel": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
-        "on_update_after_submit": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+        "on_cancel": [
+            "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+            "ury.ury.api.ury_recipe_cache.on_bom_cancel",
+        ],
+        "on_update_after_submit": [
+            "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
+            "ury.ury.api.ury_recipe_cache.on_bom_update_after_submit",
+        ],
         "on_trash": "ury.ury.hooks.ury_public_menu_cache.on_bom_change",
     },
     "URY Menu": {
@@ -389,6 +396,16 @@ doc_events = {
     "AI Provider": {"on_update": "ury.ury.ai_tools.agent_seeding.on_ai_provider_update"},
     "Stock Reconciliation": {"validate": "ury.ury.utils.stock_reconciliation_guards.validate"},
     "Customer": {"validate": "ury.ury.hooks.ury_customer.validate"},
+    # Replace BOM rewrites submitted parent BOMs without BOM doc events.
+    "BOM Update Log": {"on_change": "ury.ury.api.ury_recipe_cache.on_bom_update_log_change"},
+    "Product Bundle": {
+        "on_update": "ury.ury.api.ury_recipe_cache.on_product_bundle_change",
+        "on_trash": "ury.ury.api.ury_recipe_cache.on_product_bundle_change",
+    },
+    "URY Item Production Configuration": {
+        "on_update": "ury.ury.api.ury_recipe_cache.on_production_config_change",
+        "on_trash": "ury.ury.api.ury_recipe_cache.on_production_config_change",
+    },
     "Stock Entry": {
         "validate": "ury.ury.api.ury_manufacture_enforcement.validate_manufacture_requires_work_order",
     },
@@ -397,6 +414,7 @@ doc_events = {
     },
     "Production Plan": {
         "before_cancel": "ury.ury.api.ury_production_plan_cancel_hooks.before_cancel",
+        "on_submit": "ury.ury.api.ury_sales_plan_production_plan.on_submit_generate_material_requests",
     },
 }
 
@@ -627,6 +645,7 @@ fixtures = [
                     "Production Plan-custom_ury_execution_heartbeat",
                     "Production Plan-custom_ury_execution_step",
                     "URY KOT Items-custom_ury_work_order",
+                    "Work Order-custom_ury_kot_item",
                     "URY Sales Plan-custom_ury_production_plan",
                     "POS Invoice-custom_restaurant_room",
                     "POS Invoice-column_break_gd1mq",
@@ -676,21 +695,24 @@ fixtures = [
                     "POS Profile-branch",
                     "POS Profile-printer_info",
                     "POS Profile-printer_settings",
+                    "POS Profile-custom_exclude_production_units_from_kot_print",
                     "POS Profile-qz_print",
                     "POS Profile-qz_host",
                     "POS Profile-section_break_tjhrm",
                     "POS Profile-transfer_role_permissions",
+                    "POS Profile-role_allowed_for_table_transfer",
                     "POS Profile-role_allowed_for_billing",
                     "POS Profile-column_break_bvzw2",
                     "POS Profile-role_restricted_for_table_order",
                     "POS Profile-role_masked_for_amounts",
+                    "POS Profile-role_allowed_for_serve_takeaway",
                     "POS Profile-view_all_status",
                     "POS Profile-remove_items",
                     "POS Profile-custom_qty_reduction_allowed_order_types",
                     "POS Profile-restaurant_prefix",
                     "POS Profile-show_image",
                     "POS Profile-custom_daily_pos_close",
-                    "POS Profile-custom_checklist_items",
+                    "POS Profile-validate_outdated_pos_opening",
                     "POS Profile-section_break_wp1tv",
                     "POS Profile-dependent_checklist",
                     "POS Profile-paid_limit",
@@ -712,6 +734,17 @@ fixtures = [
                     "Branch-custom_grace_period",
                     "Branch-custom_avg_table_time_last_day",
                     "Branch-custom_avg_table_time_last_week",
+                    "Branch-custom_restaurant_details_section",
+                    "Branch-custom_invoice_series_prefix",
+                    "Branch-custom_aggregator_series_prefix",
+                    "Branch-custom_active_menu",
+                    "Branch-custom_default_tax_template",
+                    "Branch-custom_column_break_restaurant",
+                    "Branch-custom_default_room",
+                    "Branch-custom_room_wise_menu",
+                    "Branch-custom_menu_for_room",
+                    "Branch-custom_order_type_wise_menu",
+                    "Branch-custom_order_type_menu",
                     "Price List-restaurant_menu",
                     "POS Profile-custom_enable_discount",
                     "POS Profile-custom_enable_service_charge",
@@ -749,6 +782,8 @@ fixtures = [
                     "POS Profile-custom_notify_kot_delay",
                     "POS Profile-custom_recipients",
                     "URY Printer Settings-custom_block_takeaway_kot",
+                    "URY Printer Settings-custom_kot_reprint",
+                    "URY Printer Settings-custom_kot_reprint_format",
                     "URY Printer Settings-custom_waiter_print",
                     "URY Printer Settings-custom_waiter_print_format",
                     "POS Opening Entry-custom_ury_last_invoice",
@@ -797,6 +832,7 @@ fixtures = [
                     "Stock Entry-branch",
                     "Stock Entry-custom_ury_posting_intent",
                     "POS Profile-cash_discount_account",
+                    "Sales Invoice-ury_pos_discount_account",
                     "Sales Invoice-cash_discount_journal_entry",
                     "POS Profile-validate_stock_correction",
                     "POS Profile-validate_daily_p_and_l",
@@ -808,6 +844,9 @@ fixtures = [
                     "POS Profile-custom_section_break_bmczy",
                     "POS Profile-custom_ury_pos_configurations",
                     "POS Profile-custom_disable_print_status_tracking",
+                    "POS Profile-custom_disable_cart_kot_status",
+                    "POS Profile-custom_enable_multiple_prints",
+                    "POS Profile-custom_print_count",
                     "Network Printer Settings-custom_printer_queue_name"
                 },
             ]

@@ -82,3 +82,30 @@ describe('MenuCard availability gating', () => {
     expect(screen.getByText('Not available today')).toBeInTheDocument();
   });
 });
+
+describe('MenuCard image gating', () => {
+  it('renders the item image when showImage is true and item_image is provided', () => {
+    render(
+      <MenuCard
+        {...baseProps}
+        item_image="https://example.com/biryani.jpg"
+        showImage={true}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'Chicken Biryani' })).toBeInTheDocument();
+  });
+
+  it('falls back to initials when showImage is false even if item_image is provided', () => {
+    render(
+      <MenuCard
+        {...baseProps}
+        item_image="https://example.com/biryani.jpg"
+        showImage={false}
+      />
+    );
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText('CH')).toBeInTheDocument();
+  });
+});

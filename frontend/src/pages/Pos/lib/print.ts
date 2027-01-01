@@ -1,6 +1,7 @@
 import { printWithQz } from '@ury/core';
 import { t } from '../i18n';
 import {
+  getBillPrintCopies,
   getInvoicePrintHtml,
   networkPrint,
   selectNetworkPrinter,
@@ -27,8 +28,8 @@ export async function printOrder({ orderId, posProfile, printFormat }: PrintOrde
     if (!qz_host) {
       throw new Error('QZ host is not set');
     }
-    const html = await getInvoicePrintHtml(orderId, format as string);
-    await printWithQz(qz_host, html);
+    const [html, copies] = await Promise.all([getInvoicePrintHtml(orderId, format as string), getBillPrintCopies(orderId)]);
+    await printWithQz(qz_host, html, { copies });
     await updatePrintStatus(orderId);
     return 'qz';
   } else if (print_type === 'network') {

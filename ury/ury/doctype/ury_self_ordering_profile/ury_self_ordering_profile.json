@@ -10,8 +10,8 @@
  "field_order": [
   "profile_info_tab",
   "profile_name",
-  "restaurant",
   "branch",
+  "restaurant",
   "column_break_profile_info",
   "pos_profile",
   "default_customer",
@@ -57,10 +57,10 @@
    "fieldtype": "Link",
    "label": "Restaurant",
    "options": "URY Restaurant",
-   "reqd": 1
+   "hidden": 1,
+   "description": "DEPRECATED: Will be removed in future. Use Branch instead."
   },
   {
-   "fetch_from": "restaurant.branch",
    "fieldname": "branch",
    "fieldtype": "Link",
    "label": "Branch",

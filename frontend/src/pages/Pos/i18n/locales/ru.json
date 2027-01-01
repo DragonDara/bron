@@ -70,7 +70,8 @@
     "add_comment": "Добавить комментарий",
     "edit_comment": "Изменить комментарий",
     "insufficient_capacity": "Недостаточно остатка, чтобы добавить ещё эту позицию",
-    "pax": "Гости"
+    "pax": "Гости",
+    "reprint_kot": "Повторная печать KOT"
   },
   "order": {
     "performed_by": "Исполнитель",
@@ -314,7 +315,8 @@
     "order_updated": "Заказ успешно обновлён",
     "printed": "Успешно напечатано",
     "payment_successful": "Оплата прошла успешно",
-    "order_moved_to_draft": "После печати заказ перемещён в черновики."
+    "order_moved_to_draft": "После печати заказ перемещён в черновики.",
+    "kot_reprinted": "KOT распечатан повторно."
   },
   "orders": {
     "no_orders_found": "Заказы не найдены",
@@ -403,7 +405,9 @@
     "no_destination_tables": "В этом филиале нет свободных столов",
     "transfer_not_for_merged": "Нельзя переносить объединённые столы. Сначала разъедините их.",
     "order_already_billed": "Для этого заказа уже выставлен счёт",
-    "no_captains_found": "Ответственные не найдены"
+    "no_captains_found": "Ответственные не найдены",
+    "attention_badge_label": "Требует внимания",
+    "attention_badge_tooltip": "Занят {{minutes}} мин. или дольше — требует внимания"
   },
   "bill_split": {
     "split_bill": "Разделить счёт",

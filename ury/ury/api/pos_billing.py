@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import cint, flt, get_datetime, get_time, now_datetime
 
 from ury.ury.doctype.staff_discount_policy.staff_discount_policy import get_applicable_policy
+from ury.ury.utils.branch_settings import get_branch_settings
 
 
 def _as_time(value):
@@ -268,16 +269,20 @@ def prepare_invoice_billing(invoice, lock=False, *, require_waiter=True):
     if profile.company != invoice.company or profile.get("branch") != invoice.get("branch"):
         frappe.throw(_("POS Profile does not match the invoice company and branch."))
     manual_percentage = flt(invoice.get("additional_discount_percentage"))
-    if manual_percentage or flt(invoice.get("discount_amount")):
-        if not manual_percentage:
-            frappe.throw(_("Manual amount discounts must use the authorised POS discount flow."), frappe.PermissionError)
+    manual_amount = 0 if manual_percentage else flt(invoice.get("discount_amount"))
+    if manual_percentage or manual_amount:
         from ury.ury.doctype.ury_order.ury_order import _validate_additional_discount
 
-        _validate_additional_discount(manual_percentage, invoice.pos_profile)
+        if manual_percentage:
+            _validate_additional_discount(manual_percentage, invoice.pos_profile)
+        else:
+            _validate_additional_discount(manual_amount, invoice.pos_profile, "amount")
         invoice.apply_discount_on = "Net Total"
     _remove_service_charge(invoice)
     policy = _apply_staff_policy(invoice, lock=lock)
     invoice.calculate_taxes_and_totals()
+    if manual_amount and flt(invoice.net_total) < 0:
+        frappe.throw(_("Discount amount {0} cannot be more than the bill total.").format(manual_amount))
     if policy.get("name"):
         actual_discount = 0
         for item in invoice.get("items") or []:
@@ -354,7 +359,9 @@ def set_invoice_apply_service_charge(invoice, apply, return_quote=0):
 
 
 @frappe.whitelist()
-def get_invoice_billing_quote(invoice, manual_discount_percentage=None, apply_service_charge=None):
+def get_invoice_billing_quote(
+    invoice, manual_discount_percentage=None, apply_service_charge=None, manual_discount_amount=None
+):
     """Preview the exact server-calculated amount for one accessible draft."""
     if not invoice:
         frappe.throw(_("Invoice is required."))
@@ -368,12 +375,13 @@ def get_invoice_billing_quote(invoice, manual_discount_percentage=None, apply_se
         frappe.throw(_("Only an accessible draft invoice can be quoted."), frappe.PermissionError)
     from ury.ury.doctype.ury_order.ury_order import _validate_additional_discount
 
-    manual = _validate_additional_discount(manual_discount_percentage, doc.pos_profile)
-    doc.additional_discount_percentage = manual
-    if manual:
-        doc.apply_discount_on = "Net Total"
-    else:
-        doc.discount_amount = 0
+    # prepare_invoice_billing sets the discount base; a percentage wins over an amount.
+    doc.additional_discount_percentage = _validate_additional_discount(manual_discount_percentage, doc.pos_profile)
+    doc.discount_amount = (
+        0
+        if doc.additional_discount_percentage
+        else _validate_additional_discount(manual_discount_amount, doc.pos_profile, "amount")
+    )
     _set_apply_service_charge(doc, apply_service_charge)
     result = prepare_invoice_billing(doc)
     quote = {
@@ -550,10 +558,6 @@ def get_cart_service_charge_quote(
 
         invoice.custom_waiter_employee = _employee_for_user(invoice.waiter)
 
-    restaurant = frappe.db.get_value("URY Restaurant", {"branch": branch}, "name")
-    if not restaurant:
-        frappe.throw(_("No restaurant is configured for this branch."))
-    invoice.restaurant = restaurant
     menu = _resolve_menu_for_sync(branch, table=table, room=room, order_type=order_type)
     from ury.ury.api.ury_customer_pricing import get_customer_price_menu
     from ury.ury.doctype.ury_order.ury_order import get_menu_name, get_restaurant_and_menu_name
@@ -569,7 +573,7 @@ def get_cart_service_charge_quote(
 
     invoice.selling_price_list = price_list
     if frappe.db.get_value("Branch", branch, "custom_no_taxes") != 1:
-        invoice.taxes_and_charges = frappe.db.get_value("URY Restaurant", restaurant, "default_tax_template")
+        invoice.taxes_and_charges = get_branch_settings(branch).get("custom_default_tax_template")
     _validate_sync_items_against_menu(
         normalized, [], branch, table=table, room=room, order_type=order_type, menu=menu
     )
