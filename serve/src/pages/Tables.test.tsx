@@ -489,7 +489,10 @@ describe('TablesPage room selection + ownership', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Hall C' })).toBeInTheDocument()
     })
-    expect(screen.getByRole('button', { name: 'Hall A' })).toHaveAttribute('data-selected', 'true')
+    // The first room is selected in an effect, after the buttons are rendered.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Hall A' })).toHaveAttribute('data-selected', 'true')
+    })
 
     await user.click(screen.getByRole('button', { name: 'Hall C' }))
     expect(screen.getByRole('button', { name: 'Hall C' })).toHaveAttribute('data-selected', 'true')
