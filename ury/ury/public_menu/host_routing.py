@@ -8,24 +8,21 @@ router must clear that header so clients cannot spoof it. Traefik's own
 
 import re
 
-from ury.ury.public_menu.slug import (
-	PUBLIC_MENU_ROOT_DOMAIN,
-	normalize_slug,
-	validate_public_slug,
-)
+from ury.ury.public_menu.slug import PUBLIC_MENU_ROOT_DOMAIN
 
 FORWARDED_HOST_HEADER = "X-Public-Menu-Host"
 _TENANT_HOST_RE = re.compile(rf"^([a-z0-9-]+)\.{re.escape(PUBLIC_MENU_ROOT_DOMAIN)}$")
 
 
 def slug_from_host(host):
-	"""Slug of a `{slug}.qrmenu.bron.cafe` host, or None for any other host."""
+	"""Slug of a `{slug}.qrmenu.bron.cafe` host, or None for any other host.
+
+	Reserved and malformed slugs are returned too: the menu page answers them
+	with its usual 404. None would open the site's own home page, the login.
+	"""
 	host = (host or "").split(",")[0].strip().lower().split(":")[0].rstrip(".")
 	match = _TENANT_HOST_RE.match(host)
-	if not match:
-		return None
-	slug = normalize_slug(match.group(1))
-	return None if validate_public_slug(slug) else slug
+	return match.group(1) if match else None
 
 
 def get_request_tenant_slug():
