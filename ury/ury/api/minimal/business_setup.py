@@ -274,6 +274,8 @@ def _run_configure_data(data, results, user):
             comp_doc = frappe.get_doc({
                 "doctype": "Company",
                 "company_name": default_company,
+                # Mandatory since ERPNext 16. Same fallback as get_setup_defaults().
+                "country": frappe.db.get_single_value("System Settings", "country") or "India",
                 "default_currency": get_default_currency()
             })
             comp_doc.insert(ignore_permissions=True)
