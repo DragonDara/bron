@@ -564,6 +564,8 @@ def _bill_copies_get_value(order_type):
 			return {"order_type": order_type, "pos_profile": "Main"}
 		if doctype == "POS Profile":
 			return BILL_PROFILE_ON
+		if doctype == "Print Format":
+			return "POS Invoice"
 		return None
 
 	return _get_value

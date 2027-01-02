@@ -142,6 +142,8 @@ class TestComparableWeekdayHistory(FrappeTestCase):
 		with patch("ury.ury.api.ury_dashboard.frappe.db.sql", return_value=rows), patch(
 			"ury.ury.api.ury_sales_plan.get_off_menu_items", return_value=set()
 		), patch(
+			"ury.ury.api.ury_sales_plan_rate.get_branch_price_lists", return_value=[]
+		), patch(
 			"ury.ury.api.ury_dashboard.frappe.db.get_all",
 			return_value=[
 				{"item_code": "ITEM-1", "item_name": "Item One", "stock_uom": "Nos"},

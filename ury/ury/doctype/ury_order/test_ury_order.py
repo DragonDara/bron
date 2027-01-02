@@ -77,6 +77,10 @@ class TestURYOrder(FrappeTestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Its own tests cover the event; here the table lookup is a mock.
+        occupancy = patch("ury.ury.doctype.ury_order.ury_order.publish_table_occupancy_updates")
+        occupancy.start()
+        self.addCleanup(occupancy.stop)
         # These tests stub frappe.db.get_value with blanket return values that
         # the customer price-list lookup cannot interpret; price as walk-in.
         pricing_patcher = patch(
@@ -321,6 +325,8 @@ class TestURYOrder(FrappeTestCase):
     @patch("ury.ury.doctype.ury_order.ury_order.frappe.session")
     def test_sync_order_fake_cashier_waiter_new_invoice(self, mock_session, mock_get_roles, mock_get_doc, mock_get_cached_doc, mock_get_value, mock_has_permission, mock_get_order_invoice, mock_cache):
         mock_get_value.return_value = ("Branch 1", "Room 1")
+        # No identical order was sent a moment ago.
+        mock_cache.get_value.return_value = None
         # Setup new invoice
         mock_invoice = MagicMock()
         mock_invoice.name = None # New invoice

@@ -210,7 +210,9 @@ describe("TableSelectionDialog", () => {
     expect(await screen.findByText("Room-1")).toBeInTheDocument();
     expect(screen.queryByText("Disabled Room")).not.toBeInTheDocument();
     expect(getRoomsMock).toHaveBeenCalled();
-    expect(JSON.parse(sessionStorage.getItem("ury_rooms_Main Branch")!)).toEqual([mockRooms[0]]);
+    await waitFor(() => {
+      expect(JSON.parse(sessionStorage.getItem("ury_rooms_Main Branch")!)).toEqual([mockRooms[0]]);
+    });
   });
 
   it("calls onClose when close button is clicked", async () => {

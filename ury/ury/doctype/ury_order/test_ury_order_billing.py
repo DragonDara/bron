@@ -1053,7 +1053,7 @@ class TestMakeInvoice(FrappeTestCase):
             stack.enter_context(patch(f"{MODULE}._free_tables_if_no_open_invoices"))
             self._run(
                 invoice,
-                [{"mode_of_payment": "Cash", "amount": 200}],
+                [{"mode_of_payment": "Cash", "amount": 250}],
                 stack,
                 discount=20,
                 discount_type="percentage",
@@ -1070,7 +1070,7 @@ class TestMakeInvoice(FrappeTestCase):
             stack.enter_context(patch(f"{MODULE}._free_tables_if_no_open_invoices"))
             self._run(
                 invoice,
-                [{"mode_of_payment": "Cash", "amount": 200}],
+                [{"mode_of_payment": "Cash", "amount": 250}],
                 stack,
                 discount=20,
             )

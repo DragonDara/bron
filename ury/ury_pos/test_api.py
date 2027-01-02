@@ -98,7 +98,7 @@ class TestResolveMenuNameForCustomer(unittest.TestCase):
     """A customer priced from a URY Menu gets that menu ahead of the
     room / order-type / active menu, except on the Aggregators flow."""
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu", return_value=("Company Menu", "Company Price List"))
     def test_customer_menu_wins(self, mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name
@@ -109,14 +109,14 @@ class TestResolveMenuNameForCustomer(unittest.TestCase):
         )
         mock_customer_menu.assert_called_once_with("Acme LLP", "Branch A")
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu", return_value=(None, None))
     def test_falls_back_without_customer_menu(self, _mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name
 
         self.assertEqual(_resolve_menu_name("Branch A", customer="Walk-in"), "Active Menu")
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu")
     def test_aggregators_ignore_customer_menu(self, mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name

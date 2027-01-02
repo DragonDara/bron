@@ -50,12 +50,12 @@ class TestSettleMissingIntent(FrappeTestCase):
 		def fake_get_all(doctype, filters=None, fields=None, **kwargs):
 			if doctype == "URY KOT":
 				if filters["type"] == "Partially cancelled":
-					return ["CNCL-KOT-1"] if removed else []
+					return [frappe._dict(name="CNCL-KOT-1", production="Bar")] if removed else []
 				op, excluded = filters["type"]
 				self.assertEqual(op, "not in")
 				return [frappe._dict(k) for k in kots if k["type"] not in excluded]
 			if doctype == flags.KOT_ITEM_DOCTYPE:
-				return [frappe._dict(item=i, quantity=q) for i, q in removed]
+				return [frappe._dict(parent="CNCL-KOT-1", item=i, quantity=q) for i, q in removed]
 			return [{"name": f"EXE-{ki}", "kot_item": ki, "state": "QUEUED"} for ki in rows[filters["kot"]]]
 
 		doc = frappe._dict(name="INV-1")
@@ -64,6 +64,8 @@ class TestSettleMissingIntent(FrappeTestCase):
 		), patch(
 			"ury.ury.api.ury_production_settings.get_manufacture_trigger_time",
 			return_value="On KOT Create",
+		), patch(
+			"ury.ury.api.ury_kot_routing.is_production_owner", return_value=True
 		), patch.object(flags, "_verify_item_execution_intent") as verify:
 			flags._verify_fulfilment_posted_for_invoice(doc)
 		return [c.args[0]["kot_item"] for c in verify.call_args_list]

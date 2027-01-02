@@ -16,6 +16,7 @@ class TestSearchBranchItems(FrappeTestCase):
 				"ury.ury.api.ury_production_settings.require_active_menu_for_planning",
 				return_value=False,
 			),
+			patch("ury.ury.api.ury_sales_plan_rate.get_branch_price_lists", return_value=[]),
 		]
 		for active_patch in patches:
 			active_patch.start()

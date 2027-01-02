@@ -14,6 +14,7 @@ actually exercised, not bypassed via Administrator.
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -225,8 +226,11 @@ class TestP0P1EndToEndFlow(FrappeTestCase):
             "balance_details",
             [{"mode_of_payment": row.mode_of_payment} for row in self.pos_profile.payments],
         )
-        entry.insert(ignore_permissions=True)
-        entry.submit()
+        # Opening waits for a finished checklist. This flow fills the checklist
+        # in afterwards, so the gate is lifted for the fixture only.
+        with patch("ury.ury.hooks.pos_opening._goal_submitted", return_value=True):
+            entry.insert(ignore_permissions=True)
+            entry.submit()
 
         frappe.set_user("Administrator")
         return entry

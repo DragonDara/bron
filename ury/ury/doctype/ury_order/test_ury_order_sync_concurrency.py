@@ -52,6 +52,10 @@ class _FakeCache:
     def set_value(self, key, value, expires_in_sec=None):
         self.store[key] = value
 
+    def hget(self, *args, **kwargs):
+        """Translations: none, so messages stay in English."""
+        return {}
+
 
 class _ThreadLocks:
     """Stand-in for the file lock: one threading.Lock per lock name."""

@@ -445,7 +445,9 @@ class TestRunConfigureDataBranchMock(unittest.TestCase):
                 return "TC"
             return None
 
-        with patch.object(bs, "frappe") as mf, patch.object(bs, "create_setup_user"):
+        with patch.object(bs, "frappe") as mf, patch.object(bs, "create_setup_user"), patch.object(
+            bs, "sync_public_profile"
+        ):
             mf.get_doc.side_effect = get_doc
             mf.db.exists.side_effect = exists
             mf.db.get_value.side_effect = get_value
@@ -552,7 +554,6 @@ class TestRunConfigureDataIntegration(unittest.TestCase):
             "paymentMethods": [{"name": "Cash"}],
             "users": [],
         }
-        before = frappe.db.count("URY Restaurant")
         results = {}
         # _run_configure_data commits at the end; keep everything inside the
         # test transaction so the runner's rollback removes it.
@@ -566,6 +567,10 @@ class TestRunConfigureDataIntegration(unittest.TestCase):
         self.assertEqual(b.company, company)
         self.assertEqual(b.custom_default_room, f"WP5 Room {suffix}")
         self.assertTrue(b.custom_active_menu)
-        self.assertEqual(frappe.db.count("URY Restaurant"), before)
+        # The QR menu needs a public profile that points at the same menu.
+        self.assertEqual(
+            frappe.get_all("URY Restaurant", filters={"branch": branch}, pluck="active_menu"),
+            [b.custom_active_menu],
+        )
         self.assertFalse(frappe.db.get_value("URY Table", f"WP5 T {suffix}", "restaurant"))
         self.assertTrue(frappe.db.get_value("POS Profile", branch, "taxes_and_charges"))

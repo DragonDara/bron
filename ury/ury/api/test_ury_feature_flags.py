@@ -183,6 +183,8 @@ class TestFulfilmentVerificationGate(FrappeTestCase):
             return_value=frappe._dict({"item": "BURGER", "quantity": invoiced_qty}),
         ), patch(
             "ury.ury.api.ury_feature_flags._is_made_to_order", return_value=True
+        ), patch(
+            "ury.ury.api.ury_feature_flags._heal_missing_intent", return_value="no reservation for line"
         ):
             _verify_fulfilment_posted_for_invoice(doc)
 
