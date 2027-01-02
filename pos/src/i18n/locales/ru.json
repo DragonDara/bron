@@ -189,7 +189,8 @@
     "add_comment": "Добавить комментарий",
     "edit_comment": "Изменить комментарий",
     "pax": "Гости",
-    "insufficient_capacity": "Недостаточно остатка, чтобы добавить ещё эту позицию"
+    "insufficient_capacity": "Недостаточно остатка, чтобы добавить ещё эту позицию",
+    "reprint_kot": "Повторная печать KOT"
   },
   "order": {
     "performed_by": "Исполнитель",
@@ -236,7 +237,10 @@
     "change_due": "Сдача: {{amount}}",
     "success": "Оплата прошла успешно: получено {{amount}}",
     "print_invoice": "Напечатать счёт",
-    "payment_not_processed": "Оплата не проведена."
+    "payment_not_processed": "Оплата не проведена.",
+    "discount_type_percentage": "%",
+    "discount_type_amount": "Сумма",
+    "discount_amount_placeholder": "Введите сумму"
   },
   "pos": {
     "not_opened_title": "POS не открыт",
@@ -395,7 +399,8 @@
       "generic": "Не удалось открыть смену POS. {{message}}",
       "load_failed": "Не удалось проверить состояние смены POS. Попробуйте ещё раз."
     },
-    "payment_failed": "Не удалось провести оплату. Попробуйте ещё раз."
+    "payment_failed": "Не удалось провести оплату. Попробуйте ещё раз.",
+    "discount_amount_exceeds_total": "Скидка не может быть больше суммы счёта"
   },
   "success": {
     "order_cancelled": "Заказ успешно отменён",
@@ -403,7 +408,8 @@
     "order_updated": "Заказ успешно обновлён",
     "printed": "Успешно напечатано",
     "payment_successful": "Оплата прошла успешно",
-    "order_moved_to_draft": "После печати заказ перемещён в черновики."
+    "order_moved_to_draft": "После печати заказ перемещён в черновики.",
+    "kot_reprinted": "KOT распечатан повторно."
   },
   "orders": {
     "no_orders_found": "Заказы не найдены",
@@ -513,7 +519,9 @@
     "no_rooms_for_branch": "Для этого филиала залы не найдены",
     "zoom_in": "Увеличить",
     "zoom_out": "Уменьшить",
-    "reset_zoom": "Сбросить масштаб и положение"
+    "reset_zoom": "Сбросить масштаб и положение",
+    "attention_badge_label": "Требует внимания",
+    "attention_badge_tooltip": "Занят {{minutes}} мин. или дольше — требует внимания"
   },
   "bill_split": {
     "split_bill": "Разделить счёт",

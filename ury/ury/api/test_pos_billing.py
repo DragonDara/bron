@@ -33,7 +33,9 @@ class Invoice(frappe._dict):
         # The fake tests only URY's ordering of adjustments. ERPNext owns the
         # tax arithmetic itself; its native calculator is exercised on site.
         before_manual = sum(item.rate * item.qty for item in self["items"])
-        self.discount_amount = round(before_manual * (self.additional_discount_percentage or 0) / 100, 2)
+        if self.additional_discount_percentage:
+            self.discount_amount = round(before_manual * self.additional_discount_percentage / 100, 2)
+        self.discount_amount = self.discount_amount or 0
         self.net_total = before_manual - self.discount_amount
         self.total_taxes_and_charges = sum(row.tax_amount for row in self.taxes)
         self.grand_total = self.net_total + self.total_taxes_and_charges
@@ -220,12 +222,34 @@ class TestServiceCharge(FrappeTestCase):
         missing = invoice()
         self.assertEqual(self._charge_ok(missing, profile)["service_charge"], 10)
 
-    def test_direct_manual_amount_without_authorised_percentage_is_rejected(self):
+    def _discount_amount(self, amount, roles=("URY Cashier",), enabled=1):
         doc = invoice()
-        doc.discount_amount = 50
-        with patch(f"{MODULE}.frappe.get_cached_doc", return_value=self.profile(0)):
-            with self.assertRaises(frappe.PermissionError):
-                prepare_invoice_billing(doc)
+        doc.discount_amount = amount
+        with (
+            patch(f"{MODULE}.frappe.get_cached_doc", return_value=self.profile(0)),
+            patch(
+                "ury.ury.doctype.ury_order.ury_order.frappe.get_doc",
+                return_value=frappe._dict(custom_enable_discount=enabled),
+            ),
+            patch("ury.ury.doctype.ury_order.ury_order.frappe.get_roles", return_value=list(roles)),
+        ):
+            prepare_invoice_billing(doc)
+        return doc
+
+    def test_manual_amount_discount_reduces_the_net_total(self):
+        doc = self._discount_amount(30)
+        self.assertEqual(doc.net_total, 70)
+        self.assertEqual(doc.apply_discount_on, "Net Total")
+
+    def test_manual_amount_discount_needs_the_role_and_the_profile_setting(self):
+        with self.assertRaises(frappe.PermissionError):
+            self._discount_amount(30, roles=["URY Captain"])
+        with self.assertRaises(frappe.PermissionError):
+            self._discount_amount(30, enabled=0)
+
+    def test_manual_amount_discount_above_the_bill_total_is_rejected(self):
+        with self.assertRaises(frappe.ValidationError):
+            self._discount_amount(130)
 
 
 class TestStaffPolicy(FrappeTestCase):

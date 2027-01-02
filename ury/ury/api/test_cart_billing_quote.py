@@ -50,8 +50,6 @@ class TestCartBillingQuote(FrappeTestCase):
     def lookup(self, doctype, name, field=None, **kwargs):
         if doctype == "Branch":
             return 1 if field == "custom_no_taxes" else "Test Co"
-        if doctype == "URY Restaurant":
-            return "RESTAURANT"
         if doctype == "Price List":
             return "PRICES"
         if doctype == "Account":

@@ -4,7 +4,6 @@ import {
   LogOut,
   Activity,
   Gauge,
-  Sparkles,
   PackageSearch,
   ArrowRight,
 } from 'lucide-react';
@@ -12,7 +11,8 @@ import { Badge, Card, CardContent, KpiStrip, AttentionFeed, cn } from '@ury/ui';
 import type { AttentionItemProps } from '@ury/ui';
 import { useState, useEffect } from 'react';
 import { usePOSStore } from '../store/pos-store';
-import { formatCurrency } from '@ury/core';
+import { formatCurrency, shouldMaskAmounts } from '@ury/core';
+import { useRootStore } from '../store/root-store';
 import { getOpenPosOpeningEntries, type OpenPosOpeningEntry } from '../lib/pos-closing-api';
 import InsightFeed from '../components/dashboard/InsightFeed';
 import AskBar from '../components/chat/AskBar';
@@ -154,6 +154,9 @@ function PanelState({ kind, children }: { kind: 'loading' | 'error' | 'empty'; c
 
 export default function Dashboard() {
   const { posProfile } = usePOSStore();
+  const { user } = useRootStore();
+  // Roles on the POS Profile's `role_masked_for_amounts` do not see sales figures.
+  const maskSales = shouldMaskAmounts(user, posProfile);
   const [stats, setStats] = useState<any[]>([]);
   const [serviceLine, setServiceLine] = useState<any[]>([]);
   const [shiftMetrics, setShiftMetrics] = useState<any>(null);
@@ -197,7 +200,7 @@ export default function Dashboard() {
         setStats([
           {
             label: t('dashboard.stat_todays_sales'),
-            value: formatCurrency(statsData.todays_sales)
+            value: maskSales || statsData.sales_masked ? '—' : formatCurrency(statsData.todays_sales)
           },
           {
             label: t('dashboard.stat_orders_today'),
@@ -341,7 +344,7 @@ export default function Dashboard() {
     };
 
     fetchDashboardData();
-  }, [posProfile?.branch]);
+  }, [posProfile?.branch, maskSales]);
 
   // Fetch open sessions
   useEffect(() => {
@@ -373,6 +376,8 @@ export default function Dashboard() {
     count: serviceLine.filter((t: any) => t.stage === stage.key).length,
   }));
   const overCount = stageCounts.find((s) => s.key === 'over')?.count ?? 0;
+
+  const salesHidden = maskSales || Boolean(shiftMetrics?.sales_masked) || Boolean(baseline?.sales_masked);
 
   return (
     <div className="h-full overflow-y-auto bg-gray-50">
@@ -549,9 +554,9 @@ export default function Dashboard() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <MetricTile
                     label={t('dashboard.metric_sales')}
-                    value={formatCurrency(shiftMetrics.sales)}
+                    value={salesHidden ? '—' : formatCurrency(shiftMetrics.sales)}
                     delta={
-                      baseline.sample_days > 0 && baseline.median_sales
+                      !salesHidden && baseline.sample_days > 0 && baseline.median_sales
                         ? {
                             up: shiftMetrics.sales >= baseline.median_sales,
                             text: `${shiftMetrics.sales >= baseline.median_sales ? '+' : ''}${(((shiftMetrics.sales - baseline.median_sales) / baseline.median_sales) * 100).toFixed(0)}%`,
@@ -692,18 +697,6 @@ export default function Dashboard() {
                   </a>
                 </div>
               )}
-            </Panel>
-
-            <Panel
-              icon={Sparkles}
-              title={t('dashboard.shift_brief_title')}
-              meta={
-                <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary ring-1 ring-primary-200">
-                  HUF
-                </span>
-              }
-            >
-              <p className="text-sm text-gray-500">{t('dashboard.shift_brief_placeholder')}</p>
             </Panel>
 
             <Panel icon={Bell} title={t('dashboard.notifications_title')}>

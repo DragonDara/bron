@@ -81,7 +81,7 @@ describe('usePOSStore customer-priced menu', () => {
     sessionStorage.clear();
     clearMenuCache();
     usePOSStore.setState({
-      posProfile: { name: 'POS-1', restaurant: 'R-1' } as never,
+      posProfile: { name: 'POS-1', branch: 'B-1' } as never,
       selectedRoom: 'Hall',
       selectedOrderType: 'Dine In' as never,
       selectedCustomer: null,
@@ -158,7 +158,7 @@ describe('usePOSStore menu kept for the shift', () => {
     vi.clearAllMocks();
     clearMenuCache();
     usePOSStore.setState({
-      posProfile: { name: 'POS-1', restaurant: 'R-1' } as never,
+      posProfile: { name: 'POS-1', branch: 'B-1' } as never,
       selectedRoom: null,
       selectedOrderType: 'Take Away' as never,
       selectedCustomer: null,
@@ -254,7 +254,7 @@ describe('usePOSStore.openOrderForEdit', () => {
     sessionStorage.clear();
     vi.mocked(getRestaurantMenu).mockResolvedValue([]);
     usePOSStore.setState({
-      posProfile: { name: 'POS-1', restaurant: 'R-1' } as never,
+      posProfile: { name: 'POS-1', branch: 'B-1' } as never,
       selectedCustomer: null,
       menuCustomer: null,
       activeOrders: [],

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Badge } from '@ury/ui';
 import { useAuth } from '../../store/useAuth';
+import { hasChefUiRole } from '../production/chefRoles';
 import { reportsRegistry, groupReports } from '../../pages/Reports/reportsRegistry';
 import { DayStatusCard } from './DayStatusCard';
 import {
@@ -30,6 +31,7 @@ import {
   Network,
   Package,
   ClipboardList,
+  ChefHat,
   ClipboardCheck,
   Lock,
   Trash2,
@@ -104,7 +106,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Plan',
     items: [
       { label: __('Sales Plan'), path: '/sales-plan', icon: Target },
-      { label: __('Requirements'), path: '/requirements', icon: ClipboardList }
+      { label: __('Requirements'), path: '/requirements', icon: ClipboardList },
+      { label: __('Production Board'), path: '/production-board', icon: ChefHat }
     ]
   },
   {
@@ -191,6 +194,7 @@ const getNavLinkClass =
 const reportGroups = groupReports(reportsRegistry);
 const reportGroupEntries = Object.entries(reportGroups);
 const REPORTS_PATH_PREFIX = '/reports';
+const PRODUCTION_BOARD_PATH = '/production-board';
 
 /** Every collapse/expand key this rail tracks, persisted together as one JSON blob. */
 type GroupKey = 'Plan' | 'Operate' | 'Observe' | 'Control' | 'Reports' | 'Setup';
@@ -251,18 +255,30 @@ const GroupHeaderButton: React.FC<{
 const MainPanel: React.FC<{
   isManager: boolean;
   isPublicMenuOnly: boolean;
+  isChefOnly: boolean;
   isCollapsed: boolean;
 }> = ({
   isManager,
   isPublicMenuOnly,
+  isChefOnly,
   isCollapsed
 }) => {
   const location = useLocation();
   const linkClass = getNavLinkClass(isCollapsed);
-  const visibleNavGroups = isPublicMenuOnly ? [] : NAV_GROUPS;
   const visibleSetupItems = isPublicMenuOnly
     ? SETUP_ITEMS.filter((item) => item.path === '/public-menu')
     : SETUP_ITEMS;
+
+  // A chef-role user who is not a manager (e.g. URY Department Head) cannot open
+  // the RoleGuard-wrapped manager pages, so the rail shows only Production Board.
+  const visibleGroups = isPublicMenuOnly
+    ? []
+    : isChefOnly
+    ? NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.path === PRODUCTION_BOARD_PATH)
+      })).filter((group) => group.items.length > 0)
+    : NAV_GROUPS;
 
   const isSetupPath = SETUP_ITEMS.some((item) => location.pathname.startsWith(item.path));
   const isReportsPath = location.pathname.startsWith(REPORTS_PATH_PREFIX);
@@ -299,9 +315,9 @@ const MainPanel: React.FC<{
 
   return (
     <div className="flex-1 flex flex-col overflow-y-auto">
-      {!isPublicMenuOnly && <DayStatusCard isCollapsed={isCollapsed} />}
+      {!isPublicMenuOnly && !isChefOnly && <DayStatusCard isCollapsed={isCollapsed} />}
       <div className={`pb-2 flex-1 space-y-0.5 ${isCollapsed ? 'px-2' : 'px-4'}`}>
-        {visibleNavGroups.map((group) => {
+        {visibleGroups.map((group) => {
           const key = group.label as GroupKey;
           const isActive = group.items.some((item) => location.pathname.startsWith(item.path));
           const isOpen = isGroupOpen(key);
@@ -397,6 +413,7 @@ const MainPanel: React.FC<{
         )}
       </div>
 
+      {!isChefOnly && (
       <div className={`shrink-0 pt-2 pb-4 border-t border-hair mt-auto ${isCollapsed ? 'px-2' : 'px-4'}`}>
         {!isCollapsed ? (
           <GroupHeaderButton
@@ -439,6 +456,7 @@ const MainPanel: React.FC<{
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };
@@ -447,6 +465,7 @@ export const Sidebar: React.FC = () => {
   const { isManager, roles } = useAuth();
   const isPublicMenuOnly =
     !isManager && roles.includes('URY Public Menu Manager');
+  const isChefOnly = !isManager && !isPublicMenuOnly && hasChefUiRole(roles);
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
@@ -486,6 +505,7 @@ export const Sidebar: React.FC = () => {
       <MainPanel
         isManager={isManager}
         isPublicMenuOnly={isPublicMenuOnly}
+        isChefOnly={isChefOnly}
         isCollapsed={isCollapsed}
       />
     </aside>

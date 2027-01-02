@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ClipboardList, Loader2, UtensilsCrossed } from 'lucide-react';
 import { Badge, Button, Spinner, cn, showToast } from '@ury/ui';
-import { formatCurrency, parseFrappeError } from '@ury/core';
+import { createSendGuard, formatCurrency, isServerAnswer, parseFrappeError } from '@ury/core';
 import { t } from '../../i18n';
 import { usePOSStore } from '../../store/pos-store';
 import { useRootStore, RootState } from '../../store/root-store';
@@ -118,6 +118,8 @@ export default function CaptainOrder() {
     key: string; quote?: BillingQuote; error?: boolean;
   } | null>(null);
   const [quoteRetry, setQuoteRetry] = useState(0);
+  // Taken synchronously at the top of the send handler; `isSubmitting` lags a fast second tap.
+  const [sendGuard] = useState(createSendGuard);
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
 
@@ -294,6 +296,7 @@ export default function CaptainOrder() {
 
   const handleSend = async () => {
     if (!table) return;
+    if (!sendGuard.tryAcquire()) return;
     try {
       if (!posProfile) {
         showToast.error('POS profile not found.');
@@ -359,7 +362,9 @@ export default function CaptainOrder() {
           : {}),
       };
 
-      const result = await syncOrder(orderData);
+      const result = await syncOrder({ ...orderData, request_id: sendGuard.requestIdFor(orderData) });
+      // The server answered (accepted or rejected): the next send is a new request.
+      sendGuard.settle();
 
       if (result?.message && typeof result.message === 'object' && 'status' in result.message && result.message.status === 'Failure') {
         showToast.error(
@@ -374,6 +379,7 @@ export default function CaptainOrder() {
       showToast.success(isUpdatingOrder ? 'Order updated.' : 'Order sent to kitchen.');
       navigate('/pos/order');
     } catch (error) {
+      if (isServerAnswer(error)) sendGuard.settle();
       console.error('Failed to sync order:', error);
       const serverMessages =
         error && typeof error === 'object' && '_server_messages' in error
@@ -393,6 +399,7 @@ export default function CaptainOrder() {
         showToast.error('Failed to send the order.');
       }
     } finally {
+      sendGuard.release();
       setIsSubmitting(false);
     }
   };

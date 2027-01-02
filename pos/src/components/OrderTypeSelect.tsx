@@ -15,7 +15,15 @@ interface OrderTypeSelectProps {
 }
 
 const OrderTypeSelect = ({ disabled }: OrderTypeSelectProps) => {
-  const { selectedOrderType, setSelectedOrderType, selectedTable, tableOrder, posProfile, isUpdatingOrder } = usePOSStore();
+  const {
+    selectedOrderType,
+    setSelectedOrderType,
+    changeOrderTypeOnUpdate,
+    selectedTable,
+    tableOrder,
+    posProfile,
+    isUpdatingOrder,
+  } = usePOSStore();
   const { user } = useRootStore();
   const [showTableDialog, setShowTableDialog] = useState(false);
 
@@ -38,14 +46,36 @@ const OrderTypeSelect = ({ disabled }: OrderTypeSelectProps) => {
       return;
     }
     
+    if (isUpdatingOrder) {
+      changeOrderTypeOnUpdate(type);
+      if (type === DINE_IN) {
+        setShowTableDialog(true);
+      }
+      return;
+    }
+
     setSelectedOrderType(type);
     if (type === DINE_IN) {
       setShowTableDialog(true);
     }
   };
 
+  // Editing an existing invoice locks the type unless the profile enables
+  // "Enable Order Type Edit". The server re-prices the order for the new type
+  // and releases / assigns the table when moving off / onto Dine In.
+  const canEditExistingOrderType = !!posProfile?.edit_order_type;
+
   const handleTableDialogClose = () => {
     setShowTableDialog(false);
+    // Use a timeout to allow state to update before checking
+    setTimeout(() => {
+      const { selectedOrderType, selectedTable, isUpdatingOrder, originalOrderType, changeOrderTypeOnUpdate } =
+        usePOSStore.getState();
+      if (isUpdatingOrder && originalOrderType && selectedOrderType === DINE_IN && !selectedTable) {
+        // No table picked: keep the invoice's original type, stay in edit mode.
+        changeOrderTypeOnUpdate(originalOrderType);
+      }
+    }, 100);
   };
 
   const tableDisplayLabel =
@@ -61,7 +91,8 @@ const OrderTypeSelect = ({ disabled }: OrderTypeSelectProps) => {
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-2 px-2">
         {ORDER_TYPES.map(({ value, icon: Icon }) => {
           const isDineIn = value === DINE_IN;
-          const isDisabled = disabled || (isDineIn && isRestrictedFromTableOrders) || isUpdatingOrder;
+          const lockedWhileUpdating = isUpdatingOrder && !canEditExistingOrderType;
+          const isDisabled = disabled || (isDineIn && isRestrictedFromTableOrders) || lockedWhileUpdating;
           
           return (
             <Button

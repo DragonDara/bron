@@ -228,10 +228,18 @@ jobs:
               ury.ury.doctype.ury_yield_check.test_ury_yield_check
               ury.ury.hooks.test_ury_bom
               ury.ury.hooks.test_ury_item
+              ury.patches.v3_50.test_remove_user_permlevel1_access
+              ury.ury.api.test_search_branch_items
+              ury.ury.doctype.ury_order.test_ury_order_billing
+              ury.ury.doctype.ury_print_job.test_ury_print_job
+              ury.ury.printing.test_retry_permission
+              ury.ury.utils.test_branch_access
               ury.ury.report_api.test_commission
               ury.ury.report_api.test_customers
               ury.ury.report_api.test_day_close
               ury.ury.report_api.test_employees
+              ury.ury.doctype.ury_order.test_table_occupancy_release
+              ury.ury.printing.test_finalizer
               ury.ury.report_api.test_financial
               ury.ury.report_api.test_items
               ury.ury.report_api.test_operations
@@ -240,10 +248,48 @@ jobs:
               ury.ury.services.test_bom_cost_resolver
               ury.ury.services.test_production_unit_department_migration
               ury.ury.services.test_yield_check_reminders
+              ury.ury.class_overrides.test_pos_invoice_merge_log
               ury.ury.hooks.test_ury_pos_closing_entry
               ury.ury_pos.test_api
               ury.ury_pos.test_e2e_p0_p1_flow
               ury.ury_pos.test_validate_pos_close
+              ury.patches.v3_48.test_move_kot_reprint_to_printer_rows
+              ury.patches.v3_49.test_migrate_ury_restaurant_to_branch
+              ury.patches.v3_51.test_backfill_kot_order_no
+              ury.patches.v3_53.test_repair_moved_doctype_schema
+              ury.ury.api.test_table_occupancy
+              ury.ury.api.test_ury_bundle_mto_children
+              ury.ury.api.test_ury_chef_ui
+              ury.ury.api.test_ury_dashboard_sales_masking
+              ury.ury.api.test_ury_kot_generate_on_create_posting
+              ury.ury.api.test_ury_kot_plan_link
+              ury.ury.api.test_ury_menu_availability_index
+              ury.ury.api.test_ury_order_request_batching
+              ury.ury.api.test_ury_posting_lazy_work_order
+              ury.ury.api.test_ury_production_plan_quantities
+              ury.ury.api.test_ury_recipe_cache
+              ury.ury.api.test_ury_sales_plan_rate
+              ury.ury.api.test_ury_settle_missing_intent
+              ury.ury.api.test_ury_supplier_purchase_order
+              ury.ury.class_overrides.test_pos_invoice_item_user_permission
+              ury.ury.class_overrides.test_pos_opening_check
+              ury.ury.class_overrides.test_sales_invoice
+              ury.ury.doctype.ury_order.test_cancel_kot_without_kot
+              ury.ury.doctype.ury_order.test_cancel_order_unprinted
+              ury.ury.doctype.ury_order.test_order_type_change
+              ury.ury.doctype.ury_order.test_submit_order_invoice_merged
+              ury.ury.doctype.ury_order.test_ury_order_sync_concurrency
+              ury.ury.hooks.test_branch_series_and_price_list
+              ury.ury.hooks.test_ury_pos_profile_discount_account
+              ury.ury.hooks.test_ury_sales_invoice_round_off
+              ury.ury.printing.test_bill_copies
+              ury.ury.printing.test_kot_print_jobs
+              ury.ury.printing.test_service
+              ury.ury.tests.test_exclude_production_units_kot_print
+              ury.ury.tests.test_serve_takeaway_roles
+              ury.ury.utils.test_branch_settings
+              ury.ury.utils.test_department_scope
+              ury.ury.public_menu.tests.test_branch_profile
               ury.ury.public_menu.tests.test_biztro_bundle
               ury.ury.public_menu.tests.test_biztro_snapshot
               ury.ury.public_menu.tests.test_cache
@@ -266,12 +312,20 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: "3.11"
+          # Frappe 16 supports only Python 3.14.
+          python-version: "3.14"
 
+      # Frappe 16 needs Node 24, the version .nvmrc names.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # libmariadb-dev and pkg-config build mysqlclient, which Frappe 16 uses.
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y mariadb-server redis-server
+          sudo apt-get install -y mariadb-server redis-server libmariadb-dev pkg-config libcups2-dev
 
       - name: Start services
         run: |
@@ -304,7 +358,7 @@ jobs:
 
       - name: Setup Frappe
         run: |
-          bench init --frappe-branch=version-15 --no-backups frappe_env
+          bench init --frappe-branch=version-16 --no-backups frappe_env
           cd frappe_env
           # bench init normally points redis_cache/redis_queue/redis_socketio at
           # separate non-default ports (11000/13000/...) that only get started by
@@ -314,7 +368,7 @@ jobs:
           mv /tmp/common_site_config.json.tmp sites/common_site_config.json
           # ury declares required_apps = ["erpnext"] in hooks.py -- it must be
           # fetched and installed before ury itself.
-          bench get-app erpnext --branch version-15 --skip-assets
+          bench get-app erpnext --branch version-16 --skip-assets
           # erpnext's own Payment Gateway Account doctype links to the
           # "Payment Gateway" doctype, which erpnext does not ship itself --
           # it lives in the separate frappe/payments app. Without it, any
@@ -322,7 +376,7 @@ jobs:
           # with DocType Payment Gateway not found (this is a pre-existing
           # gap, reproducible identically on a long-lived local dev site,
           # not something introduced by this branch).
-          bench get-app payments --branch version-15 --skip-assets
+          bench get-app payments --branch version-16 --skip-assets
           # This checkout (the repo being tested, at $GITHUB_WORKSPACE) becomes
           # apps/ury -- get-app with a local path symlinks it in rather than
           # re-cloning from GitHub, so uncommitted/PR-branch code is what's tested.

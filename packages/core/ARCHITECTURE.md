@@ -11,7 +11,7 @@ Repository-wide engineering rules are defined in `../../docs/AI_ENGINEERING_GUID
 - **Peer dependencies**: `frappe-js-sdk`, `axios`, `qz-tray`, `jsrsasign` — the consuming app must declare them (see §4).
 - Typecheck standalone with `yarn workspace @ury/core typecheck`.
 
-The React component counterpart is `@ury/ui` (`packages/ui/`): components, theme tokens, Tailwind preset. `@ury/ui` does **not** depend on `@ury/core`.
+The React component counterpart is `@ury/ui` (`packages/ui/`): components, theme tokens, Tailwind preset. `@ury/ui` declares `@ury/core` as a workspace dependency (`"*"`, source-linked like the apps) for framework-agnostic utilities such as `naturalCompare`.
 
 ## 2. Module map
 

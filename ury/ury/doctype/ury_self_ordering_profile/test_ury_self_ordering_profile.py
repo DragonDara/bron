@@ -11,7 +11,7 @@ had no reference anywhere else in the suite. This is the entry point for
 the entire self-ordering feature's token security and was confirmed a
 genuine gap, not covered elsewhere.
 
-`restaurant`/`pos_profile` are mandatory Links but are irrelevant to what
+`branch`/`pos_profile` are mandatory Links but are irrelevant to what
 this file verifies (the secret-generation hook, not the ordering-profile's
 relationship graph) -- bypassed via `ignore_mandatory`, matching the same
 scope trade-off used in the payment-terminal-transaction test in this
@@ -69,3 +69,9 @@ class TestURYSelfOrderingProfile(FrappeTestCase):
 		profile.save()
 		profile.reload()
 		self.assertEqual(profile.qr_signing_secret, original_secret)
+
+	def test_cashier_cannot_read_the_profile(self):
+		# The profile holds the QR signing key and the staff PIN.
+		readers = {perm.role for perm in frappe.get_meta("URY Self Ordering Profile").permissions if perm.read}
+		self.assertFalse(readers & {"URY Cashier", "URY Captain", "All", "Guest"})
+		self.assertLessEqual({"System Manager", "URY Manager", "Self Ordering Manager"}, readers)

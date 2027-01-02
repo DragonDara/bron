@@ -69,7 +69,8 @@
     "add_comment": "Ajouter un commentaire",
     "edit_comment": "Modifier le commentaire",
     "pax": "Couverts",
-    "insufficient_capacity": "Capacité insuffisante pour ajouter cet article"
+    "insufficient_capacity": "Capacité insuffisante pour ajouter cet article",
+    "reprint_kot": "Réimprimer le KOT"
   },
   "order": {
     "select_to_view": "Sélectionnez une commande pour voir les détails",
@@ -87,6 +88,9 @@
     "apply_service_charge": "Appliquer les frais de service",
     "apply_discount": "Appliquer une remise",
     "discount_placeholder": "Entrer %",
+    "discount_type_percentage": "%",
+    "discount_type_amount": "Montant",
+    "discount_amount_placeholder": "Saisir le montant",
     "payment_methods": "Modes de paiement",
     "amount_placeholder": "Montant",
     "total_entered": "Total saisi",
@@ -177,6 +181,7 @@
     "print_failed": "Échec d'impression : {{reason}}",
     "invalid_discount": "Veuillez entrer une valeur de remise valide",
     "discount_exceeds_max": "La remise en pourcentage ne peut pas dépasser 100 %",
+    "discount_amount_exceeds_total": "La remise ne peut pas dépasser le total de la facture",
     "please_print_first": "Veuillez imprimer la facture avant d'effectuer le paiement",
     "enter_cancel_reason": "Veuillez entrer un motif d'annulation.",
     "dine_in_restricted": "La consommation sur place n'est pas disponible pour votre rôle",
@@ -202,7 +207,8 @@
     "order_updated": "Commande mise à jour avec succès",
     "printed": "Imprimé avec succès",
     "payment_successful": "Paiement réussi",
-    "order_moved_to_draft": "Commande déplacée en brouillon après impression."
+    "order_moved_to_draft": "Commande déplacée en brouillon après impression.",
+    "kot_reprinted": "KOT réimprimé."
   },
   "orders": {
     "no_orders_found": "Aucune commande trouvée",
@@ -297,7 +303,9 @@
     "reserved_for": "Réservée pour {{time}}",
     "reserved_choose_another": "La table {{table}} est réservée pour {{time}}. Veuillez choisir une autre table.",
     "assigned_to": "Assignée à {{owner}}",
-    "table_occupied": "Cette table est occupée"
+    "table_occupied": "Cette table est occupée",
+    "attention_badge_label": "À surveiller",
+    "attention_badge_tooltip": "Occupée depuis {{minutes}} minutes ou plus — à surveiller"
   },
   "reservations": {
     "page_title": "Réservations",
@@ -606,8 +614,6 @@
     "open_sessions_empty": "Toutes les sessions sont fermées",
     "open_sessions_more": "+{{count}} de plus",
     "open_sessions_view_all": "Voir tout",
-    "shift_brief_title": "Bilan du service",
-    "shift_brief_placeholder": "Le bilan IA du service s’affichera ici une fois connecté.",
     "notifications_title": "Notifications récentes",
     "notifications_error": "Impossible de charger",
     "notifications_loading": "Chargement…",

@@ -1,6 +1,6 @@
 import { apiErrorMessage } from '../lib/api-error'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ClipboardList, Loader2, MessageSquare, UtensilsCrossed } from 'lucide-react'
 import {
   Button,
@@ -13,7 +13,7 @@ import {
   cn,
   showToast,
 } from '@ury/ui'
-import { formatCurrency } from '@ury/core'
+import { createSendGuard, formatCurrency } from '@ury/core'
 import { useServeStore } from '../store/serve-store'
 import { useRootStore, type RootState } from '../store/root-store'
 import {
@@ -31,6 +31,8 @@ import {
   type ReconcileReason,
 } from '../lib/sync-outcome'
 import { printOrder } from '../lib/print'
+import { clearBillPrintFailure } from '../lib/bill-print-failures'
+import { BILL_PRINT_RESULT_EVENT, type BillPrintResultDetail } from '../lib/bill-print-events'
 import { resolvePrintFormat } from '../lib/invoice-api'
 import { getVacantTablesForBranch, type Table } from '../lib/table-api'
 import { DINE_IN, TAKEAWAY } from '../data/order-types'
@@ -63,12 +65,13 @@ export default function OrderPage() {
   const { table } = useParams<{ table: string }>()
   const navigate = useNavigate()
   const user = useRootStore((s: RootState) => s.user)
-  const isTakeaway = !table || table === 'takeaway'
+  const isDelivery = useLocation().pathname === '/delivery'
+  const isTakeaway = !table || table === 'takeaway' || isDelivery
   const {
     capabilities,
     context: captainContext,
   } = useCaptainContext()
-  const canTakeawayBilling = Boolean(capabilities?.canSettlePayment)
+  const canTakeawayOrder = Boolean(capabilities?.canTakeawayOrder)
 
   const {
     context,
@@ -108,12 +111,15 @@ export default function OrderPage() {
     setSubmitting,
     selectedOrderType,
     startTakeaway,
+    startDelivery,
     hasUnsentDraft,
   } = useServeStore()
 
   const [orderNoteOpen, setOrderNoteOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('order')
   const initializedTable = useRef<string | null>(null)
+  // Taken before the first await in handleSend; `submitting` state lags behind a fast second tap.
+  const [sendGuard] = useState(createSendGuard)
   const [noteLine, setNoteLine] = useState<OrderDeltaLine | null>(null)
   const [isActionsOpen, setIsActionsOpen] = useState(false)
   const [isReprintingKot, setIsReprintingKot] = useState(false)
@@ -138,10 +144,11 @@ export default function OrderPage() {
 
   useEffect(() => {
     if (isTakeaway) {
-      startTakeaway()
+      if (isDelivery) startDelivery()
+      else startTakeaway()
       setMode('menu')
     }
-  }, [isTakeaway, startTakeaway])
+  }, [isTakeaway, isDelivery, startTakeaway, startDelivery])
 
   useEffect(() => {
     if (!table || !isOrderReady || isContextLoading || context?.table?.name !== table) return
@@ -214,12 +221,27 @@ export default function OrderPage() {
 
   const total = activeOrders.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const isInteractionDisabled = isOrderInteractionDisabled() || submitting || needsReconcile
-  const canView = isTakeaway ? canTakeawayBilling : (permissions?.view ?? false)
-  const canModify = isTakeaway ? canTakeawayBilling : (permissions?.modify ?? false)
+  const canView = isTakeaway ? canTakeawayOrder : (permissions?.view ?? false)
+  const canModify = isTakeaway ? canTakeawayOrder : (permissions?.modify ?? false)
   const profileAllowsRemove = Boolean(captainContext?.pos_profile?.remove_items)
   const canReduce = isTakeaway ? profileAllowsRemove : (permissions?.reduce_items ?? false)
   const canRemove = isTakeaway ? profileAllowsRemove : (permissions?.remove_items ?? false)
   const invoiceId = orderId ?? context?.order?.name ?? null
+
+  // A network bill print ends after the request returns (PrintResultListener).
+  // Refresh this order quietly so its billed state and actions are current.
+  const refreshContextRef = useRef(refreshContext)
+  refreshContextRef.current = refreshContext
+  useEffect(() => {
+    if (!invoiceId) return
+    const onBillPrintResult = (event: Event) => {
+      const detail = (event as CustomEvent<BillPrintResultDetail>).detail
+      if (detail?.invoice !== invoiceId) return
+      void refreshContextRef.current()
+    }
+    window.addEventListener(BILL_PRINT_RESULT_EVENT, onBillPrintResult)
+    return () => window.removeEventListener(BILL_PRINT_RESULT_EVENT, onBillPrintResult)
+  }, [invoiceId])
   const splitServerItems = context?.order?.items ?? []
   const splitEligible =
     Boolean(invoiceId) && canSplitBill(context?.order, splitServerItems, invoiceId)
@@ -280,14 +302,15 @@ export default function OrderPage() {
   }
 
   const handleSend = async () => {
-    if (submitting || needsReconcile) return
+    if (submitting || needsReconcile || !sendGuard.tryAcquire()) return
+    setSubmitting(true)
     try {
       if (!posProfile || !user?.name) {
         showToast.error('Session or POS profile missing.')
         return
       }
-      if (isTakeaway && !canTakeawayBilling) {
-        showToast.error('Takeaway requires billing permission.')
+      if (isTakeaway && !canTakeawayOrder) {
+        showToast.error('Takeaway and delivery are not enabled for your role.')
         return
       }
       if (!canModify) {
@@ -368,18 +391,24 @@ export default function OrderPage() {
         waiter: user.name,
         comments: orderComment ?? '',
       }
+      // Same id for the same payload until the server answers, so a retry after a
+      // dropped response is recognised instead of creating a second invoice.
+      orderData.request_id = sendGuard.requestIdFor(orderData)
 
       let result: Awaited<ReturnType<typeof syncOrder>>
       try {
         result = await syncOrder(orderData)
       } catch (error) {
         const thrown = classifySyncThrownError(error)
+        // A definite failure rolled the order back; an unclear one keeps the id for a safe retry.
+        if (thrown.kind === 'failure') sendGuard.settle()
         enterReconcileGate(thrown.kind, thrown.message)
         return
       }
 
       const outcome = classifySyncOutcome(result)
       if (outcome.kind === 'failure') {
+        sendGuard.settle()
         enterReconcileGate(
           'failure',
           isTakeaway
@@ -399,6 +428,7 @@ export default function OrderPage() {
       }
 
       // Success only when backend returned invoice.as_dict() with name
+      sendGuard.settle()
       clearTableOrder()
       showToast.success(isUpdatingOrder ? 'Order updated.' : 'Order sent to kitchen.')
       navigate('/')
@@ -409,6 +439,7 @@ export default function OrderPage() {
         error instanceof Error ? error.message : 'Failed to send order.'
       )
     } finally {
+      sendGuard.release()
       setSubmitting(false)
     }
   }
@@ -418,8 +449,10 @@ export default function OrderPage() {
     return match?.image ?? null
   }
 
-  const renderOrderList = () => (
-    <div className="space-y-4 p-3">
+  // Plain helpers, not nested components: a nested component type remounts on every
+  // render and wipes CustomerPicker search state (customer-picker-remount.test.tsx).
+  const renderCustomerSection = () => (
+    <>
       {canModify && (
         <CustomerPicker
           value={selectedCustomer}
@@ -495,7 +528,11 @@ export default function OrderPage() {
           </div>
         </div>
       )}
+    </>
+  )
 
+  const renderOrderItems = () => (
+    <>
       {activeOrders.length === 0 && alreadyOrderedLines.length === 0 ? (
         <div className="flex flex-col items-center py-16 text-center">
           <ClipboardList className="mb-3 h-10 w-10 text-gray-300" />
@@ -529,6 +566,11 @@ export default function OrderPage() {
                 if (line.curQty <= 1) removeFromOrder(line.uniqueId)
                 else updateQuantity(line.uniqueId, line.curQty - 1)
               }}
+              onRemove={() => {
+                // Unsent line: drop it. Sent line increased: revert only the unsent increase.
+                if (line.baseQty === 0) removeFromOrder(line.uniqueId)
+                else updateQuantity(line.uniqueId, line.baseQty)
+              }}
               onEditNote={() => setNoteLine(line)}
             />
           ))}
@@ -544,7 +586,7 @@ export default function OrderPage() {
           ))}
         </>
       )}
-    </div>
+    </>
   )
 
   if (!isTakeaway && (isContextLoading || !isOrderReady)) {
@@ -569,13 +611,13 @@ export default function OrderPage() {
     )
   }
 
-  if (isTakeaway && !canTakeawayBilling) {
+  if (isTakeaway && !canTakeawayOrder) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-sm text-center">
-          <p className="mb-2 text-lg font-semibold">Takeaway not permitted</p>
+          <p className="mb-2 text-lg font-semibold">Takeaway and delivery not permitted</p>
           <p className="text-sm text-gray-600">
-            Takeaway orders require a billing role on this POS profile.
+            Takeaway and delivery orders are enabled per role on this POS profile.
           </p>
           <Button onClick={() => navigate('/')} variant="outline" className="mt-4">
             Back
@@ -606,27 +648,35 @@ export default function OrderPage() {
   )
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
-      <div className="z-20 flex shrink-0 items-center justify-between border-b border-border bg-white px-3 py-3">
-        <div className="flex items-center gap-2">
+    // Mobile (below lg): 100vh is taller than the visible area while the browser toolbar
+    // shows, which made the document scroll and pushed the header and footer out of view.
+    // dvh tracks the visible height; desktop keeps h-screen.
+    <div className="flex h-screen flex-col overflow-hidden bg-gray-50 max-lg:h-dvh">
+      {/* z-40 keeps the header above the customer band (z-30) and footer (z-20): the
+          actions dropdown lives in this stacking context and must overlay both. */}
+      <div
+        className="relative z-40 flex shrink-0 items-center justify-between border-b border-border bg-white px-3 py-3 max-lg:pt-[calc(0.75rem+env(safe-area-inset-top))]"
+        data-testid="order-header"
+      >
+        <div className="flex min-w-0 items-center gap-2">
           <Button onClick={() => navigate('/')} variant="ghost" size="icon" aria-label="Back">
             <ChevronLeft className="h-5 w-5" />
           </Button>
-          <div>
-            <h1 className="font-semibold leading-tight text-gray-900">
-              {isTakeaway ? 'Takeaway' : `Table ${table}`}
+          <div className="min-w-0">
+            <h1 className="truncate font-semibold leading-tight text-gray-900">
+              {isDelivery ? 'Delivery' : isTakeaway ? 'Takeaway' : `Table ${table}`}
             </h1>
             <p className="text-xs text-gray-500">{isUpdatingOrder ? 'Updating order' : 'New order'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {canModify && (
-            <div className="flex items-center gap-1 rounded-full bg-gray-100 p-1 lg:hidden">
+            <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-100 p-0.5 sm:gap-1 sm:p-1 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMode('menu')}
                 className={cn(
-                  'flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium',
+                  'flex min-h-11 items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium sm:gap-1.5 sm:px-3',
                   mode === 'menu' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
                 )}
               >
@@ -637,7 +687,7 @@ export default function OrderPage() {
                 type="button"
                 onClick={() => setMode('order')}
                 className={cn(
-                  'flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium',
+                  'flex min-h-11 items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium sm:gap-1.5 sm:px-3',
                   mode === 'order' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
                 )}
               >
@@ -691,19 +741,18 @@ export default function OrderPage() {
             onPrintBill={async () => {
               if (!invoiceId || !posProfile || submitting) return
               setIsPrintingBill(true)
+              clearBillPrintFailure(table, invoiceId)
               try {
-                await printOrder({
+                const transport = await printOrder({
                   orderId: invoiceId,
                   posProfile,
                   printFormat: resolvePrintFormat(context?.order ?? {}, posProfile.print_format),
                 })
-                showToast.success('Printed')
-                const refreshed = await refreshContext()
-                if (!refreshed) {
-                  showToast.error(
-                    'Printed, but could not refresh permissions. Reload the table.'
-                  )
-                }
+                // Network: CUPS only accepted the job; the table frees when it prints.
+                showToast.success(transport === 'network' ? 'Bill sent to printer' : 'Printed')
+                // Back to the floor so the captain sees the table state; a failed print
+                // is reported by the realtime toast and the table stays occupied.
+                navigate('/')
               } catch (e) {
                 showToast.error(e instanceof Error ? e.message : 'Print failed')
               } finally {
@@ -721,8 +770,33 @@ export default function OrderPage() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:hidden">
-        {canModify && mode === 'menu' ? <ServeMenu canAddItems={canModify && !isInteractionDisabled} canReduce={canReduce} canRemove={canRemove} /> : renderOrderList()}
+      {/* Mobile: this region does not scroll itself. The menu grid (inside ServeMenu) or
+          the cart list is the only scroll container, so the header, the customer band
+          and the footer stay pinned. No overflow-hidden here: it would clip the customer
+          search dropdown at the footer edge. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:hidden">
+        {canModify && mode === 'menu' ? (
+          <ServeMenu canAddItems={canModify && !isInteractionDisabled} canReduce={canReduce} canRemove={canRemove} />
+        ) : (
+          <>
+            {canModify && (
+              // z-30 sits above the footer (z-20) so the customer search dropdown can
+              // overlay it instead of being clipped by the cart scroll area.
+              <div
+                className="relative z-30 shrink-0 space-y-3 border-b border-border bg-gray-50 p-3"
+                data-testid="order-customer-section"
+              >
+                {renderCustomerSection()}
+              </div>
+            )}
+            <div
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3"
+              data-testid="order-items-scroll"
+            >
+              {renderOrderItems()}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="hidden min-h-0 flex-1 overflow-hidden lg:flex">
@@ -733,13 +807,19 @@ export default function OrderPage() {
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-white">
-            {renderOrderList()}
+            <div className="space-y-4 p-3">
+              {renderCustomerSection()}
+              {renderOrderItems()}
+            </div>
           </div>
         </div>
       </div>
 
       {canModify && (
-        <div className="z-20 shrink-0 space-y-2 border-t border-border bg-white p-3">
+        <div
+          className="z-20 shrink-0 space-y-2 border-t border-border bg-white p-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          data-testid="order-footer"
+        >
           {needsReconcile && (() => {
             const copy = reconcileBannerCopy({ isTakeaway, reason: reconcileReason })
             return (

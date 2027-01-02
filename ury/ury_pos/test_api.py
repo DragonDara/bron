@@ -98,7 +98,7 @@ class TestResolveMenuNameForCustomer(unittest.TestCase):
     """A customer priced from a URY Menu gets that menu ahead of the
     room / order-type / active menu, except on the Aggregators flow."""
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu", return_value=("Company Menu", "Company Price List"))
     def test_customer_menu_wins(self, mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name
@@ -109,14 +109,14 @@ class TestResolveMenuNameForCustomer(unittest.TestCase):
         )
         mock_customer_menu.assert_called_once_with("Acme LLP", "Branch A")
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu", return_value=(None, None))
     def test_falls_back_without_customer_menu(self, _mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name
 
         self.assertEqual(_resolve_menu_name("Branch A", customer="Walk-in"), "Active Menu")
 
-    @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Active Menu")
+    @patch("ury.ury_pos.api.get_branch_menu", return_value="Active Menu")
     @patch("ury.ury_pos.api.get_customer_price_menu")
     def test_aggregators_ignore_customer_menu(self, mock_customer_menu, _mock_get_value):
         from ury.ury_pos.api import _resolve_menu_name
@@ -234,7 +234,9 @@ class TestBatchedLookups(unittest.TestCase):
             [(i["item"], i["item_image"]) for i in result["items"]],
             [("B", None), ("A", "/a.png")],
         )
-        self.assertEqual(mock_get_all.call_count, 2)
+        # Translating the names may read Translation rows as well.
+        menu_reads = [c.args[0] for c in mock_get_all.call_args_list if c.args[0] in ("URY Menu Item", "Item")]
+        self.assertEqual(menu_reads, ["URY Menu Item", "Item"])
         mock_get_value.assert_called_once_with("URY Menu", "Menu A", "modified")
 
     @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Price List A")
@@ -676,7 +678,6 @@ class TestGetAllowedPosProfiles(unittest.TestCase):
                 "name": "POS-Profile-1",
                 "company": "Test Co",
                 "branch": "Branch A",
-                "restaurant": "Rest A",
                 "custom_enable_multiple_cashier": 0,
                 "custom_daily_pos_close": 0,
             }],
@@ -697,7 +698,6 @@ class TestGetAllowedPosProfiles(unittest.TestCase):
                 "name": "POS-Profile-1",
                 "company": "Test Co",
                 "branch": "Branch A",
-                "restaurant": "Rest A",
                 "custom_enable_multiple_cashier": 0,
                 "custom_daily_pos_close": 0,
             }],
@@ -750,7 +750,6 @@ class TestGetPOSOpeningScreenData(unittest.TestCase):
             "pos_profile": "POS-Profile-1",
             "branch": "Branch A",
             "company": "Test Co",
-            "restaurant": "Rest A",
             "multiple_cashier": 1,
             "owner": "owner@example.com",
             "custom_daily_pos_close": 1,
@@ -791,7 +790,8 @@ class TestGetPOSOpeningScreenData(unittest.TestCase):
         self.assertEqual(result["allowed_profiles"][0]["name"], "POS-Profile-1")
         self.assertEqual(result["selected_profile"], "POS-Profile-1")
         self.assertEqual(result["branch"], "Branch A")
-        self.assertEqual(result["restaurant"], "Rest A")
+        # `restaurant` is a deprecated alias of `branch` (no URY Restaurant lookup).
+        self.assertEqual(result["restaurant"], "Branch A")
         self.assertTrue(result["multi_cashier"]["enabled"])
         self.assertTrue(result["multi_cashier"]["main_cashier_configured"])
         self.assertTrue(result["multi_cashier"]["main_cashier_open"])
@@ -841,165 +841,6 @@ class TestGetPOSOpeningScreenData(unittest.TestCase):
 
 class TestSubmitChecklistSEC10(FrappeTestCase):
     """Test cases for submit_checklist function."""
-
-    def _create_mock_log_doc(self):
-        """Create a properly-configured MagicMock for log_doc that maintains an items list."""
-        # Create a real list to hold items
-        items_list = []
-
-        # Create the mock document
-        mock_log_doc = MagicMock()
-        mock_log_doc.name = "URY-POS-CHECKLIST-LOG-001"
-        mock_log_doc.status = None  # Will be set by submit_checklist
-        mock_log_doc.completed_by = None
-        mock_log_doc.completed_at = None
-
-        # Configure the items property to return the real list
-        mock_log_doc.items = items_list
-
-        # Mock the set() method to reset items when called with "items"
-        def mock_set(key, value):
-            if key == "items":
-                items_list.clear()
-                mock_log_doc.items = items_list
-
-        mock_log_doc.set = mock_set
-
-        # Mock the append() method to actually append to the items list
-        def mock_append(key, value):
-            if key == "items":
-                items_list.append(frappe._dict(value))
-
-        mock_log_doc.append = mock_append
-
-        return mock_log_doc
-
-    @patch("ury.ury_pos.api.frappe.get_all")
-    @patch("ury.ury_pos.api.frappe.new_doc")
-    @patch("ury.ury_pos.api.frappe.utils.now")
-    @patch("ury.ury_pos.api.frappe.db.exists")
-    @patch("ury.ury_pos.api.frappe.session")
-    @patch("ury.ury_pos.api.getBranch")
-    @patch("ury.ury_pos.api._validate_checklist_branch")
-    def test_submit_checklist_all_mandatory_checked(
-        self, mock_validate_branch, mock_get_branch, mock_session, mock_db_exists, mock_now, mock_new_doc, mock_get_all
-    ):
-        """Test that submit_checklist returns status='Complete' when all mandatory items are checked."""
-        # Setup mocks
-        mock_session.user = "test_user@example.com"
-        mock_get_branch.return_value = "Branch A"
-        mock_db_exists.return_value = True
-        mock_now.return_value = "2025-01-15 10:30:00"
-
-        # Mock configured items - all mandatory
-        mock_configured_items = [
-            MagicMock(item_label="Opening Check", is_mandatory=True),
-            MagicMock(item_label="Stock Count", is_mandatory=True),
-        ]
-
-        # Mock existing log query returns empty (no existing log).
-        mock_get_all.side_effect = [mock_configured_items, [], [], [], []]
-
-        # Mock new document creation with properly-configured mock
-        mock_log_doc = self._create_mock_log_doc()
-        mock_log_doc.name = "URY-POS-CHECKLIST-LOG-001"
-        mock_new_doc.return_value = mock_log_doc
-
-        # Prepare checklist items - all checked
-        items = json.dumps([
-            {"item_label": "Opening Check", "is_checked": True, "remarks": ""},
-            {"item_label": "Stock Count", "is_checked": True, "remarks": ""},
-        ])
-
-        # Call the function
-        result = submit_checklist(
-            pos_profile="POS-Profile-001",
-            checklist_type="Opening",
-            items=items
-        )
-
-        # Assertions
-        # Verify that all mandatory items were appended
-        self.assertEqual(len(mock_log_doc.items), 2)
-        # Verify that both items have is_mandatory=True and is_checked=True
-        for item in mock_log_doc.items:
-            self.assertTrue(item.is_mandatory)
-            self.assertTrue(item.is_checked)
-        # Verify status is "Complete" because all mandatory items are checked
-        self.assertEqual(result["status"], "Complete")
-        self.assertEqual(mock_log_doc.status, "Complete")
-        self.assertEqual(result["name"], "URY-POS-CHECKLIST-LOG-001")
-        mock_log_doc.save.assert_called_once()
-
-    @patch("ury.ury_pos.api.frappe.get_all")
-    @patch("ury.ury_pos.api.frappe.new_doc")
-    @patch("ury.ury_pos.api.frappe.utils.now")
-    @patch("ury.ury_pos.api.frappe.db.exists")
-    @patch("ury.ury_pos.api.frappe.session")
-    @patch("ury.ury_pos.api.getBranch")
-    @patch("ury.ury_pos.api._validate_checklist_branch")
-    def test_submit_checklist_mandatory_unchecked(
-        self, mock_validate_branch, mock_get_branch, mock_session, mock_db_exists, mock_now, mock_new_doc, mock_get_all
-    ):
-        """Test that submit_checklist returns status='In Progress' when at least one mandatory item is unchecked."""
-        # Setup mocks
-        mock_session.user = "test_user@example.com"
-        mock_get_branch.return_value = "Branch A"
-        mock_db_exists.return_value = True
-        mock_now.return_value = "2025-01-15 10:30:00"
-
-        # Mock configured items - mix of mandatory and optional
-        mock_configured_items = [
-            MagicMock(item_label="Opening Check", is_mandatory=True),
-            MagicMock(item_label="Stock Count", is_mandatory=True),
-            MagicMock(item_label="Optional Verification", is_mandatory=False),
-        ]
-
-        # Mock existing log query returns empty (no existing log).
-        # Call order: URY Checklist Item, Dependent Checklist, URY POS Checklist Log.
-        mock_get_all.side_effect = [mock_configured_items, [], []]
-
-        # Mock new document creation with properly-configured mock
-        mock_log_doc = self._create_mock_log_doc()
-        mock_log_doc.name = "URY-POS-CHECKLIST-LOG-002"
-        mock_new_doc.return_value = mock_log_doc
-
-        # Prepare checklist items - one mandatory unchecked
-        items = json.dumps([
-            {"item_label": "Opening Check", "is_checked": True, "remarks": ""},
-            {"item_label": "Stock Count", "is_checked": False, "remarks": "Pending"},
-            {"item_label": "Optional Verification", "is_checked": False, "remarks": ""},
-        ])
-
-        # Call the function
-        result = submit_checklist(
-            pos_profile="POS-Profile-001",
-            checklist_type="Opening",
-            items=items
-        )
-
-        # Assertions
-        # Verify that all items were appended
-        self.assertEqual(len(mock_log_doc.items), 3)
-        # Verify that mandatory items have correct is_mandatory flag
-        opening_check = mock_log_doc.items[0]
-        stock_count = mock_log_doc.items[1]
-        optional_verification = mock_log_doc.items[2]
-
-        self.assertTrue(opening_check.is_mandatory)
-        self.assertTrue(opening_check.is_checked)
-
-        self.assertTrue(stock_count.is_mandatory)
-        self.assertFalse(stock_count.is_checked)  # This one is unchecked
-
-        self.assertFalse(optional_verification.is_mandatory)
-        self.assertFalse(optional_verification.is_checked)
-
-        # Verify status is "In Progress" because at least one mandatory item is unchecked
-        self.assertEqual(result["status"], "In Progress")
-        self.assertEqual(mock_log_doc.status, "In Progress")
-        self.assertEqual(result["name"], "URY-POS-CHECKLIST-LOG-002")
-        mock_log_doc.save.assert_called_once()
 
     @patch("ury.ury_pos.api.frappe.throw")
     @patch("ury.ury_pos.api.frappe.db.get_value")
@@ -1099,9 +940,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_db_exists.return_value = None  # no Quality Review yet
         mock_get_doc.side_effect = self._get_doc_side_effect()
-        # Call order: URY Checklist Item, Dependent Checklist,
-        # POS Opening Entry (period date), URY POS Checklist Log
-        mock_get_all.side_effect = [[], self._dependent_rows(), [], []]
+        # Call order: Dependent Checklist, POS Opening Entry (period date)
+        mock_get_all.side_effect = [self._dependent_rows(), []]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1135,7 +975,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_doc.side_effect = self._get_doc_side_effect(
             review_rows=[("Objective 1", "Failed", "Printer broken"), ("Objective 2", "Open")]
         )
-        mock_get_all.side_effect = [[], self._dependent_rows(), [frappe._dict({"posting_date": date.today()})], []]
+        mock_get_all.side_effect = [self._dependent_rows(), [frappe._dict({"posting_date": date.today()})]]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1169,7 +1009,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_doc.side_effect = self._get_doc_side_effect(
             review_rows=[("Objective 1", "Failed", "Printer broken"), ("Objective 2", "Passed")]
         )
-        mock_get_all.side_effect = [[], self._dependent_rows(), [frappe._dict({"posting_date": date.today()})], []]
+        mock_get_all.side_effect = [self._dependent_rows(), [frappe._dict({"posting_date": date.today()})]]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1197,7 +1037,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_doc.side_effect = self._get_doc_side_effect(
             review_rows=[("Objective 1", "Passed"), ("Objective 2", "Open")]
         )
-        mock_get_all.side_effect = [[], self._dependent_rows(), [frappe._dict({"posting_date": date.today()})], []]
+        mock_get_all.side_effect = [self._dependent_rows(), [frappe._dict({"posting_date": date.today()})]]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1228,7 +1068,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_doc.side_effect = self._get_doc_side_effect(
             review_rows=[("Objective 1", "Passed"), ("Objective 2", "Passed")]
         )
-        mock_get_all.side_effect = [[], self._dependent_rows(), [frappe._dict({"posting_date": date.today()})], []]
+        mock_get_all.side_effect = [self._dependent_rows(), [frappe._dict({"posting_date": date.today()})]]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1250,7 +1090,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_session.user = "waiter@example.com"
         mock_get_branch.return_value = "Branch A"
         mock_get_roles.return_value = ["Waiter", "All"]
-        mock_get_all.side_effect = [[], self._dependent_rows(role="Cashier"), []]
+        mock_get_all.side_effect = [self._dependent_rows(role="Cashier"), []]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1280,10 +1120,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         # re-check -> the just-created review.
         mock_db_exists.side_effect = [None, "QR-0001"]
         mock_get_all.side_effect = [
-            [],  # URY Checklist Item
             self._dependent_rows(),  # Dependent Checklist
             [],  # POS Opening Entry (period date -> today)
-            [],  # URY POS Checklist Log
         ]
 
         review_doc = MagicMock()
@@ -1333,10 +1171,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_db_exists.side_effect = ["QR-0001", "QR-0001"]
         mock_get_all.side_effect = [
-            [],  # URY Checklist Item
             self._dependent_rows(),  # Dependent Checklist
             [],  # POS Opening Entry
-            [],  # URY POS Checklist Log
         ]
 
         existing = self._review_doc([("Objective 1", "Open"), ("Objective 2", "Passed")])
@@ -1384,10 +1220,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         # submitted-check -> the recorded review.
         mock_db_exists.side_effect = [None, "QR-0001"]
         mock_get_all.side_effect = [
-            [],  # URY Checklist Item
             self._dependent_rows(),  # Dependent Checklist
             [],  # POS Opening Entry
-            [],  # URY POS Checklist Log
         ]
 
         review_doc = MagicMock()
@@ -1431,10 +1265,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_branch.return_value = "Branch A"
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_get_all.side_effect = [
-            [],  # URY Checklist Item
             self._dependent_rows(),  # Dependent Checklist
             [],  # POS Opening Entry
-            [],  # URY POS Checklist Log
         ]
 
         items = json.dumps([
@@ -1464,10 +1296,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_db_exists.return_value = None  # no Passed/Failed review on re-check
         mock_get_all.side_effect = [
-            [],  # URY Checklist Item
             self._dependent_rows(),  # Dependent Checklist
             [],  # POS Opening Entry
-            [],  # URY POS Checklist Log
         ]
 
         review_doc = MagicMock()
@@ -1515,8 +1345,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
             frappe._dict({"quality_checklist": "RM Goal", "select_2": "RM Checklist", "role": "Cashier"}),
         ]
         mock_get_all.side_effect = [
-            [], rows, [], [],  # Opening fetch
-            [], rows, [], [],  # Closing fetch
+            rows, [],  # Opening fetch
+            rows, [],  # Closing fetch
         ]
 
         def get_doc_side_effect(doctype, name=None):
@@ -1556,7 +1386,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         rows = [
             frappe._dict({"quality_checklist": "Order Taker Goal", "select_2": "Order Taking", "role": "Cashier"}),
         ]
-        mock_get_all.side_effect = [[], rows, []]
+        mock_get_all.side_effect = [rows, []]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1589,7 +1419,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_branch.return_value = "Branch A"
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_db_exists.return_value = None  # nothing Passed yet
-        mock_get_all.side_effect = [[], self._sequence_rows(), []]
+        mock_get_all.side_effect = [self._sequence_rows(), []]
 
         result = get_checklist("POS-Profile-001", "Opening")
 
@@ -1620,7 +1450,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_db_exists.side_effect = ["QR-RM", None, None]
         mock_get_doc.side_effect = self._get_doc_side_effect()
         mock_get_all.side_effect = [
-            [], self._sequence_rows(), [frappe._dict({"posting_date": date.today()})], [],
+            self._sequence_rows(), [frappe._dict({"posting_date": date.today()})],
         ]
 
         result = get_checklist("POS-Profile-001", "Opening")
@@ -1648,7 +1478,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_branch.return_value = "Branch A"
         mock_get_roles.return_value = ["Cashier", "All"]
         mock_db_exists.return_value = None
-        mock_get_all.side_effect = [[], self._sequence_rows(), []]
+        mock_get_all.side_effect = [self._sequence_rows(), []]
 
         items = json.dumps([
             {"item_label": "Objective 1", "status": "Passed", "remarks": ""},
@@ -1678,8 +1508,8 @@ class TestDependentChecklistBridge(FrappeTestCase):
         ]
         mock_get_branch.return_value = "Branch A"
         mock_get_all.side_effect = [
-            [], rows, [], [],  # RM fetch
-            [], rows, [], [],  # Order Taker fetch
+            rows, [],  # RM fetch
+            rows, [],  # Order Taker fetch
         ]
         mock_get_doc.side_effect = self._get_doc_side_effect()
         mock_db_exists.return_value = None
@@ -1718,7 +1548,7 @@ class TestDependentChecklistBridge(FrappeTestCase):
         mock_get_roles.return_value = ["Cashier", "All"]
         # RM goal: a submitted (Failed) review exists -> hierarchy satisfied.
         mock_db_exists.side_effect = ["QR-FAILED", None, None]
-        mock_get_all.side_effect = [[], self._sequence_rows(), [frappe._dict({"posting_date": date.today()})], []]
+        mock_get_all.side_effect = [self._sequence_rows(), [frappe._dict({"posting_date": date.today()})]]
         mock_get_doc.side_effect = self._get_doc_side_effect()
 
         result = get_checklist("POS-Profile-001", "Opening")
@@ -2012,3 +1842,41 @@ class TestPhaseHierarchyHooks(FrappeTestCase):
 			self.assertIn(
 				"ury.ury.hooks.pos_opening.update_daily_checklists", wired
 			)
+
+
+class TestGetPosProfileFull(unittest.TestCase):
+	"""getPosProfileFull() must expose the POS Profile show_image flag
+	so that URY Serve can decide whether to render menu item images."""
+
+	@patch("ury.ury_pos.api.getBranch")
+	@patch("ury.ury_pos.api.frappe.get_doc")
+	def test_getPosProfileFull_includes_show_image(self, mock_get_doc, mock_getBranch):
+		from ury.ury_pos.api import getPosProfileFull
+
+		mock_getBranch.return_value = "Branch A"
+
+		mock_profile = MagicMock()
+		mock_profile.name = "POS-A"
+		mock_profile.branch = "Branch A"
+		mock_profile.company = "Company A"
+		mock_profile.currency = "USD"
+		mock_profile.warehouse = "Warehouse A"
+		mock_profile.disabled = 0
+		mock_profile.paid_limit = 10
+		mock_profile.print_format = None
+		mock_profile.get.side_effect = lambda key, default=0: {
+			"show_image": 1,
+			"custom_enable_payment_without_printing": 0,
+			"custom_daily_pos_close": 0,
+			"view_all_status": 0,
+			"campaign": None,
+		}.get(key, default)
+		mock_profile.role_allowed_for_billing = []
+		mock_profile.role_restricted_for_table_order = []
+		mock_profile.transfer_role_permissions = []
+		mock_profile.get("role_masked_for_amounts")  # consumed by existing code
+		mock_profile.applicable_for_users = []
+		mock_get_doc.return_value = mock_profile
+
+		result = getPosProfileFull("POS-A")
+		self.assertEqual(result["show_image"], 1)

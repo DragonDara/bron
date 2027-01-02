@@ -14,9 +14,9 @@ const mockFastMovingItems = [
   { item: "ITEM-003", item_name: "Rice", qty_sold: 40, sell_rate_per_hour: 20 },
 ];
 
-const mockCall = {
+const mockCall = vi.hoisted(() => ({
   get: vi.fn(),
-};
+}));
 
 vi.mock("@ury/core", () => ({
   call: mockCall,

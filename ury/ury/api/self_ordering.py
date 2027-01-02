@@ -40,6 +40,7 @@ from ury.ury.doctype.ury_order.ury_order import (
 from ury.ury.api.ury_kot_generate import kot_execute
 from ury.ury.api.ury_order_reservation_service import reconcile_order_reservations
 from ury.ury.api.ury_stock_policy import get_branch_stock_policy
+from ury.ury.api.table_occupancy import publish_table_occupancy_update
 
 SESSION_TOKEN_BYTES_HASH_LEN = 64  # frappe.generate_hash(length=..)
 MAX_ITEMS_PER_REQUEST = 50
@@ -298,7 +299,9 @@ def _ordering_context_response(raw_session_token, source, profile, table, layout
     return {
         "session": raw_session_token,
         "source": source,
-        "restaurant": profile.restaurant,
+        "branch": profile.branch,
+        # Deprecated alias of "branch" (URY Restaurant removed); kept for one release for old self-order clients.
+        "restaurant": profile.branch,
         # Company for the V3-44 availability display check (get_item_availability
         # requires branch+company; see self-order's lib/availability.ts). Derived
         # from profile.branch the same way _resolve_or_create_pos_invoice() already
@@ -582,16 +585,10 @@ def add_customer_items(session, items):
     # be silently bypassed by a customer's first request attaching to (and
     # mutating pos_profile/order_source on) an order they didn't start.
     if session.table and not session.invoice and not profile.allow_add_to_running_table:
+        from ury.ury.doctype.ury_order.ury_order import _invoices_holding_table
+
         with _elevated():
-            existing_invoice = frappe.get_all(
-                "POS Invoice",
-                filters={"docstatus": 0, "invoice_printed": 0},
-                or_filters={
-                    "restaurant_table": session.table,
-                    "custom_merged_tables": ["like", f"%{session.table}%"],
-                },
-                limit=1,
-            )
+            existing_invoice = _invoices_holding_table(session.table, unprinted_only=True)
         if existing_invoice:
             frappe.throw(
                 _("This table already has an order in progress. Please ask staff for assistance."),
@@ -759,6 +756,7 @@ def add_customer_items(session, items):
                 "URY Table", invoice.restaurant_table,
                 {"occupied": 1, "latest_invoice_time": invoice.creation},
             )
+            publish_table_occupancy_update(invoice.restaurant_table)
 
         try:
             # kot_execute()'s diff (compare_two_array) expects `current_items`

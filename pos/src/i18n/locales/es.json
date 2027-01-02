@@ -69,7 +69,8 @@
     "add_comment": "Agregar comentario",
     "edit_comment": "Editar comentario",
     "pax": "Pax",
-    "insufficient_capacity": "Capacidad insuficiente para agregar más de este artículo"
+    "insufficient_capacity": "Capacidad insuficiente para agregar más de este artículo",
+    "reprint_kot": "Reimprimir KOT"
   },
   "order": {
     "select_to_view": "Selecciona un pedido para ver el detalle",
@@ -87,6 +88,9 @@
     "apply_service_charge": "Aplicar cargo por servicio",
     "apply_discount": "Aplicar descuento",
     "discount_placeholder": "Ingresa %",
+    "discount_type_percentage": "%",
+    "discount_type_amount": "Importe",
+    "discount_amount_placeholder": "Introduce el importe",
     "payment_methods": "Métodos de pago",
     "amount_placeholder": "Monto",
     "total_entered": "Total ingresado",
@@ -230,6 +234,7 @@
     "print_failed": "Falló la impresión: {{reason}}",
     "invalid_discount": "Ingresa un valor de descuento válido",
     "discount_exceeds_max": "El descuento porcentual no puede superar el 100%",
+    "discount_amount_exceeds_total": "El descuento no puede superar el total de la factura",
     "please_print_first": "Imprime la factura antes de realizar el pago",
     "enter_cancel_reason": "Ingresa un motivo de cancelación.",
     "dine_in_restricted": "En mesa no está disponible para tu rol",
@@ -255,7 +260,8 @@
     "order_updated": "Pedido actualizado correctamente",
     "printed": "Impreso correctamente",
     "payment_successful": "Pago exitoso",
-    "order_moved_to_draft": "El pedido pasó a Borrador después de imprimir."
+    "order_moved_to_draft": "El pedido pasó a Borrador después de imprimir.",
+    "kot_reprinted": "KOT reimpreso."
   },
   "orders": {
     "no_orders_found": "No se encontraron pedidos",
@@ -350,7 +356,9 @@
     "reserved_for": "Reservada para {{time}}",
     "reserved_choose_another": "La mesa {{table}} está reservada para {{time}}. Selecciona otra mesa.",
     "assigned_to": "Asignada a {{owner}}",
-    "table_occupied": "Esta mesa está ocupada"
+    "table_occupied": "Esta mesa está ocupada",
+    "attention_badge_label": "Necesita atención",
+    "attention_badge_tooltip": "Ocupada durante {{minutes}} minutos o más — necesita atención"
   },
   "reservations": {
     "page_title": "Reservas",
@@ -615,8 +623,6 @@
     "open_sessions_empty": "Todas las sesiones cerradas",
     "open_sessions_more": "+{{count}} más",
     "open_sessions_view_all": "Ver todas",
-    "shift_brief_title": "Resumen del turno",
-    "shift_brief_placeholder": "Los resúmenes de turno con IA aparecerán aquí una vez conectados.",
     "notifications_title": "Notificaciones recientes",
     "notifications_error": "No se pudo cargar",
     "notifications_loading": "Cargando…",

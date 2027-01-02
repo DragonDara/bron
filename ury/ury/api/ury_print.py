@@ -6,7 +6,8 @@ import os
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
-from ury.ury.doctype.ury_order.ury_order import release_merge_cluster_tables
+from ury.ury.doctype.ury_order.ury_order import _get_table_group, release_tables_without_open_order
+from ury.ury.printing.bill_copies import get_bill_print_copies as _get_bill_print_copies
 
 no_cache = 1
 
@@ -76,6 +77,7 @@ def network_printing(
         if not print_format:
             print_format = "POS Invoice"
 
+    copies = _get_bill_print_copies(doctype, name)
     printer_doc = frappe.get_doc("Network Printer Settings", printer_setting)
     result = printer_doc.print_doc(
         doctype=doctype,
@@ -89,7 +91,9 @@ def network_printing(
             "table": restaurant_table,
             "restaurant_table": restaurant_table,
             "job_owner": getattr(frappe.session, "user", "Administrator"),
+            "copies": copies,
         },
+        copies=copies,
     )
 
     if isinstance(result, dict) and result.get("status") == "Success":
@@ -164,6 +168,14 @@ def select_network_printer(pos_profile, invoice_id, print_format=None):
 
 
 @frappe.whitelist()
+def get_bill_print_copies(invoice):
+    """Bill copies for a QZ print of this POS Invoice; Dine In always 1."""
+    invoice_doc = frappe.get_doc("POS Invoice", invoice)
+    invoice_doc.check_permission("read")
+    return _get_bill_print_copies("POS Invoice", invoice)
+
+
+@frappe.whitelist()
 def qz_print_update(invoice):
     try:
         invoice_doc = frappe.get_doc("POS Invoice", invoice)
@@ -187,12 +199,12 @@ def qz_print_update(invoice):
                 # Update invoice_printed
                 _mark_invoice_printed(invoice, was_printed=0, update_modified=False)
 
-                release_merge_cluster_tables(table)
-                # Validate both updates
+                release_tables_without_open_order(_get_table_group(table), exclude_invoices=[invoice])
+                frappe.db.commit()
+                # Validate the invoice update; a table kept occupied by another open order is not a failure
                 new_invoice_printed = frappe.db.get_value("POS Invoice", invoice, "invoice_printed")
-                new_table_status = frappe.db.get_value("URY Table", table, "occupied")
-                
-                if new_invoice_printed != 1 or new_table_status != 0:
+
+                if new_invoice_printed != 1:
                     return {"status": "Failure"}
         
         from ury.ury.api.ury_fulfilment_posting_service import trigger_manufacture_on_bill_print
@@ -226,7 +238,8 @@ def print_pos_page(doctype, name, print_format):
         _mark_invoice_printed(name, was_printed=0)
 
         if restaurant_table:
-            release_merge_cluster_tables(restaurant_table)
+            release_tables_without_open_order(_get_table_group(restaurant_table), exclude_invoices=[name])
+            frappe.db.commit()
 
     from ury.ury.api.ury_fulfilment_posting_service import trigger_manufacture_on_bill_print
     trigger_manufacture_on_bill_print(name)
@@ -311,6 +324,8 @@ def get_print_job_status(print_job_id):
     """
     if not print_job_id:
         return {"status": "Failure", "message": "print_job_id is required"}
+
+    frappe.has_permission("URY Print Job", "read", throw=True)
 
     try:
         doc = frappe.get_doc("URY Print Job", print_job_id)

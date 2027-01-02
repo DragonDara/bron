@@ -37,6 +37,7 @@ vi.mock("../components/chat/AskBar", () => ({
 }));
 
 vi.mock("@ury/core", () => ({
+  shouldMaskAmounts: () => false,
   formatCurrency: (amount) => `Rs. ${amount}`,
   call: {
     get: vi.fn().mockResolvedValue({ message: {} }),

@@ -21,7 +21,6 @@ import { __ } from '../../i18n';
 interface SelfOrderingProfile {
   name: string;
   profile_name: string;
-  restaurant: string;
   branch: string;
   pos_profile: string;
   default_customer?: string;
@@ -43,7 +42,6 @@ interface SelfOrderingProfile {
 
 interface FormData {
   profile_name: string;
-  restaurant: string;
   branch: string;
   pos_profile: string;
   default_customer?: string;
@@ -71,7 +69,6 @@ export const SelfOrderingProfilePage: React.FC = () => {
   const [showForm, setShowForm] = useState<boolean>(false);
   const [editingProfile, setEditingProfile] = useState<SelfOrderingProfile | null>(null);
 
-  const [restaurants, setRestaurants] = useState<Option[]>([]);
   const [branches, setBranches] = useState<Option[]>([]);
   const [posProfiles, setPosProfiles] = useState<Option[]>([]);
   const [customers, setCustomers] = useState<Option[]>([]);
@@ -86,7 +83,6 @@ export const SelfOrderingProfilePage: React.FC = () => {
 
   const [formData, setFormData] = useState<FormData>({
     profile_name: '',
-    restaurant: '',
     branch: '',
     pos_profile: '',
     default_customer: '',
@@ -128,14 +124,13 @@ export const SelfOrderingProfilePage: React.FC = () => {
 
   const fetchLinkOptions = async () => {
     try {
-      const [restaurantOptions, branchOptions, posOptions, customerOptions] = await Promise.all(
-        ['URY Restaurant', 'Branch', 'POS Profile', 'Customer'].map(async (doctype) =>
+      const [branchOptions, posOptions, customerOptions] = await Promise.all(
+        ['Branch', 'POS Profile', 'Customer'].map(async (doctype) =>
           (await dashboardService.getModuleRecords<{ name: string }>(doctype, undefined, true)).map(
             ({ name }) => ({ value: name, label: name }),
           ),
         ),
       );
-      setRestaurants(restaurantOptions);
       setBranches(branchOptions);
       setPosProfiles(posOptions);
       setCustomers(customerOptions);
@@ -156,8 +151,7 @@ export const SelfOrderingProfilePage: React.FC = () => {
   const resetForm = () => {
     setFormData({
       profile_name: '',
-      restaurant: '',
-      branch: '',
+        branch: '',
       pos_profile: '',
       default_customer: '',
       enabled: true,
@@ -183,7 +177,6 @@ export const SelfOrderingProfilePage: React.FC = () => {
       setEditingProfile(profile);
       setFormData({
         profile_name: profile.profile_name,
-        restaurant: profile.restaurant,
         branch: profile.branch,
         pos_profile: profile.pos_profile,
         default_customer: profile.default_customer || '',
@@ -211,7 +204,7 @@ export const SelfOrderingProfilePage: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.profile_name || !formData.restaurant || !formData.pos_profile) {
+    if (!formData.profile_name || !formData.branch || !formData.pos_profile) {
       showToast(__('Please fill in all required fields'), 'error');
       return;
     }
@@ -221,7 +214,6 @@ export const SelfOrderingProfilePage: React.FC = () => {
       const docData = {
         doctype: 'URY Self Ordering Profile',
         profile_name: formData.profile_name,
-        restaurant: formData.restaurant,
         branch: formData.branch,
         pos_profile: formData.pos_profile,
         default_customer: formData.default_customer || null,
@@ -357,21 +349,6 @@ export const SelfOrderingProfilePage: React.FC = () => {
                           }
                           placeholder={__('e.g., Main Branch QR')}
                           required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-                          {__('Restaurant *')}
-                        </label>
-                        <SearchableSelect
-                          id="restaurant"
-                          value={formData.restaurant}
-                          options={restaurants}
-                          onChange={(_, value) =>
-                            setFormData({ ...formData, restaurant: value })
-                          }
-                          strict
                         />
                       </div>
 

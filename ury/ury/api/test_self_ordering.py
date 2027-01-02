@@ -125,6 +125,10 @@ class TestAddCustomerItemsAppendOnly(unittest.TestCase):
         patcher = patch(f"{MOD}.get_branch_stock_policy", return_value=StockPolicy(True, False, False))
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Its own tests cover the event; here the table lookup is a mock.
+        occupancy = patch(f"{MOD}.publish_table_occupancy_update")
+        occupancy.start()
+        self.addCleanup(occupancy.stop)
 
     def _session_doc(self, table="Table 7", invoice=None, source="QR Table"):
         session = MagicMock()
@@ -838,7 +842,7 @@ class TestAddCustomerItemsAppendOnly(unittest.TestCase):
             profile.allow_add_to_running_table = 0
             mock_get_doc.return_value = profile
 
-            mock_get_all.return_value = [MagicMock(name="POS-INV-EXISTING")]
+            mock_get_all.return_value = [frappe._dict(name="POS-INV-EXISTING", restaurant_table="Table 7")]
 
             with self.assertRaises(frappe.ValidationError):
                 add_customer_items("session-token", [{"item": "Biryani", "qty": 1}])
@@ -1205,7 +1209,6 @@ class TestAssignDeviceTable(unittest.TestCase):
         profile = MagicMock()
         profile.name = name
         profile.branch = branch
-        profile.restaurant = "Restaurant A"
         profile.enable_product_detail_page = 1
         profile.show_item_images = 1
         profile.show_item_descriptions = 1

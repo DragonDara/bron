@@ -90,6 +90,7 @@ const MenuList: React.FC<MenuListProps> = ({ onItemClick }) => {
                 onClick={() => onItemClick(item)}
                 disabled={isInteractionDisabled}
                 availability={availabilityMap[item.item]}
+                showImage={Boolean(posProfile?.show_image)}
               />
             ))}
           </div>

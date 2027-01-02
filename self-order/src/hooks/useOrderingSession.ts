@@ -259,8 +259,8 @@ export function useOrderingSession(initialContext?: OrderingContext) {
       // app (pos frontend, ProductDialog.tsx) against the same
       // getItemAvailability(..., { skipCache: true }) contract documented
       // in lib/availability.ts.
-      if (context.restaurant && context.company) {
-        const { restaurant: branch, company } = context
+      if (context.branch && context.company) {
+        const { branch, company } = context
         // Parallel lookups are sent as one batch request.
         const results = await Promise.all(
           cartItems.map((entry) =>

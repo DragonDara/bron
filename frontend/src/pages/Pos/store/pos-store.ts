@@ -119,6 +119,8 @@ interface POSState {
   currencySymbol: string | null;
   isUpdatingOrder: boolean;
   orderId: string | null;
+  /** Order type the invoice had when it was opened for editing; null for new orders. */
+  originalOrderType: OrderType | null;
   posProfile: PosProfileCombined | null;
   customerGroups: string[];
   territories: string[];
@@ -144,6 +146,8 @@ interface POSStore extends POSState {
   setSelectedPerformer: (employee: string | null) => void;
   setSelectedTable: (table: string | null, room: string | null, doNotLoadOrder?: boolean) => void;
   setSelectedOrderType: (type: OrderType) => void;
+  /** Change the order type of the invoice being edited without leaving update mode (Enable Order Type Edit). */
+  changeOrderTypeOnUpdate: (type: OrderType) => void;
   setQuickFilter: (filter: 'all' | 'special') => void;
   setSelectedItem: (item: MenuItem | null) => void;
   initializeCart: () => Promise<void>;
@@ -228,6 +232,7 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   tableOrder: null,
   isInitializing: true,
   isUpdatingOrder: false,
+  originalOrderType: null,
   orderId: null,
   orderComment: '',
   noOfPax: 1,
@@ -339,8 +344,11 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   },
 
   fetchMenuItems: () => {
-    const { posProfile, selectedRoom, selectedOrderType } = get();
-    if (!posProfile?.restaurant) return Promise.resolve();
+    const { posProfile, selectedOrderType, isUpdatingOrder, originalOrderType } = get();
+    // An edited invoice whose type changed is priced from the new order type's menu, not the table's room menu.
+    const leftDineIn = isUpdatingOrder && selectedOrderType !== 'Dine In' && selectedOrderType !== originalOrderType;
+    const selectedRoom = leftDineIn ? null : get().selectedRoom;
+    if (!posProfile?.branch) return Promise.resolve();
 
     const key = JSON.stringify([posProfile.name, selectedRoom, selectedOrderType]);
     // Startup asks for the menu from both initializeApp and MenuList.
@@ -543,7 +551,8 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   setSelectedTable: (table: string | null, room: string | null, doNotLoadOrder: boolean = false) => {
     set({ selectedTable: table, selectedRoom: room });
     if (table ) {
-      if (!doNotLoadOrder) 
+      // An invoice being edited keeps its own cart; never replace it with the table's order.
+      if (!doNotLoadOrder && !get().isUpdatingOrder) 
         get().loadTableOrder(table);
     } else {
       get().clearTableOrder();
@@ -562,6 +571,33 @@ export const usePOSStore = create<POSStore>((set, get) => ({
       orderId: null,
     });
     
+    if (type !== 'Aggregators') {
+      fetchMenuItems();
+    }
+  },
+  changeOrderTypeOnUpdate: (type) => {
+    const { isUpdatingOrder, fetchMenuItems, selectedOrderType, originalOrderType } = get();
+    if (!isUpdatingOrder) return;
+    const leavingAggregators = selectedOrderType === 'Aggregators' && type !== 'Aggregators';
+    // Unlike setSelectedOrderType this keeps isUpdatingOrder/orderId so the
+    // save goes to the existing invoice with the new order_type.
+    // The table/room stay in the store (so switching back to Dine In restores
+    // them) but are not used while the type is not Dine In: OrderPanel omits
+    // them from the save, so the server releases the table, and
+    // fetchMenuItems ignores the room.
+    set({
+      selectedOrderType: type,
+      // An Aggregators order's customer is the aggregator itself: drop it when
+      // the order becomes another type.
+      ...(leavingAggregators
+        ? { selectedAggregator: null, selectedCustomer: null }
+        : {}),
+      // An invoice that was not Dine In has no real table (at most a take-away
+      // table): force an explicit table choice when it becomes Dine In.
+      ...(type === 'Dine In' && originalOrderType !== 'Dine In'
+        ? { selectedTable: null, selectedRoom: null }
+        : {}),
+    });
     if (type !== 'Aggregators') {
       fetchMenuItems();
     }
@@ -716,22 +752,20 @@ export const usePOSStore = create<POSStore>((set, get) => ({
           } : null,
           selectedPerformer: order.custom_waiter_employee || null,
           isUpdatingOrder: true,
+          originalOrderType: (order.order_type as OrderType) || null,
           orderId: order.name,
           noOfPax: order.no_of_pax || 1,
           lastModifiedTime: order.modified || null,
           orderComment: order.custom_comments || '',
         });
       } else {
-        const state = get();
-        // Entering an empty table: preselect the default for the current order type
-        // (entering a table always reset the customer before, so a previous table's
-        // pick never carries over).
         set({
           tableOrder: null,
           activeOrders: [],
           selectedCustomer: null,
           selectedPerformer: null,
           isUpdatingOrder: false,
+          originalOrderType: null,
           orderId: null,
           noOfPax: 1,
           lastModifiedTime: null,
@@ -746,6 +780,7 @@ export const usePOSStore = create<POSStore>((set, get) => ({
         selectedCustomer: null,
         selectedPerformer: null,
         isUpdatingOrder: false,
+        originalOrderType: null,
         orderId: null,
         noOfPax: 1,
         lastModifiedTime: null,
@@ -757,13 +792,13 @@ export const usePOSStore = create<POSStore>((set, get) => ({
   },
 
   clearTableOrder: () => {
-    const { selectedOrderType, posProfile } = get();
     set({
       tableOrder: null,
       activeOrders: [],
       selectedCustomer: null,
       selectedPerformer: null,
       isUpdatingOrder: false,
+      originalOrderType: null,
       orderId: null,
       noOfPax: 1,
       lastModifiedTime: null,
@@ -775,11 +810,12 @@ export const usePOSStore = create<POSStore>((set, get) => ({
     set({ 
       isUpdatingOrder: orderId !== null,
       orderId,
+      originalOrderType: orderId !== null ? get().selectedOrderType : null,
     });
   },
 
   resetOrderState: () => {
-    const { fetchMenuItems, posProfile } = get();
+    const { fetchMenuItems } = get();
     
     set({
       selectedCustomer: null,

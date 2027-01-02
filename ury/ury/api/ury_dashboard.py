@@ -3,11 +3,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, datetime, add_to_date, today
 
-from ury.ury_pos.api import getBranch
-
-
-def _has_dashboard_cross_branch_access():
-	return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+from ury.ury.utils.branch_access import check_branch_access, get_branch_scope
 
 
 def _row_value(row, field, default=None):
@@ -19,8 +15,7 @@ def _row_value(row, field, default=None):
 
 
 def _validate_comparable_history_access(branch, company):
-	if not frappe.has_permission("POS Invoice", "read"):
-		frappe.throw(_("Not permitted to read POS Invoice history"), frappe.PermissionError)
+	check_branch_access(branch)
 
 	branch_company = frappe.db.get_value("Branch", branch, "company")
 	if not branch_company:
@@ -28,12 +23,6 @@ def _validate_comparable_history_access(branch, company):
 
 	if branch_company != company:
 		frappe.throw(_("Not permitted to read history for this branch and company"), frappe.PermissionError)
-
-	if _has_dashboard_cross_branch_access():
-		return
-
-	if getBranch() != branch:
-		frappe.throw(_("Not permitted to read history for this branch"), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -109,6 +98,15 @@ def _wrap_comparable_weekday_history(plan_date, branch, company, rows):
 		entry["total_qty"] += net_qty
 		entry["history"].append({"date": str(posting_date), "qty": net_qty})
 
+	# Sales Plan takes sellable items only: drop history for items that are not
+	# on an enabled menu of this branch (no-op when
+	# require_active_menu_for_planning is off). Same rule as
+	# search_branch_items and the approval gate.
+	from ury.ury.api.ury_sales_plan import get_off_menu_items
+
+	for off_menu_code in get_off_menu_items(branch, list(items_by_code.keys())):
+		items_by_code.pop(off_menu_code, None)
+
 	item_codes = list(items_by_code.keys())
 	item_meta = {}
 	if item_codes:
@@ -135,6 +133,10 @@ def _wrap_comparable_weekday_history(plan_date, branch, company, rows):
 			item_key = _row_value(cfg, "item") or _row_value(cfg, "item_code")
 			production_config_map[item_key] = cfg
 
+	from ury.ury.api.ury_sales_plan_rate import resolve_item_rates
+
+	rates = resolve_item_rates(item_codes, branch)
+
 	items = []
 	for item_code, entry in items_by_code.items():
 		sample_days = len(entry["history"])
@@ -149,6 +151,7 @@ def _wrap_comparable_weekday_history(plan_date, branch, company, rows):
 			"production_unit": config.get("production_unit"),
 			"production_policy": config.get("production_policy"),
 			"bom": config.get("bom"),
+			"rate": rates.get(item_code, 0),
 			"average_qty": average_qty,
 			"sample_days": sample_days,
 			"total_qty": entry["total_qty"],
@@ -277,6 +280,10 @@ def search_branch_items(branch, company=None, query="", limit=25):
 	if not items:
 		return []
 
+	from ury.ury.api.ury_sales_plan_rate import resolve_item_rates
+
+	rates = resolve_item_rates([item["item_code"] for item in items], branch)
+
 	# Reshape results to include production config (already fetched above,
 	# scoped to this branch).
 	result = []
@@ -291,6 +298,7 @@ def search_branch_items(branch, company=None, query="", limit=25):
 			"production_unit": config.get("production_unit"),
 			"production_policy": config.get("production_policy"),
 			"bom": config.get("bom"),
+			"rate": rates.get(item_code, 0),
 		})
 
 	return result
@@ -299,11 +307,11 @@ def search_branch_items(branch, company=None, query="", limit=25):
 def resolve_scope_currency(branch=None, company=None):
 	"""Currency of a dashboard scope, or None when the scope spans several.
 
-	A branch belongs to a company through its URY Restaurant, so a branch-only
+	A branch belongs to a company through Branch.company, so a branch-only
 	scope (e.g. "All companies" + one branch) still has a single currency.
 	"""
 	if not company and branch:
-		company = frappe.db.get_value("URY Restaurant", {"branch": branch}, "company")
+		company = frappe.db.get_value("Branch", branch, "company")
 	if company:
 		return frappe.get_cached_value("Company", company, "default_currency")
 
@@ -313,18 +321,61 @@ def resolve_scope_currency(branch=None, company=None):
 	return currencies.pop() if len(currencies) == 1 else None
 
 
+def _sales_masked_for_user(branch=None):
+	"""True when the session user holds a role listed in `role_masked_for_amounts`.
+
+	Mirrors the frontend `shouldMaskAmounts` rule (any configured role masks, none is
+	exempt). Scope is the POS Profiles of `branch`, or every active profile when no
+	branch is given. Fails open (False) when no profile configures any role.
+	"""
+	profile_filters = {"disabled": 0}
+	if branch:
+		profile_filters["branch"] = branch
+	profiles = frappe.get_all("POS Profile", filters=profile_filters, pluck="name")
+	if not profiles:
+		return False
+	masked_roles = frappe.get_all(
+		"Role Permitted",
+		filters={
+			"parent": ["in", profiles],
+			"parenttype": "POS Profile",
+			"parentfield": "role_masked_for_amounts",
+		},
+		pluck="role",
+		parent_doctype="POS Profile",
+	)
+	return bool(set(masked_roles) & set(frappe.get_roles()))
+
+
+def _mask_sales(result, fields, branch=None, breakdown_field=None):
+	"""Return a copy of `result` with sales figures nulled for masked users.
+
+	Results are cached per branch, not per user, so the cached dict is never mutated.
+	"""
+	if not _sales_masked_for_user(branch):
+		return result
+	out = {**result, "sales_masked": True}
+	for field in fields:
+		if field in out:
+			out[field] = None
+	if breakdown_field and out.get(breakdown_field):
+		out[breakdown_field] = [{**row, "sales": None} for row in out[breakdown_field]]
+	return out
+
+
 @frappe.whitelist(methods=["GET"])
 def get_dashboard_stats(branch=None, company=None):
-	cache_key = f"ury_dashboard_stats:{branch}:{company}"
+	branches = get_branch_scope(branch)
+	cache_key = f"ury_dashboard_stats:{branches}:{company}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
-		return cached
+		return _mask_sales(cached, ("todays_sales",), branch, "currency_breakdown")
 
 	filters_dict = {}
 	where_clause = ""
-	if branch:
-		where_clause += " AND b.`branch` = %(branch)s"
-		filters_dict["branch"] = branch
+	if branches:
+		where_clause += " AND b.`branch` IN %(branches)s"
+		filters_dict["branches"] = branches
 	if company:
 		where_clause += " AND b.`company` = %(company)s"
 		filters_dict["company"] = company
@@ -384,12 +435,12 @@ def get_dashboard_stats(branch=None, company=None):
 		avg_order_value = 0
 
 	table_filters = {}
-	if branch:
-		table_filters["branch"] = branch
+	if branches:
+		table_filters["branch"] = ["in", branches]
 	if company:
 		branch_filters = {"company": company}
-		if branch:
-			branch_filters["name"] = branch
+		if branches:
+			branch_filters["name"] = ["in", branches]
 		# Tables belong to a company through their branch; they have no company field.
 		table_filters["branch"] = ["in", frappe.get_all("Branch", filters=branch_filters, pluck="name")]
 
@@ -407,7 +458,7 @@ def get_dashboard_stats(branch=None, company=None):
 	}
 
 	frappe.cache().set_value(cache_key, result_dict, expires_in_sec=30)
-	return result_dict
+	return _mask_sales(result_dict, ("todays_sales",), branch, "currency_breakdown")
 
 
 @frappe.whitelist(methods=["GET"])
@@ -419,6 +470,7 @@ def get_cancelled_invoices_count(branch=None):
 	manager-gated). This is a plain today-only count, same access level as
 	the rest of ury_dashboard.py's stats.
 	"""
+	check_branch_access(branch)
 	cache_key = f"ury_dashboard_cancelled_invoices_count:{branch}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached is not None:
@@ -436,12 +488,18 @@ def get_cancelled_invoices_count(branch=None):
 
 @frappe.whitelist(methods=["GET"])
 def get_needs_attention(branch=None):
+	check_branch_access(branch)
+	return find_needs_attention(branch)
+
+
+def find_needs_attention(branch=None):
 	cache_key = f"ury_dashboard_needs_attention:{branch}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
 		return cached
 
 	items = []
+	branch_filter = {"branch": branch} if branch else {}
 
 	threshold = add_to_date(get_datetime(), minutes=-15)
 	shift_start, shift_end = _business_day_bounds(branch)
@@ -466,7 +524,7 @@ def get_needs_attention(branch=None):
 
 	tables = frappe.get_all(
 		"URY Table",
-		filters={"occupied": 1, "latest_invoice_time": ["<", add_to_date(get_datetime(), minutes=-60)], **({"branch": branch} if branch else {})},
+		filters={"occupied": 1, "latest_invoice_time": ["<", add_to_date(get_datetime(), minutes=-60)], **branch_filter},
 		fields=["name"],
 	)
 	if tables:
@@ -482,7 +540,7 @@ def get_needs_attention(branch=None):
 
 	kot_errors = frappe.get_all(
 		"URY KOT Error Log",
-		filters={"creation": [">", add_to_date(get_datetime(), minutes=-60)]},
+		filters={"creation": [">", add_to_date(get_datetime(), minutes=-60)], **branch_filter},
 		fields=["name"],
 	)
 	if kot_errors:
@@ -498,7 +556,7 @@ def get_needs_attention(branch=None):
 
 	stale_sessions = frappe.get_all(
 		"POS Opening Entry",
-		filters={"status": "Open", "docstatus": 1, "posting_date": ["<", today()]},
+		filters={"status": "Open", "docstatus": 1, "posting_date": ["<", today()], **branch_filter},
 		fields=["name"],
 	)
 	if stale_sessions:
@@ -539,10 +597,11 @@ MAX_TICKET_SECONDS = 6 * 60 * 60
 
 @frappe.whitelist(methods=["GET"])
 def get_shift_metrics(branch=None):
+	check_branch_access(branch)
 	cache_key = f"ury_dashboard_shift_metrics:{branch}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
-		return cached
+		return _mask_sales(cached, ("sales",), branch)
 
 	start, end = _business_day_bounds(branch)
 
@@ -607,7 +666,7 @@ def get_shift_metrics(branch=None):
 	}
 
 	frappe.cache().set_value(cache_key, result, expires_in_sec=60)
-	return result
+	return _mask_sales(result, ("sales",), branch)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -636,6 +695,7 @@ def get_department_activity(branch=None, company=None):
 	Quantities across departments can mix stock UOMs when summed (same
 	precedent as `get_completed_work_orders`'s `total_qty_produced`).
 	"""
+	check_branch_access(branch)
 	cache_key = f"ury_dashboard_department_activity:{branch}:{company}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
@@ -722,12 +782,13 @@ def get_department_activity(branch=None, company=None):
 
 @frappe.whitelist(methods=["GET"])
 def get_baseline(branch=None, weeks=6):
+	check_branch_access(branch)
 	weekday = get_datetime().weekday()
 	hour = get_datetime().hour
 	cache_key = f"ury_dashboard_baseline:{branch}:{weekday}:{hour}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
-		return cached
+		return _mask_sales(cached, ("median_sales",), branch)
 
 	conditions = """
 		b.`docstatus` = 1
@@ -778,7 +839,7 @@ def get_baseline(branch=None, weeks=6):
 	}
 
 	frappe.cache().set_value(cache_key, result, expires_in_sec=300)
-	return result
+	return _mask_sales(result, ("median_sales",), branch)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -791,6 +852,7 @@ def get_baseline_comparison(branch=None, window="today", weeks=6):
 	windows are added later.
 	"""
 	weeks = int(weeks)
+	check_branch_access(branch)
 	cache_key = f"ury_dashboard_baseline_comparison:{branch}:{window}:{weeks}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
@@ -895,6 +957,7 @@ def get_baseline_comparison(branch=None, window="today", weeks=6):
 
 @frappe.whitelist(methods=["GET"])
 def get_floor_load(branch=None):
+	check_branch_access(branch)
 	cache_key = f"ury_dashboard_floor_load:{branch}"
 	cached = frappe.cache().get_value(cache_key)
 	if cached:
