@@ -2149,6 +2149,7 @@ class TestTableTransfer(FrappeTestCase):
         _mock_publish_occupancy,
     ):
         current_table = MagicMock()
+        current_table.name = "T1"
         current_table.branch = "Test Branch"
         new_table = MagicMock()
         new_table.branch = "Test Branch"

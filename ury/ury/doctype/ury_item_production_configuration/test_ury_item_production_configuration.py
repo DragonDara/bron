@@ -54,7 +54,7 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
                 return frappe._dict(is_active=1, docstatus=1)
             # Frappe 16 asks for a tuple that starts with "name", as a dict.
             if isinstance(fieldname, tuple) and fieldname[0] == "name" and kwargs.get("as_dict"):
-                return frappe._dict(name=name)
+                return frappe._dict(dict.fromkeys(fieldname), name=name)
 
             if isinstance(name, Hashable):
                 key = (doctype, name)
@@ -372,7 +372,7 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
                 return frappe._dict(is_active=1, docstatus=1)
             # Frappe 16 asks for a tuple that starts with "name", as a dict.
             if isinstance(fieldname, tuple) and fieldname[0] == "name" and kwargs.get("as_dict"):
-                return frappe._dict(name=name)
+                return frappe._dict(dict.fromkeys(fieldname), name=name)
 
             if isinstance(name, Hashable):
                 value = values.get((doctype, name))
@@ -425,7 +425,7 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
                 return frappe._dict(is_active=1, docstatus=1)
             # Frappe 16 asks for a tuple that starts with "name", as a dict.
             if isinstance(fieldname, tuple) and fieldname[0] == "name" and kwargs.get("as_dict"):
-                return frappe._dict(name=name)
+                return frappe._dict(dict.fromkeys(fieldname), name=name)
 
             if isinstance(name, Hashable):
                 key = (doctype, name) if isinstance(name, str) else name
@@ -487,7 +487,7 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
                 return frappe._dict(is_active=1, docstatus=1)
             # Frappe 16 asks for a tuple that starts with "name", as a dict.
             if isinstance(fieldname, tuple) and fieldname[0] == "name" and kwargs.get("as_dict"):
-                return frappe._dict(name=name)
+                return frappe._dict(dict.fromkeys(fieldname), name=name)
 
             # Handle the IPC lookup for component
             if isinstance(name, dict) and doctype == "URY Item Production Configuration":
