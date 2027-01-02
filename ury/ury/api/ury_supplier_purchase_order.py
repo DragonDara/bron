@@ -37,10 +37,11 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import escape_html, flt, get_link_to_form, getdate, nowdate
 
 from erpnext.accounts.party import get_party_account_currency
-from erpnext.stock.doctype.material_request.material_request import (
-	get_default_supplier_for_item,
-	make_purchase_order,
-)
+from erpnext.setup.doctype.brand.brand import get_brand_defaults
+from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
+from erpnext.stock.doctype.item.item import get_item_defaults
+from erpnext.stock.doctype.material_request.material_request import make_purchase_order
+from erpnext.stock.get_item_details import get_default_supplier
 
 JOB_METHOD = "ury.ury.api.ury_supplier_purchase_order.run_supplier_purchase_order_job"
 JOB_ID_PREFIX = "ury_supplier_po::"
@@ -301,6 +302,16 @@ def _resolve_suppliers(mr, pending, ctx):
 		resolved.append((row, pending_qty, supplier))
 
 	return resolved, blocked_items
+
+
+def get_default_supplier_for_item(item_code, company):
+	"""Same lookup as the ERPNext 16 helper of this name, which ERPNext 15 does not have."""
+	return get_default_supplier(
+		frappe._dict(),
+		get_item_defaults(item_code, company),
+		get_item_group_defaults(item_code, company),
+		get_brand_defaults(item_code, company),
+	)
 
 
 def _default_supplier(item_code, company, ctx):
