@@ -46,6 +46,18 @@ class TestPublicQRMenuPage(unittest.TestCase):
 			with self.assertRaises(frappe.DoesNotExistError):
 				get_context({})
 
+	def test_reserved_host_returns_not_found(self):
+		with (
+			patch(
+				f"{MODULE}.frappe.local.request",
+				SimpleNamespace(path="/"),
+				create=True,
+			),
+			patch(f"{MODULE}.get_request_tenant_slug", return_value="www"),
+		):
+			with self.assertRaises(frappe.DoesNotExistError):
+				get_context({})
+
 	def test_context_embeds_safe_payload_and_canonical_metadata(self):
 		payload = {
 			"restaurant": {
