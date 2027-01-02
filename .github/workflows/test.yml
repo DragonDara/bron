@@ -266,12 +266,20 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: "3.11"
+          # Frappe 16 supports only Python 3.14.
+          python-version: "3.14"
 
+      # Frappe 16 needs Node 24, the version .nvmrc names.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # libmariadb-dev and pkg-config build mysqlclient, which Frappe 16 uses.
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y mariadb-server redis-server
+          sudo apt-get install -y mariadb-server redis-server libmariadb-dev pkg-config libcups2-dev
 
       - name: Start services
         run: |
@@ -304,7 +312,7 @@ jobs:
 
       - name: Setup Frappe
         run: |
-          bench init --frappe-branch=version-15 --no-backups frappe_env
+          bench init --frappe-branch=version-16 --no-backups frappe_env
           cd frappe_env
           # bench init normally points redis_cache/redis_queue/redis_socketio at
           # separate non-default ports (11000/13000/...) that only get started by
@@ -314,7 +322,7 @@ jobs:
           mv /tmp/common_site_config.json.tmp sites/common_site_config.json
           # ury declares required_apps = ["erpnext"] in hooks.py -- it must be
           # fetched and installed before ury itself.
-          bench get-app erpnext --branch version-15 --skip-assets
+          bench get-app erpnext --branch version-16 --skip-assets
           # erpnext's own Payment Gateway Account doctype links to the
           # "Payment Gateway" doctype, which erpnext does not ship itself --
           # it lives in the separate frappe/payments app. Without it, any
@@ -322,7 +330,7 @@ jobs:
           # with DocType Payment Gateway not found (this is a pre-existing
           # gap, reproducible identically on a long-lived local dev site,
           # not something introduced by this branch).
-          bench get-app payments --branch version-15 --skip-assets
+          bench get-app payments --branch version-16 --skip-assets
           # This checkout (the repo being tested, at $GITHUB_WORKSPACE) becomes
           # apps/ury -- get-app with a local path symlinks it in rather than
           # re-cloning from GitHub, so uncommitted/PR-branch code is what's tested.
