@@ -93,6 +93,9 @@ class TestP0P1EndToEndFlow(FrappeTestCase):
         permissions = {
             "POS Opening Entry": ("select", "read", "create", "write", "submit"),
             "POS Invoice": ("select", "read", "write"),
+            # The default cashier role may create a review but not change it.
+            # Finishing a checklist in two steps needs write as well.
+            "Quality Review": ("select", "read", "create", "write"),
         }
         for doctype, ptypes in permissions.items():
             if not frappe.db.exists(

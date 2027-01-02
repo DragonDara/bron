@@ -50,6 +50,8 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
             # (e.g. workflow lookups) are unaffected.
             if fieldname == "name" and cache and isinstance(name, str):
                 return name
+            if doctype == "BOM" and fieldname == ["is_active", "docstatus"]:
+                return frappe._dict(is_active=1, docstatus=1)
 
             if isinstance(name, Hashable):
                 key = (doctype, name)
@@ -363,6 +365,8 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
             # unaffected.
             if fieldname == "name" and cache and isinstance(name, str):
                 return name
+            if doctype == "BOM" and fieldname == ["is_active", "docstatus"]:
+                return frappe._dict(is_active=1, docstatus=1)
 
             if isinstance(name, Hashable):
                 value = values.get((doctype, name))
@@ -411,6 +415,8 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
 
             if fieldname == "name" and cache and isinstance(name, str):
                 return name
+            if doctype == "BOM" and fieldname == ["is_active", "docstatus"]:
+                return frappe._dict(is_active=1, docstatus=1)
 
             if isinstance(name, Hashable):
                 key = (doctype, name) if isinstance(name, str) else name
@@ -468,6 +474,8 @@ class TestURYItemProductionConfiguration(FrappeTestCase):
 
             if fieldname == "name" and cache and isinstance(name, str):
                 return name
+            if doctype == "BOM" and fieldname == ["is_active", "docstatus"]:
+                return frappe._dict(is_active=1, docstatus=1)
 
             # Handle the IPC lookup for component
             if isinstance(name, dict) and doctype == "URY Item Production Configuration":

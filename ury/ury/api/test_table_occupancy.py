@@ -1,6 +1,6 @@
 from unittest.mock import call, patch
 
-from frappe.tests import IntegrationTestCase
+from frappe.tests.utils import FrappeTestCase
 
 from ury.ury.api.table_occupancy import (
 	TABLE_OCCUPANCY_EVENT,
@@ -9,7 +9,7 @@ from ury.ury.api.table_occupancy import (
 )
 
 
-class TestTableOccupancy(IntegrationTestCase):
+class TestTableOccupancy(FrappeTestCase):
 	@patch("ury.ury.api.table_occupancy.frappe.publish_realtime")
 	@patch("ury.ury.api.table_occupancy.frappe.db.get_value")
 	def test_publishes_after_commit_with_frontend_payload(self, get_value, publish):
