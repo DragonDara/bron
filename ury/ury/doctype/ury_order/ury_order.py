@@ -3312,7 +3312,9 @@ def make_invoice(customer, payments, cashier, pos_profile, owner, additionalDisc
             frappe.throw(_("Discount percentage must be between 0 and 100"))
         _check_discount_allowed(pos_prof)
         invoice.additional_discount_percentage = discount_val
-        invoice.discount_amount = 0
+        if discountType:
+            # New POS clients: a percentage replaces any earlier amount discount.
+            invoice.discount_amount = 0
         invoice.apply_discount_on = "Net Total"
     else:
         invoice.additional_discount_percentage = 0
