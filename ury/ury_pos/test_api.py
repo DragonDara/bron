@@ -234,7 +234,9 @@ class TestBatchedLookups(unittest.TestCase):
             [(i["item"], i["item_image"]) for i in result["items"]],
             [("B", None), ("A", "/a.png")],
         )
-        self.assertEqual(mock_get_all.call_count, 2)
+        # Translating the names may read Translation rows as well.
+        menu_reads = [c.args[0] for c in mock_get_all.call_args_list if c.args[0] in ("URY Menu Item", "Item")]
+        self.assertEqual(menu_reads, ["URY Menu Item", "Item"])
         mock_get_value.assert_called_once_with("URY Menu", "Menu A", "modified")
 
     @patch("ury.ury_pos.api.frappe.db.get_value", return_value="Price List A")

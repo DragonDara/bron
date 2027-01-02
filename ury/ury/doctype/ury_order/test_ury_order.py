@@ -1593,7 +1593,10 @@ class TestGetCaptainContext(FrappeTestCase):
         )
         mock_get_doc.return_value = pos_profile
 
-        result = get_captain_context()
+        with patch(
+            "ury.ury.doctype.ury_order.ury_order.get_default_customer_config", return_value={}
+        ):
+            result = get_captain_context()
 
         self.assertEqual(result["user"], "captain@example.com")
         self.assertEqual(result["branch"], "Test Branch")

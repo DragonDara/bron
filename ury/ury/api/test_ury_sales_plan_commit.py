@@ -14,16 +14,25 @@ from ury.ury.api import ury_sales_plan_commit as mod
 
 
 class TestResolvePlanItemRows(unittest.TestCase):
+	def setUp(self):
+		# Reading today's date loads System Settings, which Frappe 16 does
+		# through the same frappe.get_all these tests replace.
+		mod.frappe.utils.nowdate()
+
 	def test_no_matching_plans_returns_empty(self):
 		with patch.object(mod.frappe, "get_all", return_value=[]) as get_all:
 			rows = mod.resolve_plan_item_rows("ITEM-1", "BR-1", "COMP-1")
 		self.assertEqual(rows, [])
-		get_all.assert_called_once()
+		doctypes = [c.args[0] for c in get_all.call_args_list]
+		self.assertEqual(doctypes.count(mod.SALES_PLAN_DOCTYPE), 1)
+		self.assertNotIn(mod.SALES_PLAN_ITEM_DOCTYPE, doctypes)
 
 	def test_matching_plan_scopes_item_rows_by_parent(self):
-		def fake_get_all(doctype, filters=None, fields=None, pluck=None):
+		def fake_get_all(doctype, filters=None, fields=None, pluck=None, **kwargs):
 			if doctype == mod.SALES_PLAN_DOCTYPE:
 				return ["PLAN-1"]
+			if doctype != mod.SALES_PLAN_ITEM_DOCTYPE:
+				return []
 			self.assertEqual(filters["parent"], ["in", ["PLAN-1"]])
 			self.assertEqual(filters["item_code"], "ITEM-1")
 			return [{"name": "PLI-1", "parent": "PLAN-1", "qty": 10, "committed_qty": 3, "fulfilled_qty": 1}]
